@@ -8,7 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import filter_review, linkedin, read_api, resume
+from . import attempts, filter_review, linkedin, read_api, resume, workspace_api
 from .applications import (
     ApplicationRunner,
     applicant,
@@ -81,13 +81,35 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(body)
         elif self.path == "/api/health":
             self.reply({"service": "job-studio", "version": 1})
-        elif self.path.startswith("/api/mcp/"):
+        elif self.path.startswith(("/api/mcp/", "/api/ui/")):
             if self.headers.get("X-Studio-Token") != TOKEN:
                 return self.reply({"error": "Forbidden"}, 403)
             target = urlsplit(self.path)
             params = parse_qs(target.query, keep_blank_values=True)
             try:
-                if target.path == "/api/mcp/vacancies":
+                def param(key, default=""):
+                    return params.get(key, [default])[0]
+
+                if target.path == "/api/mcp/application-recovery":
+                    with connect() as db:
+                        db.execute("BEGIN")
+                        payload = attempts.recovery_page(db, int(param("offset", 0)), int(param("limit", 10)))
+                elif target.path == "/api/ui/bootstrap":
+                    payload = workspace_api.bootstrap(int(param("owner", 1)))
+                elif target.path == "/api/ui/revision":
+                    payload = workspace_api.revisions(int(param("owner", 1)))
+                elif target.path == "/api/ui/vacancies":
+                    payload = workspace_api.page(int(param("owner", 1)), param("scope", "matches"),
+                        param("query"), param("status"), param("days"), int(param("offset", 0)),
+                        int(param("limit", 20)))
+                elif target.path == "/api/ui/vacancy":
+                    payload = workspace_api.vacancy(param("id"))
+                elif target.path == "/api/ui/activity":
+                    payload = {"run_events": list(RUNNER.state.get("events", [])),
+                               "application_events": application_events()}
+                elif target.path == "/api/ui/workers":
+                    payload = read_api.status(RUNNER.state.copy(), APPLICATIONS.state.copy(), PARSE_PLUS.state.copy())
+                elif target.path == "/api/mcp/vacancies":
                     payload = read_api.vacancies(
                         query=params.get("query", [""])[0],
                         status=params.get("status", [""])[0],
@@ -165,7 +187,9 @@ class Handler(BaseHTTPRequestHandler):
             if length < 0 or length > 200000:
                 return self.reply({"error": "Request too large"}, 413)
             value = json.loads(self.rfile.read(length) or "{}")
-            if self.path == "/api/linkedin/search":
+            if self.path == "/api/queue-jobs":
+                return self.reply(workspace_api.queue_jobs(value["ids"]))
+            elif self.path == "/api/linkedin/search":
                 limit = value.get("limit", 25)
                 if type(limit) is not int or not 1 <= limit <= 100:
                     raise ValueError("Укажи лимит от 1 до 100")
@@ -214,18 +238,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply({"error":"Not found"},404)
             elif self.path == "/api/apply":
                 APPLICATIONS.start(value["id"])
-            elif self.path == "/api/apply/resume":
-                if not APPLICATIONS.state["waiting"]:
-                    raise ValueError("No application is waiting for input")
-                APPLICATIONS.resume.set()
+            elif self.path in ("/api/apply/resume", "/api/apply/cancel"):
+                APPLICATIONS.control(self.path.rsplit("/", 1)[-1], value.get("id", APPLICATIONS.state.get("job_id")), value.get("attempt_id"))
             elif self.path == "/api/apply/answers":
                 APPLICATIONS.accept_answers(
-                    value["id"], value.get("answers", {}), value.get("remember", False)
+                    value["id"], value.get("answers", {}), value.get("remember", False), value.get("attempt_id")
                 )
-            elif self.path == "/api/apply/cancel":
-                APPLICATIONS.cancel.set()
             elif self.path == "/api/apply/finish":
-                APPLICATIONS.finish_manual(value["id"])
+                APPLICATIONS.finish_manual(value["id"], value.get("attempt_id"))
             elif self.path == "/api/parse-plus":
                 PARSE_PLUS.start(
                     value["url"].strip(),
@@ -233,19 +253,7 @@ class Handler(BaseHTTPRequestHandler):
                     value.get("apply", False),
                 )
             elif self.path == "/api/apply/resolve":
-                if APPLICATIONS.state["running"]:
-                    raise ValueError(
-                        "Stop the active browser workflow before resolving its status"
-                    )
-                if value.get("result") not in ("submitted", "not_sent"):
-                    raise ValueError(
-                        "Confirm submitted or not_sent after checking the employer site"
-                    )
-                record(
-                    value["id"],
-                    "submitted" if value["result"] == "submitted" else "failed",
-                    "Manually verified by user: " + value["result"],
-                )
+                return self.reply(attempts.resolve(value["id"], value.get("attempt_id"), value.get("result")))
             elif self.path == "/api/key":
                 import keyring
 
@@ -267,19 +275,9 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/api/stop":
                 RUNNER.stop.set()
             elif self.path == "/api/job":
-                if value.get("status") not in (
-                    "new",
-                    "draft",
-                    "reviewed",
-                    "applied",
-                    "archived",
-                ):
-                    raise ValueError("Invalid status")
-                with connect() as db:
-                    db.execute(
-                        "UPDATE jobs SET draft=?,status=? WHERE id=?",
-                        (value["draft"], value["status"], value["id"]),
-                    )
+                return self.reply(workspace_api.save_letter(
+                    value["id"], value["draft"], value.get("status"), value.get("revision")
+                ))
             elif self.path == "/api/import":
                 put(
                     detail(
@@ -291,6 +289,8 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 return self.reply({"error": "Not found"}, 404)
             self.reply({"ok": True})
+        except workspace_api.Conflict as exc:
+            self.reply({"error": str(exc)}, 409)
         except ValueError as exc:
             self.reply({"error": str(exc)}, 400)
         except Exception as exc:
@@ -311,8 +311,8 @@ def serve():
         server.serve_forever()
     except KeyboardInterrupt:
         RUNNER.stop.set()
-        APPLICATIONS.cancel.set()
     finally:
+        APPLICATIONS.shutdown()
         server.server_close()
         if (
             endpoint.exists()

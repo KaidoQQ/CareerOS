@@ -22,7 +22,7 @@ from urllib.parse import (
 )
 from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 
-from . import linkedin, workplace
+from . import linkedin, workplace, telemetry
 from .credentials import get_key, model_name
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -81,6 +81,8 @@ def connect():
     try:
         if not db.execute("SELECT 1 FROM sqlite_master WHERE name='vacancy_urls'").fetchone():
             initialize_jobs(db)
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE name='studio_revisions'").fetchone():
+            initialize_revisions(db)
         with db:
             yield db
     finally:
@@ -106,6 +108,27 @@ def initialize_jobs(db):
         db.execute("ALTER TABLE jobs_upgrade RENAME TO jobs")
         db.execute("CREATE TABLE vacancy_urls (url TEXT PRIMARY KEY, job_id TEXT NOT NULL)")
         db.execute("INSERT INTO vacancy_urls SELECT url,id FROM jobs WHERE url IS NOT NULL")
+
+
+def initialize_revisions(db):
+    """Cover every writer, including collectors and older clients, in its own transaction."""
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        if db.execute("SELECT 1 FROM sqlite_master WHERE name='studio_revisions'").fetchone():
+            return
+        db.execute("ALTER TABLE jobs ADD COLUMN revision INTEGER NOT NULL DEFAULT 0")
+        db.execute("CREATE TABLE studio_revisions(id INTEGER PRIMARY KEY, jobs INTEGER NOT NULL)")
+        db.execute("INSERT INTO studio_revisions VALUES(1,0)")
+        for event in ("INSERT", "DELETE"):
+            db.execute(f"""CREATE TRIGGER jobs_revision_{event} AFTER {event} ON jobs BEGIN
+                UPDATE studio_revisions SET jobs=jobs+1 WHERE id=1; END""")
+        fields = ("draft", "status", "error", "title", "company", "url", "source", "description",
+                  "location", "published_at", "created", "expires_at", "work_mode", "external_key")
+        changed = " OR ".join(f"NEW.{field} IS NOT OLD.{field}" for field in fields)
+        db.execute(f"""CREATE TRIGGER jobs_revision_update AFTER UPDATE OF {','.join(fields)} ON jobs
+            WHEN {changed} BEGIN
+            UPDATE studio_revisions SET jobs=jobs+1 WHERE id=1;
+            UPDATE jobs SET revision=OLD.revision+1 WHERE id=NEW.id; END""")
 
 
 def job_at_url(db, url):
@@ -489,6 +512,11 @@ def put(job):
 
 
 def generate(job, cfg):
+    with telemetry.operation("prepare", job.get("id", "")):
+        return _generate(job, cfg)
+
+
+def _generate(job, cfg):
     if not cfg["profile"].strip():
         raise ValueError(
             "Add your verified experience in Profile before generating drafts."
@@ -664,7 +692,8 @@ class Runner:
                     continue
                 try:
                     self.log("Collecting " + source["name"])
-                    feed = public_feed(source)
+                    with telemetry.operation("search"):
+                        feed = public_feed(source)
                     if feed is not None:
                         matched = [
                             j

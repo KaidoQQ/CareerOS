@@ -10,10 +10,10 @@ import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from . import core
+from . import attempts, core
+from .attempts import EVENTS_COMMITTED, create_attempt, interrupt_attempt, record, recover_interrupted_submissions
 from .site_bots import CVUploadError, attach_cv, bot_for, diagnostics
 
-EVENTS_COMMITTED = threading.Condition()
 EVENT_WINDOW = 150
 CONFIRMATION_SECONDS = 10
 
@@ -160,69 +160,6 @@ def answer_for(field, person, draft):
     return None
 
 
-def create_attempt(job_id):
-    with core.connect() as db:
-        db.execute("""CREATE TABLE IF NOT EXISTS applications (
-            job_id TEXT PRIMARY KEY, state TEXT NOT NULL, message TEXT, url TEXT, updated REAL)""")
-        db.execute("BEGIN IMMEDIATE")
-        job = db.execute("SELECT * FROM jobs WHERE id=?", (job_id,)).fetchone()
-        if not job:
-            raise ValueError("Vacancy not found")
-        previous = db.execute(
-            "SELECT state FROM applications WHERE job_id=?", (job_id,)
-        ).fetchone()
-        if (
-            job["status"] == "applied"
-            or previous
-            and previous["state"] not in ("failed", "cancelled")
-        ):
-            raise ValueError(
-                "An application is active, already sent, or needs manual verification. No repeat submission."
-            )
-        if not job["draft"].strip():
-            raise ValueError("Generate or write a letter first")
-        db.execute(
-            "INSERT OR REPLACE INTO applications VALUES (?,?,?,?,?)",
-            (job_id, "starting", "Opening application", job["url"], time.time()),
-        )
-        return dict(job)
-
-
-def record(job_id, state, message, url=""):
-    with core.connect() as db:
-        db.execute("""CREATE TABLE IF NOT EXISTS application_events (
-            id INTEGER PRIMARY KEY AUTOINCREMENT, job_id TEXT, state TEXT,
-            message TEXT, url TEXT, created REAL)""")
-        db.execute(
-            "INSERT INTO application_events(job_id,state,message,url,created) VALUES (?,?,?,?,?)",
-            (job_id, state, message, url, time.time()),
-        )
-        db.execute(
-            "UPDATE applications SET state=?,message=?,url=?,updated=? WHERE job_id=?",
-            (state, message, url, time.time(), job_id),
-        )
-        if state == "submitted":
-            db.execute(
-                "UPDATE jobs SET status='applied',error='' WHERE id=?", (job_id,)
-            )
-
-    # Wake all readers only after the SQLite transaction has committed.
-    with EVENTS_COMMITTED:
-        EVENTS_COMMITTED.notify_all()
-
-
-def recover_interrupted_submissions():
-    """Called under the server's exclusive startup lock, before accepting requests."""
-    with core.connect() as db:
-        if not db.execute("SELECT 1 FROM sqlite_master WHERE name='applications'").fetchone():
-            return
-        interrupted = db.execute(
-            "SELECT job_id,url FROM applications WHERE state IN ('submitting','awaiting_confirmation')"
-        ).fetchall()
-    for entry in interrupted:
-        record(entry["job_id"], "uncertain", "Restarted before receipt was confirmed. Verify submission.", entry["url"])
-
-
 def application_events():
     with core.connect() as db:
         exists = db.execute(
@@ -243,14 +180,14 @@ def application_events():
 
 def application_history():
     with core.connect() as db:
-        exists = db.execute(
-            "SELECT 1 FROM sqlite_master WHERE name='applications'"
-        ).fetchone()
-        return (
-            [dict(r) for r in db.execute("SELECT * FROM applications")]
-            if exists
-            else []
-        )
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE name='applications'").fetchone():
+            return []
+        rows = [dict(row) for row in db.execute("SELECT * FROM applications")]
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE name='application_attempts'").fetchone():
+            return rows
+        details = {r["job_id"]: attempts.describe(r) for r in db.execute(
+            "SELECT * FROM application_attempts WHERE current=1")}
+        return [{**r, **details.get(r["job_id"], {})} for r in rows]
 
 
 FIELDS = """() => [...(document.querySelector('[data-job-studio-scope]')||document).querySelectorAll('input,textarea,select,[contenteditable="true"],[role="combobox"],button[data-job-studio-select]')]
@@ -463,7 +400,9 @@ class ManualCompletion(Exception):
 
 
 class ApplicationRunner:
-    def __init__(self):
+    def __init__(self, browser_setup=None):
+        self.browser_setup = browser_setup
+        self.lifecycle = threading.RLock()
         self.lock = threading.Lock()
         self.resume = threading.Event()
         self.cancel = threading.Event()
@@ -479,39 +418,64 @@ class ApplicationRunner:
         self.question_cache = {}
         self.session_answers = {}
 
-    def start(self, job_id):
-        if not self.lock.acquire(False):
-            raise ValueError("Finish the current application first")
-        try:
-            person = applicant()
-            for key in ("first_name", "last_name", "email", "cv_path"):
-                if not person[key]:
-                    raise ValueError("Complete applicant setting: " + key)
-            if not Path(person["cv_path"]).is_file():
-                raise ValueError("CV upload preparation failed: file not found")
-            job = create_attempt(job_id)
-            self.cancel.clear()
-            self.manual_done.clear()
-            self.resume.clear()
-            self.question_cache = {}
-            self.session_answers = {}
-            self.state = dict(
-                running=True,
-                waiting=False,
-                job_id=job_id,
-                message="Opening browser",
-                url=job["url"],
-                questions=[],
-            )
-            threading.Thread(target=self.run, args=(job,), daemon=True).start()
-        except Exception:
+    def start(self, job_id, owner=1):
+        from .browser.worker import supervise
+        with self.lifecycle:
+            if not self.lock.acquire(False):
+                raise ValueError("Finish the current application first")
+            job = None
+            try:
+                person = applicant()
+                for key in ("first_name", "last_name", "email", "cv_path"):
+                    if not person[key]:
+                        raise ValueError("Complete applicant setting: " + key)
+                if not Path(person["cv_path"]).is_file():
+                    raise ValueError("CV upload preparation failed: file not found")
+                job = create_attempt(job_id, owner=owner)
+                self.cancel.clear()
+                self.manual_done.clear()
+                self.resume.clear()
+                self.question_cache = {}
+                self.session_answers = {}
+                self.state = dict(
+                    running=True, waiting=False, job_id=job_id, attempt_id=job["attempt_id"],
+                    owner=job["owner"], message="Opening browser", url=job["url"], questions=[],
+                )
+                threading.Thread(target=supervise, args=(self, job), daemon=True).start()
+            except Exception:
+                try:
+                    if job:
+                        interrupt_attempt(job_id, job["attempt_id"], "Browser supervisor could not start")
+                        self.state["running"] = False
+                finally:
+                    self.lock.release()
+                raise
+
+    def _active(self, job_id, attempt_id):
+        if (job_id != self.state["job_id"] or not self.state["running"]
+                or (attempt_id is not None and attempt_id != self.state.get("attempt_id"))):
+            raise ValueError("Это не текущая попытка отклика")
+
+    def control(self, action, job_id, attempt_id=None):
+        with self.lifecycle:
+            self._active(job_id, attempt_id)
+            if action == "resume" and self.state["waiting"]:
+                self.resume.set()
+            elif action == "cancel":
+                self.cancel.set()
+            else:
+                raise ValueError("Отклик не ожидает продолжения")
+
+    def shutdown(self):
+        with self.lifecycle:
+            self.cancel.set()
+        if self.lock.acquire(timeout=12):
             self.lock.release()
-            raise
 
     def update(self, status, message, page=None):
         url = page.url if page else self.state["url"]
         self.state.update(message=message, url=url)
-        record(self.state["job_id"], status, message, url)
+        record(self.state["job_id"], status, message, url, attempt_id=self.state.get("attempt_id"))
 
     def confirm(self, page, job_id):
         self.update("submitted", "Application confirmed by employer", page)
@@ -522,23 +486,35 @@ class ApplicationRunner:
         except Exception:
             self.state["message"] += " (screenshot unavailable)"
 
-    def finish_manual(self, job_id):
-        if job_id != self.state["job_id"]:
-            raise ValueError("Это не текущий отклик")
-        if self.state["running"]:
+    def finish_manual(self, job_id, attempt_id=None):
+        with self.lifecycle:
+            if self.state.get("job_id") != job_id:
+                raise ValueError("Это не текущий отклик")
+            if not self.state.get("running"):
+                if attempt_id is None:
+                    with core.connect() as db:
+                        current = attempts.current_for_job(db, job_id)
+                    attempt_id = current["attempt_id"] if current else None
+                if not attempt_id:
+                    raise ValueError("Не найдена активная попытка")
+                attempts.record(job_id, "submitted", "Отклик завершён пользователем: отправлено вручную",
+                                attempt_id=attempt_id)
+                self.state["message"] = "Отклик завершён пользователем: отправлено вручную"
+                self.state["questions"] = []
+                return
+            self._active(job_id, attempt_id)
             if not self.state["waiting"]:
                 raise ValueError("Дождись остановки бота для ручного завершения")
             self.manual_done.set()
             self.resume.set()
-        else:
-            self.update(
-                "submitted", "Отклик завершён пользователем: отправлено вручную"
-            )
-            self.state["questions"] = []
+
+    @staticmethod
+    def suggest_questions(pending):
+        from .questions import profile_facts, suggest
+        cfg = core.settings()
+        return suggest(pending, profile_facts(cfg, applicant()), cfg)
 
     def prepare_questions(self, missing, page):
-        from .questions import profile_facts, suggest
-
         fields = page.evaluate(FIELDS)
         questions = []
         for label in dict.fromkeys(missing):
@@ -566,10 +542,7 @@ class ApplicationRunner:
                 page,
             )
             try:
-                cfg = core.settings()
-                person = applicant()
-                facts = profile_facts(cfg, person)
-                result = suggest(pending, facts, cfg)
+                result = self.suggest_questions(pending)
                 for q in pending:
                     self.question_cache[q["id"]] = result.get(q["id"], {})
             except Exception as exc:
@@ -586,7 +559,13 @@ class ApplicationRunner:
             q.update(self.question_cache.get(q["id"], {}))
         self.state["questions"] = questions
 
-    def accept_answers(self, job_id, answers, remember=False):
+    def accept_answers(self, job_id, answers, remember=False, attempt_id=None):
+        with self.lifecycle:
+            if attempt_id is not None and attempt_id != self.state.get("attempt_id"):
+                raise ValueError("Это не текущая попытка отклика")
+            return self._accept_answers(job_id, answers, remember)
+
+    def _accept_answers(self, job_id, answers, remember):
         if not self.state["waiting"] or job_id != self.state["job_id"]:
             raise ValueError("Эта анкета уже не ожидает ответов")
         confirmed = {}
@@ -635,7 +614,11 @@ class ApplicationRunner:
         if self.cancel.is_set():
             raise InterruptedError()
 
+    def current_applicant(self):
+        return applicant()
+
     def run(self, job):
+        """Drive one browser. Production calls this only in the isolated child."""
         driver = None
         clicked_submit = False
         manual_form_access = False
@@ -652,7 +635,10 @@ class ApplicationRunner:
             )
             driver.stop_event = self.cancel
             driver.on_step = lambda message: self.update("starting", message)
-            driver._setup_driver()
+            if self.browser_setup is None:
+                driver._setup_driver()
+            else:
+                self.browser_setup(driver)
             page = driver.page
             navigation_ok = True
 
@@ -736,7 +722,7 @@ class ApplicationRunner:
                 self.update(
                     "filling", "Filling confirmed profile data and attaching CV", page
                 )
-                person = applicant()
+                person = self.current_applicant()
                 person["answers"] = {**person["answers"], **self.session_answers}
                 bot.prepare_form(
                     page, person, lambda message: self.update("filling", message, page)
@@ -835,7 +821,7 @@ class ApplicationRunner:
         except Exception as exc:
             uncertain = clicked_submit or manual_form_access
             stage = "Submission unconfirmed" if uncertain else "Before submission"
-            reason = str(exc) if isinstance(exc, CVUploadError) else type(exc).__name__
+            reason = str(exc) or type(exc).__name__
             self.update(
                 "uncertain" if uncertain else "failed",
                 stage + ": " + reason,

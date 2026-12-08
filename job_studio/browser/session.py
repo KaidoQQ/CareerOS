@@ -102,23 +102,13 @@ class BaseParserPW(ABC):
 
         Equivalent to BaseParser._setup_driver() but uses the new stack.
         """
-        # We allow nest_asyncio to be applied so sb.solve_captcha works alongside Playwright.
-        # But to fix the Python 3.11+ "Timeout should be used inside a task" bug,
-        # we mock asyncio.current_task temporarily.
-        import asyncio
+        try:
+            self._launch_driver(_max_retries)
+        except BaseException:
+            self.close_driver()
+            raise
 
-        original_current_task = getattr(asyncio, "current_task", None)
-
-        def _mock_current_task(loop=None):
-            task = original_current_task(loop) if original_current_task else None
-            if task is None:
-                l = loop or asyncio.get_event_loop()
-                return asyncio.Task(asyncio.sleep(0), loop=l)
-            return task
-
-        if original_current_task:
-            asyncio.current_task = _mock_current_task
-
+    def _launch_driver(self, _max_retries):
         from playwright.sync_api import sync_playwright
         from seleniumbase import sb_cdp
 
@@ -207,8 +197,6 @@ class BaseParserPW(ABC):
         self.page = context.pages[0] if context.pages else context.new_page()
         self.page.set_default_timeout(15_000)
 
-        if original_current_task:
-            asyncio.current_task = original_current_task
         logger.info("Playwright connected via CDP — driver ready")
 
     def close_driver(self) -> None:
@@ -242,14 +230,15 @@ class BaseParserPW(ABC):
                 logger.warning("Error closing sb_cdp Chrome: %s", e)
             finally:
                 self.sb = None
-                if self.proxy_ext_path and os.path.exists(self.proxy_ext_path):
-                    try:
-                        os.remove(self.proxy_ext_path)
-                        logger.info(
-                            "Temporary proxy extension deleted: %s", self.proxy_ext_path
-                        )
-                    except Exception as e:
-                        logger.warning("Failed to delete proxy extension: %s", e)
+
+        if self.proxy_ext_path:
+            try:
+                os.remove(self.proxy_ext_path)
+            except FileNotFoundError:
+                pass
+            except OSError as exc:
+                logger.warning("Could not remove temporary browser extension: %s", type(exc).__name__)
+            self.proxy_ext_path = None
 
         # 3. Release profile lock
         if hasattr(self, "profile_lock") and self.profile_lock is not None:

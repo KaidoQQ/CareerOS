@@ -96,6 +96,8 @@ def benchmark(folder):
     from job_studio.browser.session import BaseParserPW
 
     jobs = feed()
+    attempt_metrics = folder / "m0.attempts.jsonl"
+    os.environ["JOB_STUDIO_METRICS_FILE"] = str(attempt_metrics)
     site = {j["url"]: form(i) for i, j in enumerate(jobs[:10])}
     provider = Counter()
     http = Counter()
@@ -217,9 +219,7 @@ def benchmark(folder):
             assert last["job_id"] == j["id"] and last["state"] == "submitted", last
         elapsed = time.perf_counter() - started
     timings = sorted(metrics["latencies"])
-    print(
-        json.dumps(
-            dict(
+    report = dict(
                 input_jobs=100,
                 input_versions=len(jobs),
                 stored=page["total"],
@@ -232,10 +232,13 @@ def benchmark(folder):
                 p95_ms=round(timings[math.ceil(0.95 * len(timings)) - 1], 2),
                 workflow_seconds=round(elapsed, 2),
                 outcomes=outcomes,
-            ),
-            indent=2,
-        )
-    )
+                attempt_metrics=[json.loads(line) for line in attempt_metrics.read_text("utf-8").splitlines()
+                                 if line.strip()] if attempt_metrics.exists() else [],
+                metric_units="milliseconds and JSON bytes; fixture provider does not expose token usage",
+            )
+    report_path = Path(os.environ.get("JOB_STUDIO_M0_REPORT", folder / "m0-report.json"))
+    report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    print(json.dumps(report, indent=2))
 
 
 if __name__ == "__main__":

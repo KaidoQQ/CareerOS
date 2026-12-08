@@ -51,7 +51,7 @@ def test_browser():
                 expect(page.get_by_role("button", name="Откликнуться", exact=True)).to_be_enabled()
                 letter = page.get_by_label("Черновик письма")
                 letter.fill("First draft")
-                with page.expect_response(lambda response: "/api/state?owner=" in response.url):
+                with page.expect_response(lambda response: "/api/ui/activity" in response.url):
                     page.get_by_role("button", name="Активность", exact=True).click()
                 page.get_by_role("button", name="Вакансии", exact=True).click()
                 expect(letter).to_have_value("First draft")

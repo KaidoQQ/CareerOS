@@ -8,15 +8,14 @@ from .mcp_server import request
 
 
 def run(selected):
-    state = request("/api/state")
+    state = request("/api/mcp/status")
     while state["application"]["running"]:
         time.sleep(2)
-        state = request("/api/state")
-    jobs = [
-        job
-        for job in state["jobs"]
-        if job["id"] in selected and job["status"] not in ("applied", "archived")
-    ]
+        state = request("/api/mcp/status")
+    ids = sorted(set(selected))
+    jobs = []
+    for offset in range(0, len(ids), 400):
+        jobs.extend(request("/api/queue-jobs", {"ids": ids[offset:offset+400]})["jobs"])
     jobs.sort(key=lambda job: job.get("published_at") or "", reverse=True)
     for job in jobs:
         try:
@@ -25,7 +24,7 @@ def run(selected):
             print(job["title"], str(error), flush=True)
             continue
         while True:
-            state = request("/api/state")
+            state = request("/api/mcp/status")
             current = state["application"]
             if current["job_id"] != job["id"]:
                 raise RuntimeError("Application changed in Job Studio")
@@ -41,7 +40,7 @@ def run(selected):
                 # automatically after the operator answers or skips this vacancy.
                 while current["running"] and current["waiting"]:
                     time.sleep(2)
-                    current = request("/api/state")["application"]
+                    current = request("/api/mcp/status")["application"]
             if not current["running"]:
                 print(
                     json.dumps(

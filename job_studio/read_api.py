@@ -4,6 +4,7 @@ import time
 
 from datetime import datetime, timedelta, timezone
 
+from . import attempts
 from .applications import EVENTS_COMMITTED, EVENT_WINDOW
 from .core import NEWEST_ORDER, connect
 
@@ -146,6 +147,8 @@ def status(run, application, parse_plus):
                 last = db.execute(columns + " ORDER BY updated DESC LIMIT 1").fetchone()
                 if last:
                     application = {**application, **{k: last[k] for k in ("job_id", "message", "url")}}
+        current = attempts.current_for_job(db, last["job_id"]) if last else None
+        recovery = attempts.recovery_page(db)
     outcome = last["state"] if last else None
     questions = application.get("questions", []) if application["waiting"] else []
     if application["waiting"]:
@@ -155,10 +158,12 @@ def status(run, application, parse_plus):
     elif outcome in ("uncertain", "submitting", "awaiting_confirmation"):
         action = "verify_submission"
     else:
-        action = "none"
+        action = current["next_action"] if current else "none"
     app = {k: application.get(k) for k in ("running", "waiting", "job_id", "url")}
+    if current:
+        app.update({k: current[k] for k in ("attempt_id", "owner", "stage", "effect_possible")})
     app.update(
-        message=application.get("message", "")[:240],
+        message=(application.get("message", "") if application["running"] or not last else last["message"] or "")[:240],
         questions=questions,
         outcome=outcome,
         next_action=action,
@@ -166,6 +171,7 @@ def status(run, application, parse_plus):
     return {
         "run": {"running": run["running"], "message": run["message"][:240]},
         "application": app,
+        "recovery": recovery,
         "parse_plus": {k: parse_plus.get(k) for k in ("running", "message", "job_id")},
         "job_count": total,
         "new_last_24h": fresh,
