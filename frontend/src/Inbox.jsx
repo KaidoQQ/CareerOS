@@ -10,29 +10,17 @@ export default function Inbox({
   edit,
   setEdit,
   filters,
-  setFilters,
+  setFilters, offset, setOffset,
   act,
   busy,
 }) {
-  const jobs = state.jobs;
-  const byId = new Map(jobs.map(j => [j.id,j]));
-  const pool = filters.scope === "all" ? jobs : state.search.ids.map(id => byId.get(id)).filter(Boolean);
-  const visible = pool.filter((j) => {
-    const age = Date.now() - Date.parse(j.published_at);
-    return (
-      (!filters.days || (age >= 0 && age < Number(filters.days) * 86400000)) &&
-      (!filters.status || j.status === filters.status) &&
-      [j.title, j.company, j.source]
-        .join(" ")
-        .toLowerCase()
-        .includes(filters.query.toLowerCase())
-    );
-  });
+  const list = state.list;
+  const visible = list?.jobs || [];
   const selectFilter = (name) => ({
     value: filters[name],
     onChange: (e) => setFilters({ ...filters, [name]: e.target.value }),
   });
-  const job = jobs.find((j) => j.id === selected);
+  const job = state.job;
   function importJob() {
     const url = window.prompt("Ссылка на вакансию");
     if (url?.trim()) act(() => post("import", { url: url.trim() }));
@@ -41,17 +29,9 @@ export default function Inbox({
     <section id="inbox" className="section">
       <div className="stats">
         {[
-          ["briefcase", "Все вакансии", jobs.length],
-          [
-            "file",
-            "Черновики",
-            jobs.filter((j) => j.status === "draft" && j.draft).length,
-          ],
-          [
-            "check",
-            "Проверено",
-            jobs.filter((j) => j.status === "reviewed").length,
-          ],
+          ["briefcase", "Все вакансии", list?.stats.total ?? "…"],
+          ["file", "Черновики", list?.stats.draft ?? "…"],
+          ["check", "Проверено", list?.stats.reviewed ?? "…"],
         ].map(([icon, label, value]) => (
           <div className="stat" key={label}>
             <Icon name={icon} />
@@ -62,7 +42,7 @@ export default function Inbox({
       </div>
       <div className="toolbar">
         <select aria-label="Область поиска" {...selectFilter("scope")}>
-          <option value="matches">По профилю ({state.search.ids.length})</option>
+          <option value="matches">По профилю ({list?.matched_total ?? "…"})</option>
           <option value="all">Все сохранённые</option>
         </select>
         <input
@@ -89,6 +69,11 @@ export default function Inbox({
       </div>
       <div className="workspace">
         <div className="list">
+          {list && (offset > 0 || list.next_offset !== null) && <nav aria-label="Страницы вакансий" className="actions">
+            <Button disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 20))}>Назад</Button>
+            <span>{Math.min(offset + 1, list.total)}–{Math.min(offset + visible.length, list.total)} из {list.total}</span>
+            <Button disabled={list.next_offset === null} onClick={() => setOffset(list.next_offset)}>Дальше</Button>
+          </nav>}
           {visible.map((j) => (
             <button
               key={j.id}
@@ -107,7 +92,7 @@ export default function Inbox({
           ))}
           {!visible.length && (
             <div className="panel empty">
-              {jobs.length
+              {!list ? "Загрузка списка…" : list.stats.total
                 ? "Нет вакансий по этим фильтрам"
                 : "Запусти сбор или добавь ссылку на вакансию."}
             </div>
@@ -132,10 +117,10 @@ export default function Inbox({
 function Detail({ job, state, edit, setEdit, act, busy, openCv }) {
   const draft = edit?.draft ?? job.draft ?? "",
     status = edit?.status ?? job.status;
-  const attempt = state.applications.find((a) => a.job_id === job.id);
-  const change = (values) => setEdit({ draft, status, ...values });
+  const attempt = state.attempt;
+  const change = (values) => setEdit({ draft, status, revision: edit?.revision ?? job.revision, ...values });
   const save = async () => {
-    await post("job", { id: job.id, draft, status });
+    await post("job", { id: job.id, draft, status, revision: edit?.revision ?? job.revision });
     setEdit(null);
   };
   return (
@@ -156,6 +141,10 @@ function Detail({ job, state, edit, setEdit, act, busy, openCv }) {
       <Prescore key={state.search.owner + job.id} jobId={job.id} owner={state.search.owner} />
       {state.search.owner === 1 && <>
       {job.error && <p>{job.error}</p>}
+      {edit && edit.revision !== job.revision && <div role="alert">
+        Версия на сервере изменилась. Скопируй черновик, если хочешь сохранить свой текст.
+        <Button onClick={() => setEdit(null)}>Загрузить сохранённое письмо</Button>
+      </div>}
       <textarea
         aria-label="Черновик письма"
         value={draft}
@@ -168,6 +157,7 @@ function Detail({ job, state, edit, setEdit, act, busy, openCv }) {
           className="primary"
           disabled={
             busy ||
+            (attempt && !["failed","cancelled"].includes(attempt.state)) ||
             state.application.running ||
             job.status === "applied" ||
             status === "applied"
@@ -214,14 +204,13 @@ function Detail({ job, state, edit, setEdit, act, busy, openCv }) {
           <p className="muted">
             {attempt.state} · {attempt.message}
           </p>
-          {!state.application.running &&
-            !["submitted", "failed", "cancelled"].includes(attempt.state) &&
+          {!state.application.running && attempt.next_action === "verify_submission" &&
             ["submitted", "not_sent"].map((result, i) => (
               <Button
                 key={result}
                 disabled={busy}
                 onClick={() =>
-                  act(() => post("apply/resolve", { id: job.id, result }))
+                  act(() => post("apply/resolve", { id: job.id, attempt_id: attempt.attempt_id, result }))
                 }
               >
                 {i ? "Проверил — не отправлено" : "Проверил — отправлено"}

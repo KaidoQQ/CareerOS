@@ -19,19 +19,23 @@ const pages = [
 const defaults = { query: "", status: "", days: "", scope: "matches" };
 function App() {
   const [owner, setOwner] = useState(Number(localStorage.getItem("reviewOwner")) || 1);
-  const { state: loaded, offline, notice, act, busy } = useStudio(owner);
-  const state = loaded?.search.owner === owner ? loaded : null;
   const [archive, setArchive] = useState(window.location.hash === "#review");
   const [cvJob, setCvJob] = useState(null);
-  const [page, setPage] = useState(window.location.hash === "#review" ? "settings" : "inbox"),
-    [selected, setSelected] = useState(null),
-    [edit, setEdit] = useState(null),
-    [filters, setFilters] = useState(defaults);
+  const [page, setPage] = useState(window.location.hash === "#review" ? "settings" : "inbox");
+  // A local draft belongs to this owner. Switching owners must never copy it to another profile.
+  const [workspaces, setWorkspaces] = useState({});
+  const { selected = null, edit = null, filters = defaults, offset = 0 } = workspaces[owner] || {};
+  function updateWorkspace(changes) {
+    setWorkspaces(previous => ({ ...previous, [owner]: { ...previous[owner], ...changes } }));
+  }
+  const setOffset = value => updateWorkspace({ offset: value });
+  const setFilters = value => updateWorkspace({ filters: value, offset: 0 });
+  const setEdit = value => updateWorkspace({ edit: value });
+  const { state, error, lastLoaded, notice, act, busy, retry } = useStudio({ owner, page, selected, filters, offset });
   function choose(id) {
     if (selected === id) return true;
     if (edit && !window.confirm("Не сохранять изменения письма?")) return false;
-    setEdit(null);
-    setSelected(id);
+    updateWorkspace({ selected: id, edit: null });
     return true;
   }
   function open(id) {
@@ -44,22 +48,15 @@ function App() {
     act(async () => {
       await post("run", { drafts, owner });
       setFilters(defaults);
-      setSelected(null);
       setPage("inbox");
     });
   async function profileAction(path, payload) {
-    if (edit && !window.confirm("Не сохранять изменения письма?")) return false;
-    let ok = false;
-    await act(async () => {
+    return act(async () => {
       const id = path === "state" ? payload.owner : (await post("review/profile", { owner, ...payload })).owner;
       localStorage.setItem("reviewOwner", String(id));
-      setEdit(null);
-      setSelected(null);
-      setFilters(defaults);
+      setCvJob(null);
       setOwner(id);
-      ok = true;
     });
-    return ok;
   }
   const events = state
     ? [
@@ -122,23 +119,24 @@ function App() {
         <div className="progress">
           <Icon name="activity" />
           <span role="status">
-            {offline
-              ? "Нет соединения с приложением"
+            {error
+              ? "Данные не обновлены: " + error
               : state?.application.running
                 ? state.application.message
                 : state?.run.message || "Загрузка…"}
           </span>
+          {lastLoaded > 0 && <small className="muted">Последняя загрузка {new Date(lastLoaded).toLocaleTimeString("ru-RU")}</small>}
+          {error && <Button onClick={retry}>Повторить загрузку</Button>}
         </div>
         {state && (
           <>
-            <Application app={state.application} {...{ act, busy }} />
+            <Application app={state.application} owner={owner} open={open} {...{ act, busy }} />
             {page === "inbox" && <div className="panel search-profile">
               <ReviewSettings key={owner} data={state.search} busy={busy} action={profileAction} />
               <Button icon="file" onClick={() => setCvJob("")}>Моё CV</Button>
             </div>}
-            {cvJob !== null && <ResumeEditor owner={owner} jobId={cvJob} title={state.jobs.find(j => j.id === cvJob)?.title} close={() => setCvJob(null)} />}
-            <div hidden={page !== "inbox"}>
-              <Inbox openCv={setCvJob}
+            {cvJob !== null && <ResumeEditor owner={owner} jobId={cvJob} title={state.job?.id === cvJob ? state.job.title : ""} close={() => setCvJob(null)} />}
+            {page === "inbox" && <Inbox openCv={setCvJob}
                 {...{
                   state,
                   selected,
@@ -146,19 +144,18 @@ function App() {
                   edit,
                   setEdit,
                   filters,
-                  setFilters,
+                  setFilters, offset, setOffset,
                   act,
                   busy,
                 }}
-              />
-            </div>
+              />}
             <div hidden={page !== "parseplus"}>
               <ParsePlus {...{ state, open, act, busy }} />
             </div>
             <div hidden={page !== "settings"}>
               <Settings {...{ state, act, busy, collect }} />
               <Button icon="check" onClick={() => setArchive(!archive)}>Проверка фильтра</Button>
-              {archive && <FilterReview key={owner} owner={owner} />}
+              {archive && page === "settings" && <FilterReview key={owner} owner={owner} />}
             </div>
             {page === "activity" && (
               <section className="section panel">

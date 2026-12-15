@@ -19,13 +19,15 @@ export default function Prescore({ jobId, owner }) {
   const [refresh, setRefresh] = useState(0);
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12000);
     setPending(true);
     setError("");
-    post("prescore", { id: jobId, owner })
+    post("prescore", { id: jobId, owner }, controller.signal)
       .then(data => { if (active) setResult(data); })
       .catch(err => { if (active) { setResult(null); setError(err.message); } })
-      .finally(() => { if (active) setPending(false); });
-    return () => { active = false; };
+      .finally(() => { clearTimeout(timer); if (active) setPending(false); });
+    return () => { active = false; clearTimeout(timer); controller.abort(); };
   }, [jobId, owner, refresh]);
   return (
     <section aria-label="Предварительная оценка Career-Ops">

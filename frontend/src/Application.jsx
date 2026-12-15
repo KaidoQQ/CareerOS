@@ -3,7 +3,7 @@ import { Button, Field } from "./ui";
 import { post } from "./studio";
 const manual = (q) => ["file", "manual", "combobox"].includes(q.kind);
 const check = (q) => ["radio", "checkbox"].includes(q.kind);
-function Questions({ questions, id, act, busy }) {
+function Questions({ questions, id, attemptId, act, busy }) {
   const [answers, setAnswers] = useState(() =>
       Object.fromEntries(
         questions
@@ -61,7 +61,7 @@ function Questions({ questions, id, act, busy }) {
       <Button
         disabled={busy}
         onClick={() =>
-          act(() => post("apply/answers", { id, answers, remember }))
+          act(() => post("apply/answers", { id, attempt_id: attemptId, answers, remember }))
         }
       >
         Принять ответы и продолжить
@@ -69,18 +69,26 @@ function Questions({ questions, id, act, busy }) {
     </>
   );
 }
-export default function Application({ app, act, busy }) {
-  if (!app.job_id) return null;
-  const call = (path) => act(() => post("apply/" + path, { id: app.job_id }));
+export default function Application({ app, owner, open, act, busy }) {
+  const recover = app.recovery?.items || [];
+  if (owner !== 1 || (!app.job_id && !recover.length)) return null;
+  const call = (path) => act(() => post("apply/" + path, { id: app.job_id, attempt_id: app.attempt_id }));
   return (
     <div className="panel" id="application-panel">
       <h2>Отклик</h2>
       <p>{app.message}</p>
+      {recover.length > 0 && <section aria-label="Прерванные отклики">
+        <h3>Требуют проверки ({app.recovery.total})</h3>
+        <ul>{recover.map(item => <li key={item.attempt_id}>
+          <Button onClick={() => open(item.job_id)}>{item.title || item.job_id}</Button>
+          {" "}{item.message}
+        </li>)}</ul>
+      </section>}
       {app.waiting && app.questions?.length > 0 && (
         <Questions
           key={app.job_id + JSON.stringify(app.questions)}
           questions={app.questions}
-          id={app.job_id}
+          id={app.job_id} attemptId={app.attempt_id}
           {...{ act, busy }}
         />
       )}
@@ -99,7 +107,7 @@ export default function Application({ app, act, busy }) {
         </Button>
         <Button
           icon="check"
-          disabled={busy || (app.running && !app.waiting)}
+          disabled={busy || !app.running || !app.waiting}
           onClick={() => call("finish")}
         >
           Закончить отклик — отправил сам

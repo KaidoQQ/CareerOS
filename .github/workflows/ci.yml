@@ -41,4 +41,11 @@ jobs:
       - run: python -m tests_application_browser
       - name: Run synthetic MCP workload
         run: python -m benchmarks.m0
+        env:
+          JOB_STUDIO_M0_REPORT: m0-report.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: m0-report
+          path: m0-report.json
+          if-no-files-found: error
 

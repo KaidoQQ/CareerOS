@@ -32,25 +32,26 @@ class ParsePlus:
 
     def run(self, url, title, apply):
         try:
-            with core.connect() as db:
-                row = core.job_at_url(db, url)
-            if row:
-                job = dict(row)
-                self.log("Вакансия уже есть — использую сохранённую карточку")
-            else:
-                self.log("Читаю вакансию: " + urlsplit(url).netloc)
-                parsed = core.detail(
-                    url,
-                    title.strip() or "Вакансия · " + urlsplit(url).netloc,
-                    "Parse plus",
-                    on_progress=self.log,
-                )
-                core.put(parsed)
+            with core.telemetry.operation("read_detail", url):
                 with core.connect() as db:
-                    row = core.job_at_url(db, parsed["url"])
-                if not row:
-                    raise ValueError("Не удалось сохранить вакансию")
-                job = dict(row)
+                    row = core.job_at_url(db, url)
+                if row:
+                    job = dict(row)
+                    self.log("Вакансия уже есть — использую сохранённую карточку")
+                else:
+                    self.log("Читаю вакансию: " + urlsplit(url).netloc)
+                    parsed = core.detail(
+                        url,
+                        title.strip() or "Вакансия · " + urlsplit(url).netloc,
+                        "Parse plus",
+                        on_progress=self.log,
+                    )
+                    core.put(parsed)
+                    with core.connect() as db:
+                        row = core.job_at_url(db, parsed["url"])
+                    if not row:
+                        raise ValueError("Не удалось сохранить вакансию")
+                    job = dict(row)
             self.state["job_id"] = job["id"]
             if job["status"] == "applied":
                 self.log("Этот отклик уже отмечен отправленным. Повторно не отправляю.")

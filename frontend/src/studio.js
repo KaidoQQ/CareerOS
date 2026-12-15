@@ -1,74 +1,158 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
-export async function post(path, data = {}) {
-  const token = document.querySelector('meta[name="studio-token"]').content;
-  const response = await fetch("/api/" + path, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "X-Studio-Token": token },
-    body: JSON.stringify(data),
-  });
-  const result = await response.json();
-  if (!response.ok)
-    throw Error(result.error || "Не удалось выполнить действие");
-  return result;
+const headers = () => ({ "X-Studio-Token": document.querySelector('meta[name="studio-token"]').content });
+const PAGE_SIZE = 20;
+const POLL = 3000;
+const READ_TIMEOUT = 8000;
+
+async function decode(response) {
+  const data = await response.json();
+  if (!response.ok) throw Error(data.error || `HTTP ${response.status}`);
+  return data;
 }
 
-export function useStudio(owner) {
-  const [state, setState] = useState(null),
-    [offline, setOffline] = useState(false),
-    [busy, setBusy] = useState(false),
-    [notice, setNotice] = useState("");
-  const version = useRef(0),
-    lock = useRef(false),
-    timer = useRef();
-  const refresh = useCallback(async () => {
-    const seq = ++version.current;
-    try {
-      const res = await fetch("/api/state?owner=" + owner, { cache: "no-store", headers: { "X-Studio-Token": document.querySelector('meta[name="studio-token"]').content } });
-      if (!res.ok) throw Error();
-      const data = await res.json();
-      if (seq === version.current) {
-        setState(data);
-        setOffline(false);
-      }
-    } catch {
-      if (seq === version.current) setOffline(true);
-    }
-  }, [owner]);
+export async function post(path, data = {}, signal) {
+  return decode(await fetch("/api/" + path, {
+    method: "POST", headers: { ...headers(), "Content-Type": "application/json" },
+    body: JSON.stringify(data), signal,
+  }));
+}
+
+// A resource keeps its last successful value during an outage. A result for
+// another owner, URL or unmounted view never reaches the active consumer.
+function useRead(path, version, { poll = false, focus = false } = {}) {
+  const [snapshot, setSnapshot] = useState(null);
   useEffect(() => {
-    let active = true,
-      poll;
-    async function tick() {
-      await refresh();
-      if (active) poll = setTimeout(tick, 3000);
+    if (!path) return;
+    let active = true, retry, pending, failures = 0, loaded = false;
+    async function read() {
+      if (!active || pending || document.hidden) return;
+      clearTimeout(retry);
+      pending = new AbortController();
+      const controller = pending;
+      const timeout = setTimeout(() => controller.abort(), READ_TIMEOUT);
+      try {
+        const data = await decode(await fetch("/api/" + path, {
+          headers: headers(), cache: "no-store", signal: controller.signal,
+        }));
+        if (active) {
+          loaded = true;
+          failures = 0;
+          setSnapshot({ path, data, at: Date.now(), error: "" });
+        }
+      } catch (error) {
+        if (active && !document.hidden) {
+          failures++;
+          setSnapshot(previous => ({
+            ...(previous?.path === path ? previous : {}), path,
+            error: controller.signal.aborted ? "Ответ сервера не получен вовремя" : error.message,
+          }));
+        }
+      } finally {
+        clearTimeout(timeout);
+        pending = null;
+        if (active && !document.hidden && (poll || failures))
+          retry = setTimeout(read, failures ? Math.min(POLL * 2 ** (failures - 1), 30000) : POLL);
+      }
     }
-    tick();
+    function onFocus() {
+      if (focus || failures || !loaded) read();
+    }
+    function onVisibility() {
+      if (document.hidden) {
+        clearTimeout(retry);
+        pending?.abort();
+      } else {
+        onFocus();
+      }
+    }
+    read();
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("online", onFocus);
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       active = false;
-      ++version.current;
-      clearTimeout(poll);
-      clearTimeout(timer.current);
+      clearTimeout(retry);
+      pending?.abort();
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("online", onFocus);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [refresh]);
+  }, [path, version, poll, focus]);
+  return snapshot?.path === path ? snapshot : null;
+}
+
+function legacyView(data, filters, selected, offset) {
+  if (!data) return {};
+  const matching = new Set(data.search.ids);
+  const jobs = data.jobs.filter(job => {
+    const age = Date.now() - Date.parse(job.published_at);
+    return (filters.scope === "all" || matching.has(job.id)) &&
+      (!filters.status || job.status === filters.status) &&
+      (!filters.days || (age >= 0 && age < Number(filters.days) * 86400000)) &&
+      [job.title, job.company, job.source].join(" ").toLowerCase().includes(filters.query.toLowerCase());
+  });
+  if (filters.scope === "matches") {
+    const ranks = new Map(data.search.ids.map((id, rank) => [id, rank]));
+    jobs.sort((a, b) => ranks.get(a.id) - ranks.get(b.id));
+  }
+  return {
+    ...data, job: data.jobs.find(j => j.id === selected),
+    attempt: data.applications.find(a => a.job_id === selected),
+    list: { jobs: jobs.slice(offset, offset + PAGE_SIZE), total: jobs.length,
+      next_offset: offset + PAGE_SIZE < jobs.length ? offset + PAGE_SIZE : null, matched_total: matching.size,
+      stats: { total: data.jobs.length, draft: data.jobs.filter(j => j.status === "draft" && j.draft).length,
+        reviewed: data.jobs.filter(j => j.status === "reviewed").length } },
+  };
+}
+
+export function useStudio({ owner, page, selected, filters, offset }) {
+  const [epoch, setEpoch] = useState(0), [notice, setNotice] = useState(""), [busy, setBusy] = useState(false);
+  const lock = useRef(false), timer = useRef();
+  const legacy = new URLSearchParams(location.search).get("reads") === "legacy";
+  const legacyRead = useRead(legacy ? "state?owner=" + owner : null, page + "/" + epoch, { poll: true, focus: true });
+  const revision = useRead(!legacy ? "ui/revision?owner=" + owner : null, epoch, { poll: true, focus: true });
+  const ready = revision?.data;
+  const bootstrap = useRead(ready ? "ui/bootstrap?owner=" + owner : null, ready?.profile_revision);
+  const workers = useRead(!legacy ? "ui/workers" : null, epoch, { poll: true, focus: true });
+  const params = new URLSearchParams({ owner, ...filters, offset, limit: PAGE_SIZE });
+  const list = useRead(ready && page === "inbox" ? "ui/vacancies?" + params : null,
+    ready?.revision + "/" + ready?.profile_revision);
+  const detail = useRead(ready && page === "inbox" && selected ? "ui/vacancy?id=" + encodeURIComponent(selected) : null,
+    ready?.revision);
+  const activity = useRead(!legacy && page === "activity" ? "ui/activity" : null, epoch, { poll: true });
+  const resources = [legacyRead, revision, bootstrap, workers, list, detail, activity].filter(Boolean);
+  const error = resources.find(r => r.error)?.error;
+  const lastLoaded = Math.max(0, ...resources.map(r => r.at || 0));
+  const state = legacy ? legacyRead?.data && legacyView(legacyRead.data, filters, selected, offset)
+    : bootstrap?.data && workers?.data && {
+      ...bootstrap.data, ...workers.data, list: list?.data, job: detail?.data?.job, attempt: detail?.data?.attempt,
+      run: { ...workers.data.run, events: activity?.data?.run_events },
+      application_events: activity?.data?.application_events || [],
+    };
+  useEffect(() => () => clearTimeout(timer.current), []);
   function notify(message) {
     clearTimeout(timer.current);
     setNotice(message);
-    timer.current = setTimeout(() => setNotice(""), 4500);
+    timer.current = setTimeout(() => setNotice(""), 6000);
   }
   async function act(fn, message) {
-    if (lock.current) return;
+    if (lock.current) return false;
     lock.current = true;
     setBusy(true);
     try {
       await fn();
       if (message) notify(message);
-      await refresh();
-    } catch (e) {
-      notify(e.message);
+      return true;
+    } catch (error) {
+      notify(error.message);
+      return false;
     } finally {
+      // Check current server revisions even when an operation returned a conflict.
+      setEpoch(value => value + 1);
       lock.current = false;
       setBusy(false);
     }
   }
-  return { state, offline, busy, act, notice };
+  return { state, error, lastLoaded, notice, act, busy, retry: () => setEpoch(value => value + 1) };
 }

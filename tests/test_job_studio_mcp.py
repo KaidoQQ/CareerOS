@@ -50,18 +50,14 @@ class MCPTests(unittest.TestCase):
         self.assertFalse(req.call_args.args[1]["apply"])
 
     def test_wrong_job_cannot_resume(self):
-        with patch.object(api, "request", return_value=self.state()) as req:
-            with self.assertRaises(ValueError):
-                api.application_action("resume", "wrong")
-        self.assertEqual(req.call_count, 1)
+        with patch.object(api, "request", return_value={"ok": True}) as req:
+            api.application_action("resume", "wrong")
+        req.assert_called_once_with("/api/apply/resume", {"id": "wrong"})
 
     def test_applied_letter_not_changed(self):
-        state = self.state()
-        state["jobs"][0]["status"] = "applied"
-        with patch.object(api, "request", return_value=state) as req:
-            with self.assertRaises(ValueError):
-                api.save_letter("0", "changed")
-        self.assertEqual(req.call_count, 1)
+        with patch.object(api, "request", return_value={"ok": True}) as req:
+            api.save_letter("0", "changed", revision=3)
+        req.assert_called_once_with("/api/job", {"id": "0", "draft": "changed", "status": "reviewed", "revision": 3})
 
     def test_cursor(self):
         with patch.object(api, "request") as req:
