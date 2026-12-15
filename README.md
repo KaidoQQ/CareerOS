@@ -1,10 +1,22 @@
 # Job Studio
 
-Локальное веб-приложение для поиска вакансий, подготовки писем и заполнения анкет. Встроенный MCP-сервер позволяет управлять теми же вакансиями из Codex.
+Job Studio is a local web app for finding jobs, reviewing matches, drafting cover letters, tailoring CVs, and submitting applications through a visible browser. Its built-in Model Context Protocol (MCP) server gives agents such as Codex and Claude access to the same local workspace.
 
-## Запуск на Windows
+**Start with a search or a draft.** Clicking **Apply** or calling `start_application` can send your CV and personal details to an employer. If a submission has no confirmation, [verify the outcome](#application-recovery) before trying again.
 
-Нужны Python 3.11 и Chrome. В PowerShell из корня репозитория выполните
+[Windows setup](#windows-setup) · [AI providers](#configure-ai-providers) · [Job sources](#job-sources) · [MCP tools](#mcp-tool-reference) · [Development](#development) · [License](#license)
+
+## Windows setup
+
+| Requirement | Used for |
+|---|---|
+| Python 3.11 | Web server, browser automation, and MCP |
+| Google Chrome | Visible browser sessions for applications |
+| Node.js 24 | Local Career-Ops scoring and frontend development |
+| npm | Rebuilding the React frontend. The repository includes a ready-to-use build. |
+| Infercom or Gemini API key | AI-generated letters, suggestions, and CV drafts. Manual editing and DOCX export work without a key. |
+
+Run these commands in PowerShell from the repository root.
 
 ```powershell
 py -3.11 -m venv .venv
@@ -12,86 +24,127 @@ py -3.11 -m venv .venv
 .\start_job_studio.bat
 ```
 
-Сервер открывает браузер на свободном порту на 127.0.0.1. Для запуска без открытия окна используйте `python -m job_studio.server --no-browser`. Для доступа к интерфейсу повторно запустите обычный стартовый скрипт. Он проверит текущий экземпляр и откроет авторизованную вкладку. Один адрес порта доступа не даёт. Не пересылайте ссылки с фрагментом `#studio=` и файл `endpoint.json`.
+The launcher starts the server on an available port on `127.0.0.1` and opens an authenticated tab. The interface is primarily in Russian. This guide uses English translations for the controls.
 
-[Отчёт по надёжности и восстановлению откликов](docs/STAGE_ONE_REPORT.md) содержит сценарии отказов и команды тестирования.
+To run the server without opening a browser, use `.\.venv\Scripts\python.exe -m job_studio.server --no-browser`. Run `.\start_job_studio.bat` again to open the interface. The launcher verifies the running instance before opening a new tab.
 
-## Поиск по профилю и работа с CV
+**Keep launch links containing `#studio=` and the local `endpoint.json` file private.** The app removes the fragment from the address bar and keeps the session token in the current tab. The port address alone does not grant access.
 
-Во вкладке **Вакансии** выберите профиль. Кнопка **Найти возможности** запускает сбор, а выдача **По профилю** применяет города, форматы работы, срок публикации и ключевые слова. Для поиска по архиву выберите **Все сохранённые**. При открытии карточки отображается локальная оценка Career-Ops. Её можно использовать как подсказку при выборе вакансии.
+## First search
 
-**Моё CV** открывает редактируемое базовое резюме выбранного профиля. При первом открытии загружается текст PDF или подтверждённый опыт. Можно ввести текст вручную или нажать **Составить с AI**. После проверки нажмите **Сохранить CV** и **Скачать DOCX**. Кнопка **CV под вакансию** открывает отдельную версию. **Адаптировать с AI** передаёт текст резюме, профиль и описание вакансии настроенному провайдеру и возвращает редактируемый черновик. Для ручного редактирования и экспорта ключ AI не нужен. При заполнении анкеты используется PDF из настроек отклика.
+1. Open **Settings → Sources and filters**. Choose sources, include and exclude keywords, and set a collection limit.
+2. Open **Jobs** and choose a profile. Use **Search settings** to edit it or **Create profile** to add another one.
+3. Select **Find opportunities**. To review jobs before spending AI quota, run collection without letter generation from Settings.
+4. Choose **By profile** to filter by city, work arrangement, posting age, and keywords. Choose **All saved** to search the archive. Filter by text or status. Jobs with known publication dates appear newest first.
+5. Open a job to review the original posting and its local Career-Ops score. For a single URL, use **Parse Plus** and choose whether to prepare a letter or also start an application.
 
-Агент начинает с `list_search_profiles` и `search_vacancies(owner)`. Для обновления источников используйте `refresh=true`, дождитесь завершения через `studio_status` и получите страницу результатов. Инструмент `cv_guidance` возвращает оценку, её причины и фрагмент требований. По запросу кандидата агент читает `get_cv`, редактирует текст по подтверждённым фактам и вызывает `save_cv` с текущей ревизией и ID вакансии. `export_cv` возвращает путь к сохранённому DOCX. При пустом ID вакансии эти операции работают с базовым CV.
+Job Studio stores listings in SQLite and identifies repeat postings by publisher ID or canonical URL. Separate openings can share a title and employer.
 
-## Предварительная оценка Career-Ops
+## Configure AI providers
 
-В настройках укажите целевые должности и подтверждённый опыт. Можно приложить PDF с текстовым слоем. Если вам нужен ориентир по зарплате, укажите минимальную годовую сумму в PLN. Ставки за час и ожидания за месяц автоматически не пересчитываются.
+Job Studio calls hosted models through their APIs. Each contributor should use their own keys. After installing the Python dependencies, create a local configuration in the repository root. Skip the copy step if you already have an `.env` file.
 
-Откройте вакансию. В карточке появятся балл от 0 до 5 и четыре объяснения: совпадение должности, покрытие обязательных навыков, профессиональная область и зарплата. Если данных мало, Career-Ops учитывает такой сигнал как 4 из 5 и помечает его как неизвестный. Поэтому высокий балл стоит читать вместе с причинами. Формат работы оценивает сам кандидат.
+```powershell
+Copy-Item .env.example .env
+notepad .env
+```
 
-Для агента доступен `prescore_vacancy(job_id)`. Ответ содержит только ID, балл, четыре краткие причины и замечания о полноте профиля. Расчёт запускается по запросу и работает локально с Node.js 24. По умолчанию оценка служит подсказкой. Ключ модели и установка npm-пакетов для расчёта не требуются.
+Add the key for at least one provider to enable AI features. The [example configuration](.env.example) contains variable names and default model IDs.
 
-В разделе **Настройки → Генерация писем** можно включить пропуск слабых совпадений при массовой подготовке. Для этого нужны целевые должности и подтверждённый опыт. При решении `skip` от Career-Ops и распознанных обязательных требованиях вакансия остаётся в статусе «Новое», а причина пропуска появляется в журнале запуска. Стажировки и учебные позиции с распознанным названием проходят к генерации. При неполном профиле или сбое расчёта подготовка писем продолжается. Для отложенной вакансии можно сразу получить письмо через **Parse plus** по её ссылке.
+| Provider | API key variable | Default model setting | Get a key |
+|---|---|---|---|
+| Infercom | `INFERCOM_API_KEY` | `INFERCOM_MODEL=gpt-oss-120b` | [Infercom Dashboard](https://cloud.infercom.ai/dashboard) |
+| Gemini | `GEMINI_API` | `GEMINI_MODEL=gemini-2.5-flash-lite` | [Google AI Studio](https://aistudio.google.com/apikey) |
 
-Сравнение доступно по команде `python -m benchmarks.prescore_filter`. В двух прогонах используются одни и те же 24 синтетические вакансии, профиль и тестовый провайдер. При включении фильтра число вызовов снизилось с 24 до 17, письма получили все 14 позиций, отмеченных как подходящие. Разметка и причины доступны для проверки. [Тестовые вакансии](benchmarks/prescore_cases.json)
+To switch models, enter a text model ID available to your account. Restart the web server after editing the file. To test a provider, run the corresponding command below. Each check uses a small amount of account quota and sends neither your profile nor your CV.
 
-В репозиторий включён модуль из закреплённой версии Career-Ops под MIT и скрипт для повторной сборки. [Исходный prescore](https://github.com/career-ops-hq/career-ops/blob/045deb0d3c454bd22e09d11140cea0bb30e523af/prescore.mjs) · [Инструкция по сборке](integrations/career-ops/README.md)
+```powershell
+.\.venv\Scripts\python.exe -m job_studio.check_ai infercom
+.\.venv\Scripts\python.exe -m job_studio.check_ai gemini
+```
 
-## Проверка фильтра на своей выдаче
+In **Settings → Letter generation**, select the provider and save. Disable fallback if you have only one key. With both keys configured and fallback enabled, Job Studio tries the second provider if the first request fails. Add verified experience and the path to your PDF in the profile settings.
 
-В разделе **Вакансии** выберите **Настройки поиска** или **Создать профиль**. История проверок и запуск новой проверки доступны через **Настройки → Проверка фильтра**. У каждого профиля свои целевые должности, опыт, путь к PDF, зарплатный минимум, фильтр заголовков, допустимые форматы работы и города для офиса и гибрида. По умолчанию подборка содержит до 30 вакансий за 14 дней. Размер можно менять от 1 до 100, свежесть — от 1 до 90 дней. Настройки применяются к следующей подборке. Дата публикации имеет приоритет; при её отсутствии используется дата обнаружения. Объявления с истёкшим сроком и вакансии с попытками отклика исключаются. Если подборка пуста, запустите в настройках сбор без генерации писем. Для оценки нужны подтверждённый опыт и целевые должности.
+Job Studio reads `.env` next to this README regardless of the working directory. Process environment variables take precedence. Keys can also come from the system keyring under `UpWorkAITool`. The interface can save your Infercom key there. Git ignores the local `.env` file. MCP clients use the running server's provider configuration.
 
-Список источников поиска задаётся для всей локальной установки во вкладке **Настройки → Источники и фильтры**. Внутри профиля сначала подбираются вакансии в предпочтительных городах офиса, затем удалённые и допустимые гибридные позиции. Неизвестный формат указывается явно и имеет отдельный переключатель. Профили проверки на одном компьютере доступны через общий переключатель; для раздельного доступа каждый запускает Job Studio у себя. Завершив подборку, можно начать следующую или открыть предыдущую через список **Подборка**.
+## Job sources
 
-На каждой карточке выберите «Хочу откликнуться», «Пропустить» или «Не уверен». После выбора появятся балл и решение, которое принял бы массовый фильтр. Счётчик потенциальной экономии показывает число отложенных генераций среди уже оценённых карточек. Отдельный список показывает интересные вам вакансии, которые фильтр пропустил бы. Ответы «Не уверен» сохраняются отдельно от определённых предпочтений.
+Job Studio reads public employer feeds from Ashby and Workable. For HTML listings, it extracts links and available `JobPosting` fields such as employer, description, city, publication date, and closing date. The default configuration includes Just Join IT, No Fluff Jobs, and several employer career pages. Coverage depends on what each source exposes.
 
-Подборка, снимки объявлений, оценки и ответы хранятся в локальной SQLite. После перезапуска можно продолжить с той же карточки. Проверка работает без вызовов модели и отправки анкет.
+### Upwork
 
-## Как подключить свои модели после клонирования
+Job Studio has separate adapters for individual jobs and [Best Matches](https://www.upwork.com/nx/find-work/best-matches). Add the Best Matches URL to your sources to collect listings. The collector filters titles and known links before opening individual jobs. Use **Parse Plus** for a single link. A known URL reopens its saved job. Parsing and applying are separate actions.
 
-Job Studio обращается к моделям по API. Для нового компьютера нужны Python-зависимости и собственный ключ хотя бы одного провайдера.
+### LinkedIn Jobs
 
-1. Из корня клона установите зависимости и создайте локальную конфигурацию (PowerShell).
+In **Settings → LinkedIn Jobs**, paste a filtered search URL such as `https://www.linkedin.com/jobs/search/…` and select **Collect from LinkedIn**. Save the settings to include this search in future collection runs. With no URL, the one-time search looks for backend internships and entry-level roles in Poland posted in the last seven days.
 
-   ```powershell
-   .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-   Copy-Item .env.example .env
-   notepad .env
-   ```
+The collector reads one public results page sorted by date. It extracts the title, employer, location, link, and publication date when available. Numeric LinkedIn job IDs prevent duplicates across tracking URLs. Job Studio loads the full description when preparing a letter and reports access restrictions or sign-in pages.
 
-2. Вставьте ключ выбранного сервиса. Пример в репозитории содержит только имена переменных и значения моделей по умолчанию.
+For an individual MCP search, call `collect_linkedin_jobs(url, limit)` with a limit of up to 100 results from one page. Use `list_vacancies(query="LinkedIn")` to browse and `parse_vacancy(url)` to prepare a letter. General collection through `collect_vacancies` includes the saved search.
 
-   | Провайдер | Переменная ключа | Переменная модели | Где получить ключ |
-   |---|---|---|---|
-   | Infercom | `INFERCOM_API_KEY` | `INFERCOM_MODEL=gpt-oss-120b` | [Infercom Dashboard](https://cloud.infercom.ai/dashboard) |
-   | Gemini | `GEMINI_API` | `GEMINI_MODEL=gemini-2.5-flash-lite` | [Google AI Studio](https://aistudio.google.com/apikey) |
+Start an application separately with `start_application`. Complete LinkedIn Easy Apply yourself. For an external application form, open the employer's form from the listing and select **Continue** in Job Studio.
 
-   Чтобы сменить модель внутри провайдера, укажите идентификатор текстовой модели, доступной вашему ключу. После редактирования файла перезапустите веб-сервер.
+## Career-Ops scoring
 
-3. Проверьте нужную модель одной из команд. Проверка делает короткий запрос за счёт квоты вашего аккаунта. Профиль и CV в запрос не входят.
+Enter target roles and verified experience in Settings. You can attach a PDF with selectable text and specify a minimum annual salary in PLN. Enter the annual amount directly. Job Studio does not convert hourly or monthly figures.
 
-   ```powershell
-   .\.venv\Scripts\python.exe -m job_studio.check_ai infercom
-   .\.venv\Scripts\python.exe -m job_studio.check_ai gemini
-   ```
+Each job shows a score from 0 to 5 with explanations for role fit, required skills, professional domain, and salary. **An unknown signal counts as 4 out of 5.** Read the explanations alongside the score, especially when a posting has limited information. Decide for yourself whether the work arrangement suits you.
 
-4. Запустите Job Studio. В разделе «Настройки → Генерация писем» выберите провайдера и сохраните настройки. При одном ключе снимите флажок переключения на второго провайдера. Для резервной генерации заполните оба ключа. В настройках профиля добавьте собственный опыт и путь к своему PDF.
+Scoring runs locally on demand using Node.js 24. It requires no model key or npm install. The repository includes a module built from a [pinned MIT-licensed Career-Ops revision](https://github.com/career-ops-hq/career-ops/blob/045deb0d3c454bd22e09d11140cea0bb30e523af/prescore.mjs) and [rebuild instructions](integrations/career-ops/README.md).
 
-Приложение находит `.env` рядом с README независимо от рабочего каталога. Реальные переменные процесса имеют приоритет над файлом. Для ключей также поддерживается системная связка `UpWorkAITool`, в которую интерфейс может сохранить ключ Infercom. Git игнорирует локальный `.env`. Claude и Codex используют ту же конфигурацию запущенного Job Studio через MCP.
+### Skip weak matches during bulk drafting
 
-Состояние хранится в job_studio_data. Чтобы использовать прежнюю базу, профиль и анкеты, задайте JOB_STUDIO_DATA как абсолютный путь к имеющейся папке данных до запуска веб-сервера и MCP. Одной папкой данных одновременно управляет один веб-сервер.
+By default, the score is advisory. In **Settings → Letter generation**, you can enable filtering for bulk drafts. This requires target roles and verified experience.
 
-## Работа
+- When Career-Ops returns `skip` and identifies mandatory requirements, the job stays **New**. The run log explains why drafting was deferred.
+- Recognized internship and trainee titles remain eligible. Drafting continues if the profile is incomplete or scoring fails.
+- To draft a deferred job immediately, paste its link into **Parse Plus**.
 
-- Настройте источники и фильтры. Сбор сохраняет вакансии в SQLite, учитывает повторяющиеся объявления и сортирует результаты по дате публикации.
-- Используйте Parse Plus для отдельной ссылки. Gemini и Infercom готовят письма по фактам из профиля.
-- Откройте вакансию и нажмите «Откликнуться». Браузерный обработчик заполняет поддерживаемые анкеты, прикладывает CV и отслеживает результат. Ответы на дополнительные вопросы можно проверить в интерфейсе.
-- Журнал показывает этапы работы. Если сайт потребует ручного действия, форму можно закончить самостоятельно. Отмечайте ручную отправку после подтверждения сайта.
+Run `python -m benchmarks.prescore_filter` to compare two runs with the same profile, test provider, and [24 synthetic jobs](benchmarks/prescore_cases.json). In the recorded comparison, filtering reduced provider calls from 24 to 17. All 14 jobs labeled suitable received letters. The fixture includes labels and reasons for review.
 
-## MCP для Codex
+### Check the filter against your own results
 
-Запустите веб-сервер. В конфигурацию MCP клиента добавьте секцию с абсолютными путями к Python из виртуального окружения и к точке входа. Пример для Codex
+Use **Settings → Filter review** to start a review or revisit one from the **Batch** list. Each profile has its own roles, experience, PDF path, salary floor, title filter, work arrangements, and preferred cities for office and hybrid jobs. Source settings apply to the entire local installation.
+
+- The default batch includes up to 30 jobs from the last 14 days. Choose 1–100 jobs and a lookback of 1–90 days. Changes apply to the next batch.
+- Publication date takes precedence over discovery date. Expired listings and jobs with application attempts are excluded. If the batch is empty, collect jobs without generating letters.
+- The review prioritizes office jobs in preferred cities, followed by remote and eligible hybrid roles. Unknown work arrangements have a separate toggle and label.
+- Choose **Apply**, **Skip**, or **Unsure** on each review card. This records a preference only. The score and the bulk filter's decision appear after your choice.
+- The savings counter counts drafts the filter would have deferred among reviewed cards. A separate list shows jobs you wanted that the filter would have skipped. Unsure responses are tracked separately.
+
+Review requires verified experience and target roles. SQLite stores each batch, posting snapshots, scores, and responses so you can resume on the same card after a restart. Reviews make no model calls and send no applications. Profiles share a selector on the same installation. Use separate installations for private workspaces.
+
+## Create and tailor a CV
+
+**My CV** opens the selected profile's editable base CV. On first use, Job Studio loads text from the PDF or verified experience. You can write it yourself or choose **Draft with AI**. Review the text, then select **Save CV** and **Download DOCX**.
+
+**CV for this job** opens a separate version. **Tailor with AI** sends the CV text, profile, and job description to the configured provider and returns an editable draft. You can edit and export manually without an API key.
+
+**Applications attach the PDF selected in application settings.** Exporting a tailored DOCX leaves the attachment unchanged.
+
+For agents, start with `list_search_profiles` and `search_vacancies(owner)`. To refresh sources, pass `refresh=true`, wait for collection to finish using `studio_status`, and fetch a page of results. Use `cv_guidance` for the score, reasons, and a requirements excerpt. When the applicant requests an edit, read `get_cv`, use verified facts, and call `save_cv` with the current revision and job ID. `export_cv` returns the saved DOCX path. An empty job ID selects the base CV.
+
+## Apply for a job
+
+1. Open the saved job and review the original listing and letter. Edit, save, or copy the draft. Letter generation uses the facts in your profile.
+2. Choose **Apply** to open a visible browser. The browser worker fills supported forms, including embedded dialogs, attaches the configured CV, and attempts submission. Unfamiliar layouts or redirects may require manual input.
+3. If a required answer is missing, Job Studio may suggest one using your profile and PDF text. Check the evidence and either confirm the suggestion or enter your own answer. You can save confirmed text answers for reuse. Consent choices apply only to the current form.
+4. After a manual step, resume automation, cancel the attempt, or mark it as submitted manually once the site confirms receipt. The activity log records stages, errors, and outcomes.
+
+### Application recovery
+
+The browser runs in a separate process. Before the final click, it waits for the server to record the submission attempt in SQLite. An interrupted attempt can require verification even if the click never happened.
+
+- `retry_application` means you can explicitly start a new attempt.
+- `verify_submission` means the form may have been sent. **Check the site's receipt or your email before retrying.** Record the verified outcome for that exact attempt.
+- A confirmed submission stays recorded across restarts.
+
+See the [reliability and recovery report](docs/STAGE_ONE_REPORT.md) for failure scenarios and test commands.
+
+## Connect Codex or another MCP client
+
+Start the web server first. Use absolute paths to the Python executable in your virtual environment and the MCP entry point. For Codex, add this TOML section and adjust both paths to match your checkout.
 
 ```toml
 [mcp_servers.job_studio]
@@ -99,98 +152,113 @@ command = 'C:\Projects\job-studio-web\.venv\Scripts\python.exe'
 args = ['C:\Projects\job-studio-web\job_studio\mcp_entry.py']
 ```
 
-MCP использует stdio и находит активный веб-сервер по локальному endpoint.json. Доступны сбор, список и разбор вакансий, редактирование писем, запуск отклика, ответы на вопросы и просмотр событий.
+MCP uses stdio and finds the active web server through the local `endpoint.json` file. Both processes must use the same data directory.
 
-## Источники и обработка объявлений
+## MCP tool reference
 
-Для Ashby и Workable приложение читает публичные ленты работодателей. Для сайтов с HTML-объявлениями оно извлекает ссылки и данные JobPosting, включая компанию, описание, город, даты публикации и закрытия, когда сайт их предоставляет. В начальной конфигурации есть Just Join IT, No Fluff Jobs и несколько карьерных страниц. Список URL, слова для включения и исключения и лимит сбора меняются в настройках. Полнота выдачи зависит от конкретной страницы источника.
+Start with a compact list. Fetch details only for selected IDs. Save the job ID and event cursor so another agent can resume without rereading the entire history.
 
-Для Upwork предусмотрены отдельные адаптеры карточки и Best Matches. Чтобы добавить ленту, укажите в источниках https://www.upwork.com/nx/find-work/best-matches. Для единичной вакансии используйте Parse Plus. Существующая карточка открывается повторно по известному URL. В интерфейсе доступны отдельные действия для разбора ссылки и запуска отклика.
-
-### LinkedIn Jobs
-
-В **Настройки → LinkedIn Jobs** вставьте URL выдачи `https://www.linkedin.com/jobs/search/…` с нужными фильтрами и нажмите «Собрать с сайта LinkedIn». Сохраните настройки для повторения этого поиска при общем сборе. Без ссылки разовая кнопка использует backend, Польшу, уровни Internship / Entry level и последние семь дней.
-
-Источник читает одну публичную страницу выдачи с сортировкой по дате. Из карточек извлекаются название, работодатель, место, ссылка и дата публикации, когда она указана. Одна вакансия сохраняется один раз по числовому LinkedIn job ID, включая ссылки с разными трекинговыми параметрами. Полное описание загружается со страницы вакансии при подготовке письма. Если LinkedIn ограничит доступ или вместо выдачи покажет вход, сервис сообщит об этом.
-
-В MCP используйте `collect_linkedin_jobs(url, limit)` для отдельного поиска (до 100 результатов с одной страницы), `list_vacancies(query="LinkedIn")` для просмотра и `parse_vacancy(url)` для подготовки письма. `collect_vacancies` включает сохранённый поиск. Отклик запускается отдельно через `start_application`. Easy Apply завершает пользователь. Для внешней формы откройте её из объявления и нажмите «Продолжить» в Job Studio.
-
-## Жизненный цикл отклика
-
-1. Соберите объявления без генерации или сразу с черновиками. Список можно фильтровать по тексту и статусу. Сначала показываются известные свежие даты.
-2. Откройте карточку, прочитайте исходное объявление и письмо. Черновик можно исправить, сохранить или скопировать. Источник фактов для генерации — заполненный профиль. При включённом резервном провайдере сервис пробует второго, если вызов первого завершился ошибкой.
-3. По команде отклика открывается видимый браузер. Обработчик распознаёт поддерживаемую форму, включая встроенные окна, вносит известные данные, прикрепляет резюме и пытается отправить анкету. Если площадка меняет разметку или переводит на незнакомую форму, может потребоваться ручное заполнение.
-4. Для неизвестного обязательного вопроса сервис может подготовить предложение по профилю и тексту PDF. Пользователь проверяет его в интерфейсе либо вводит свой ответ. Подтверждённые текстовые ответы можно сохранить для повторного использования.
-5. После ручного действия можно продолжить автоматическое заполнение, остановить попытку или отметить самостоятельно завершённый отклик. В истории видны этапы, ошибки и результат. При неподтверждённой отправке сначала проверьте квитанцию сайта или почту.
-
-## Что доступно агенту через MCP
-
-| Инструмент | Когда вызывать |
+| Tool | When to use it |
 |---|---|
-| `application_diagnostics` | Получить полное сообщение и диагностику элементов текущей формы при ручной остановке. |
-| `studio_status` | Узнать состояние сбора, Parse Plus и текущего отклика, увидеть вопросы кандидату. |
-| `collect_vacancies` | Запустить сбор. Передайте `generate_letters=false`, чтобы сначала выбрать объявления. |
-| `stop_collection` | Остановить текущий сбор. |
-| `list_search_profiles` / `search_vacancies` | Выбрать профиль, посмотреть условия поиска, получить совпадения или запустить новый сбор. |
-| `cv_guidance` / `prescore_vacancy` | Получить краткое объяснение соответствия; для адаптации доступны фрагмент требований и инструкция для агента. |
-| `get_cv` / `save_cv` / `export_cv` | Прочитать исходный текст, сохранить новую ревизию и выгрузить DOCX для выбранного профиля и вакансии. |
-| `list_vacancies` | Получить компактную страницу, отфильтрованную по тексту или статусу. Максимум 50 карточек за запрос. |
-| `get_vacancy` | Загрузить описание, письмо и историю одной выбранной карточки. |
-| `parse_vacancy` | Импортировать одну ссылку через Parse Plus. |
-| `save_letter` | Сохранить проверенный текст письма. |
-| `start_application` | Запустить заполнение и отправку для выбранного ID. Успех вызова означает старт процесса. |
-| `answer_questions` | Передать ответы на открытые вопросы текущей формы. |
-| `application_action` | Продолжить или отменить попытку, либо зафиксировать ручную отправку после подтверждения. |
-| `recent_events` | Получить до 50 событий после курсора. Параметр `wait_seconds` задаёт ожидание 0–30 секунд (по умолчанию 0). |
+| `studio_status` | Check collection, Parse Plus, the current application, and pending questions. |
+| `application_diagnostics` | Read the full message and form diagnostics during a manual pause. |
+| `list_search_profiles` | Find a profile and its owner ID. |
+| `search_vacancies` | View profile criteria and matches or refresh sources. |
+| `collect_vacancies` | Start collection. Pass `generate_letters=false` to shortlist jobs first. |
+| `collect_linkedin_jobs` | Run an individual LinkedIn search. |
+| `stop_collection` | Stop collection while leaving the separate application workflow running. |
+| `list_vacancies` | Request up to 50 compact job cards filtered by text or status. |
+| `get_vacancy` | Load one job's description, letter, revision, and application history. |
+| `parse_vacancy` | Import a single URL and prepare a letter through Parse Plus without submitting. |
+| `prescore_vacancy` | Get a job ID, score, four brief reasons, and profile completeness notes. |
+| `cv_guidance` | Get a fit assessment, requirements excerpt, and instructions for tailoring a CV. |
+| `get_cv` | Read the base CV or a job-specific version. |
+| `save_cv` | Save an edit using the current CV revision. |
+| `export_cv` | Export a DOCX for a profile and optional job ID. |
+| `save_letter` | Save reviewed text using `job.revision` from `get_vacancy`. Reload on conflict. |
+| `start_application` | Start filling and submitting an authorized application. A successful call confirms only that the process started. |
+| `answer_questions` | Supply verified answers keyed by the current question IDs and resume. |
+| `application_action` | Use `resume`, `cancel`, or `finish_manual`. The last action records a confirmed manual submission without sending anything. |
+| `pending_application_recovery` | List interrupted attempts and those awaiting verification. |
+| `resolve_application` | Record a verified `submitted` or `not_sent` result for a job ID and attempt ID without resubmitting. |
+| `recent_events` | Read up to 50 events after a cursor. Set `wait_seconds` to 0–30 seconds. The default is 0. |
 
-Для разбора подборки начните с краткого списка, запрашивайте подробности только у выбранных ID и передавайте возвращённый курсор следующему вызову журнала. Так второй агент сможет продолжить работу по ID вакансии и последнему событию.
+### Wait for events
 
-### Ожидание событий
+`recent_events(after_id=42, limit=20, wait_seconds=30)` returns available events immediately or waits for the next entry. On timeout it returns `events: []`, `next_cursor: 42`, and `gap: false`. Save `next_cursor` after processing a page and pass it as `after_id` on the next call, including after reconnecting.
 
-Вызов `recent_events(after_id=42, limit=20, wait_seconds=30)` сразу возвращает накопленные события или ждёт следующей записи в журнале. Если время истекло, ответ содержит `events: []`, `next_cursor: 42`, `gap: false`. Сохраните `next_cursor` после обработки страницы и передайте его следующему вызову, в том числе после переподключения.
+The read window covers the latest 150 entries. If the cursor falls outside the window, the service immediately returns `gap: true`, the oldest available page, and a `recovery` checkpoint. Starting from zero also reports a gap if the earliest entries have expired.
 
-Окно чтения — последние 150 записей. При устаревшем курсоре сервис сразу возвращает `gap: true`, первую доступную страницу и `recovery`. В точке восстановления есть причина (`history_gap` либо `cursor_ahead` при курсоре из другой или сброшенной базы), границы окна и ID вакансии со статусом последнего события. Для восстановления текущего состояния вызовите `studio_status` и при необходимости `get_vacancy`. Для продолжения чтения используйте `next_cursor`; значение `recovery.latest_id` позволяет осознанно пропустить остаток окна. Вызов с нуля также сообщает о разрыве, если начало журнала уже вышло из окна.
+The checkpoint contains the reason, window boundaries, and the job ID and status of the latest event. A `history_gap` indicates missing earlier entries. A `cursor_ahead` can occur after switching or resetting the database. Call `studio_status` and, if necessary, `get_vacancy` to restore context. Continue with `next_cursor`. Use `recovery.latest_id` only if you intend to skip the remaining events in the window.
 
-## Локальные данные и внешние сервисы
+## Local data and external services
 
-SQLite содержит объявления, черновики и историю. Рядом хранятся настройки, профиль кандидата, служебный адрес сервера и подтверждения отправок. Браузерные профили создаются локально в каталоге данных. Резюме выбирается по пути на компьютере. Для общей разработки каждый участник использует собственные профиль, ключи и базу.
+By default, Job Studio stores jobs, letters, and history in `job_studio_data/jobs.sqlite3`. The data directory also holds settings, applicant details, server connection information, submission evidence, and browser profiles. The application CV is selected by its local file path.
 
-При генерации письма AI-провайдер получает профиль и описание вакансии. Для подсказки по анкете в запрос могут входить текст резюме и вопрос работодателя. При запуске отклика браузер передаёт выбранной площадке данные кандидата и приложенный файл.
+To reuse an existing workspace, set `JOB_STUDIO_DATA` to its absolute directory path before starting both the web server and MCP. Only one web server can manage a data directory at a time. Each contributor should use their own profile, credentials, and database.
 
-## Организация кода
+| Action | Data sent outside the local workspace |
+|---|---|
+| Generate a cover letter | The configured AI provider receives the profile, job title, and description. |
+| Suggest an answer | The provider may receive the employer's question, applicant facts, and CV text. |
+| Tailor a CV with AI | The provider receives CV text, profile information, and the job description. |
+| Submit an application | The browser sends applicant details and the attached file to the selected platform. |
 
-- job_studio/static — HTML, стили и JavaScript интерфейса.
-- job_studio/browser — управление сессиями Chrome, профилями и адаптеры Upwork.
-- job_studio/core.py — сбор, хранение вакансий и генерация писем.
-- job_studio/applications.py, site_bots.py, questions.py — заполнение анкет, обработчики площадок и вопросы кандидату.
-- job_studio/server.py и mcp_server.py — веб-API и MCP-инструменты.
-- tests — проверки сбора, свежести, Parse Plus, заполнения анкет и MCP.
+### Salary history and letter cache
 
-Для проверки из корня проекта запустите `python -m unittest discover -s tests`.
+The server creates the SQLite tables and triggers when it first opens the database. A job card shows up to 20 recent salary observations. UTC timestamps show when Job Studio detected a change. The employer may have changed the posting earlier.
 
-Порядок доработок, критерии приёмки и разделение задач между участниками описаны в [PLAN.md](PLAN.md).
+- Job Studio reads structured JSON-LD `baseSalary` data and public feeds, including Ashby. It ignores arbitrary amounts in description text. HTML listings with a known salary become eligible for another check after 24 hours during collection. Feed values are compared whenever a record reaches the database.
+- Triggers record the first known amount and subsequent changes. A missing amount preserves the last observation. Currencies and pay periods stay in their original units. History starts with the first observation. Deleting a job removes its salary history and cached letter.
+- `letter_cache` stores the latest successfully generated letter per job and a hash of the prompt and model settings. Treat cached letters as personal data. Changes to relevant job fields or salary clear the cache. Changing the profile text or model changes the hash on the next request. Saved letters remain intact. The letter cache excludes consent choices and form answers.
 
-## Разработка React-интерфейса
+## Development
 
-Исходники находятся в `frontend/src`. Компоненты Inbox, ParsePlus, Settings и Application работают с существующим HTTP API. Для изменения интерфейса используйте Node.js 24 и npm. Из корня проекта выполните:
+### Repository layout
+
+| Path | Purpose |
+|---|---|
+| `frontend/src` | React source, including Inbox, ParsePlus, Settings, and Application |
+| `job_studio/static` | HTML, styles, and the compiled JavaScript bundle |
+| `job_studio/browser` | Chrome sessions, profiles, worker supervision, and Upwork adapters |
+| `job_studio/core.py` | Collection, job storage, and letter generation |
+| `job_studio/job_history.py` | Salary observations and letter cache |
+| `job_studio/applications.py`, `site_bots.py`, `questions.py` | Form filling, site adapters, and applicant questions |
+| `job_studio/attempts.py` | Application state, submission history, and recovery |
+| `job_studio/server.py`, `mcp_server.py` | HTTP API and MCP tools |
+| `tests` | Tests for collection, freshness, Parse Plus, applications, and MCP |
+
+See [PLAN.md](PLAN.md) for priorities, acceptance criteria, and how contributors can split the work. The [bug audit](docs/BUG_AUDIT.md) and [performance audit](docs/PERFORMANCE_AUDIT.md) track findings and fixes.
+
+### Build the React frontend
+
+The React components use the existing HTTP API. With Node.js 24 and npm installed, run the following from the repository root.
 
 ```sh
 npm ci --prefix frontend
 npm run build --prefix frontend
 ```
 
-Для пересборки при сохранении запустите `npm run watch --prefix frontend`. Коммитьте исходники, lock-файл при изменении зависимостей и собранный `job_studio/static/studio.js`. Обычный запуск веб-сервера использует готовую сборку.
+Use `npm run watch --prefix frontend` to rebuild on save. Commit the source changes, the lockfile when dependencies change, and the compiled `job_studio/static/studio.js`. The web server uses the committed bundle during normal startup.
 
-GitHub Actions при push и pull request запускает тесты Python и MCP, пересобирает React и проверяет воспроизводимость bundle. Браузерный тест проверяет навигацию, сохранение профиля и редактирование письма на временной базе. Его можно повторить локально командами `python -m playwright install chromium` и `python -m tests_browser`. Подробности ошибки доступны в логе соответствующего шага во вкладке Actions.
+### Run tests
 
-## История зарплаты и кеш писем
+Activate the virtual environment or use its Python executable for the commands below. Run them from the repository root.
 
-При первом открытии базы сервер создаёт таблицы и триггеры SQLite. В карточке вакансии видны последние 20 наблюдений об изменении оплаты с временем сбора в UTC. Это время обнаружения, дата изменения у работодателя может отличаться.
+```sh
+python -m unittest discover -s tests
+python -m job_studio.check_workflow
+python -m playwright install chromium
+python -m tests_browser
+python -m tests_application_browser
+python -m tests_worker_browser
+python -m benchmarks.m0
+```
 
-- Источники данных — структурированная зарплата JSON-LD `baseSalary` и данные публичных лент, включая Ashby. Текст описания не сканируется на произвольные суммы. Для HTML-карточек с уже известной оплатой повторная проверка возможна при очередном сборе через сутки. Для лент сравнение выполняется при каждом поступлении записи в базу. История до первого наблюдения неизвестна.
-- Триггеры записывают первую сумму и изменения. Пропущенная сумма не удаляет последнее наблюдение. Разные валюты и периоды не пересчитываются. При удалении вакансии её история и кеш удаляются.
-- В `letter_cache` хранится последнее успешно сгенерированное письмо для вакансии и хеш запроса с настройками моделей. Это локальные персональные данные. При изменении входных данных вакансии или зарплаты триггер удаляет кеш. Изменение текста профиля или модели приводит к несовпадению хеша при следующем запросе. Сохранённое письмо не переписывается автоматически. Кеш не применяется к согласиям и ответам на вопросы.
+The offline workflow check uses a temporary database and a fixed provider. The UI test covers navigation, profile settings, and letter editing. The browser suites exercise local application forms, process cleanup, and recovery after interruptions. M0 runs a synthetic MCP workload with fixed provider responses.
 
-## Лицензия
+On pushes and pull requests, GitHub Actions runs Python and MCP tests, rebuilds React, checks that the bundle matches the committed version, and runs the browser suites and M0. Open the failed step in the **Actions** tab for details.
 
-Job Studio распространяется по [лицензии MIT](LICENSE). Для встроенного кода Career-Ops сохранена [отдельная лицензия MIT с указанием автора](integrations/career-ops/LICENSE).
+## License
+
+Job Studio is available under the [MIT License](LICENSE). The bundled Career-Ops code retains its [original MIT license and attribution](integrations/career-ops/LICENSE).
