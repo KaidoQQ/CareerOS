@@ -99,7 +99,9 @@ def vacancy(job_id):
             raise ValueError("Vacancy not found")
         previous = db.execute("SELECT * FROM applications WHERE job_id=?", (job_id,)).fetchone() if table_exists(db, "applications") else None
         attempt = attempts.current_for_job(db, job_id)
-        return {"job": dict(row), "applications": [dict(previous)] if previous else [], "attempt": attempt}
+        history = [dict(r) for r in db.execute("""SELECT amount,observed_at FROM salary_history
+            WHERE job_id=? ORDER BY id DESC LIMIT 20""", (job_id,))]
+        return {"job": {**dict(row), "salary_history": history}, "applications": [dict(previous)] if previous else [], "attempt": attempt}
 
 
 def save_letter(job_id, draft, status, revision):

@@ -24,7 +24,7 @@ from urllib.parse import (
 )
 from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 
-from . import linkedin, workplace, telemetry
+from . import linkedin, workplace, telemetry, job_history
 from .credentials import get_key, model_name
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -85,6 +85,8 @@ def connect():
             initialize_jobs(db)
         if not db.execute("SELECT 1 FROM sqlite_master WHERE name='studio_revisions'").fetchone():
             initialize_revisions(db)
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE name='letter_cache'").fetchone():
+            job_history.install(db)
         with db:
             yield db
     finally:
@@ -344,6 +346,7 @@ def detail(url, title, source, on_progress=None, *, stop=None):
     if (urlsplit(url).hostname or "") == "careers.n-ix.com" and not organization:
         organization = "N-iX"
     return dict(
+        salary=post.get("baseSalary"),
         title=post.get("title") or title,
         company=organization.get("name", "")
         if isinstance(organization, dict)
@@ -390,7 +393,7 @@ def public_feed(source, *, stop=None):
     if parts.hostname == "jobs.ashbyhq.com":
         endpoint = "https://api.ashbyhq.com/posting-api/job-board/" + quote(
             board, safe=""
-        )
+        ) + "?includeCompensation=true"
     elif parts.hostname == "apply.workable.com":
         endpoint = (
             "https://www.workable.com/api/accounts/"
@@ -420,6 +423,8 @@ def public_feed(source, *, stop=None):
             dict(
                 title=item["title"],
                 company=board,
+                salary=(item["compensation"].get("compensationTierSummary")
+                        if isinstance(item.get("compensation"), dict) else item.get("salary")),
                 external_id=item.get("shortcode") or item.get("id"),
                 url=canonical(url),
                 source=source["name"],
@@ -505,6 +510,12 @@ def put(job):
                         f"UPDATE jobs SET {column}=? WHERE id=?",
                         (value, existing["id"]),
                     )
+            if job["source"] == existing["source"] and job["source"] != linkedin.SOURCE:
+                for column in ("title", "description"):
+                    value = job.get(column)
+                    if value and value.strip() and value != existing[column]:
+                        db.execute(f"UPDATE jobs SET {column}=? WHERE id=?", (value, key))
+            job_history.observe(db, key, job)
             return False
         cur = db.execute(
             "INSERT INTO jobs (id,title,company,url,source,description,location,created,published_at,expires_at,work_mode,external_key) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -523,6 +534,7 @@ def put(job):
                 external,
             ),
         )
+        job_history.observe(db, key, job)
         return cur.rowcount > 0
 
 
@@ -551,7 +563,7 @@ def _generate(job, cfg):
         + "\n"
         + job["description"][:18000]
     )
-    return complete_prompt(prompt, cfg)
+    return job_history.letter(job, prompt, cfg)
 
 
 def complete_prompt(prompt, cfg):
@@ -779,8 +791,9 @@ class Runner:
                             break
                         with connect() as db:
                             exists = job_at_url(db, url)
-                        if exists:
-                            continue
+                            if exists and not db.execute("""SELECT 1 FROM job_salary WHERE job_id=?
+                                    AND checked_at <= datetime('now','-1 day')""", (exists["id"],)).fetchone():
+                                continue
                         try:
                             put(detail(url, title, source["name"]))
                         except Exception as exc:
