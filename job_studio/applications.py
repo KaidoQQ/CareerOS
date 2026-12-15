@@ -78,6 +78,9 @@ def normal(text):
 
 def answer_for(field, person, draft):
     label = normal(field["label"])
+    if field.get("type") in ("checkbox", "radio"):
+        # A saved label, even an exact match, never authorizes a choice.
+        return None
     custom = {normal(k): v for k, v in person.get("answers", {}).items()}
     if label in custom:
         return custom[label]
@@ -200,9 +203,23 @@ FIELDS = """() => [...(document.querySelector('[data-job-studio-scope]')||docume
  label=label||e.getAttribute('aria-label')||e.getAttribute('placeholder')||'';
  if(!label && e.isContentEditable) label=e.closest('.form-group,.field,.input')?.querySelector('label')?.innerText||'Cover letter';
  if(!label) label=e.name||e.id||'';
- return {index:i,label:label.trim(),type:e.hasAttribute('data-job-studio-select')?'portal-select':e.type||e.getAttribute('role')||e.tagName.toLowerCase(),
+ let choiceId="", group="", groupId="";
+ if (e.type==="radio" || e.type==="checkbox") {
+   // A replacement node (including an identically labelled question on a later
+   // page) must be confirmed again. Reordering the same nodes keeps their IDs.
+   const ids=window.__studioChoiceIds ??= new WeakMap();
+   const token=node=>{
+     if (!ids.has(node)) ids.set(node, crypto.randomUUID());
+     return ids.get(node);
+   };
+   const box=e.closest('fieldset,[role="radiogroup"],[role="group"]');
+   group=box?.querySelector("legend")?.innerText || box?.getAttribute("aria-label") || e.name || e.id || "";
+   groupId=e.type==="radio" && e.name ? JSON.stringify([token(e.form||document),e.name]) : "";
+   choiceId=JSON.stringify([token(e),groupId,group,e.name,e.id,e.value,label,location.href]);
+ }
+ return {index:i,choiceId,group,groupId,label:label.trim(),type:e.hasAttribute('data-job-studio-select')?'portal-select':e.type||e.getAttribute('role')||e.tagName.toLowerCase(),
  required:e.required||e.getAttribute('aria-required')==='true'||label.includes('*'),value:e.tagName==='SELECT'&&!e.selectedOptions[0]?.textContent.trim()?'':e.hasAttribute('data-job-studio-select')?(['Select','Wybierz'].includes(e.innerText.trim())?'':e.innerText.trim()):('value' in e ? e.value : e.innerText)||'',checked:!!e.checked,
- groupChecked:e.type==='radio' && [...document.querySelectorAll('input[type=radio]')].some(r=>r.name===e.name && r.checked),
+ groupChecked:e.type==='radio' && !!e.name && [...document.querySelectorAll('input[type=radio]')].some(r=>r.form===e.form && r.name===e.name && r.checked),
  options:e.hasAttribute('data-job-studio-options')?JSON.parse(e.getAttribute('data-job-studio-options')):e.tagName==='SELECT'?[...e.options].filter(o=>o.value).map(o=>o.textContent.trim()):[],
  invalid:e.getAttribute('aria-invalid')==='true',fileCount:e.files?.length||0};
 })"""
@@ -304,12 +321,20 @@ def is_success(page):
     )
 
 
-def fill_form(page, person, draft, on_progress=None):
+def choice_id(field):
+    return hashlib.sha256(field["choiceId"].encode()).hexdigest()[:32]
+
+
+def fill_form(page, person, draft, on_progress=None, *, choices=(), pending=None):
     progress = on_progress or (lambda message: None)
     missing = []
     marked = page.locator("[data-job-studio-scope]")
     scope = marked if marked.count() else page
     fields = page.evaluate(FIELDS)
+    selected_groups = set()
+    required_groups = {f["groupId"] for f in fields if f.get("groupId") and f["required"]}
+    # Apply confirmed options before evaluating other required members of the group.
+    fields.sort(key=lambda f: not (f.get("choiceId") and choice_id(f) in choices))
     for field in fields:
         element = scope.locator(f'[data-job-studio-field="{field["index"]}"]')
         kind = field["type"]
@@ -326,29 +351,34 @@ def fill_form(page, person, draft, on_progress=None):
                 missing.append(field["label"] or "Additional attachment")
             continue
         if kind in ("checkbox", "radio"):
-            if field["checked"] or field.get("groupChecked"):
+            group = field.get("groupId")
+            if field["checked"] or field.get("groupChecked") or group in selected_groups:
                 continue
-            # Only exact, user-saved choices. Never opt into marketing or new terms by inference.
-            answer = answer_for(field, person, draft)
-            if answer is True:
+            qid = choice_id(field) if field.get("choiceId") else None
+            if qid in choices:
                 try:
-                    try:
-                        element.check(timeout=2500)
-                    except Exception:
-                        labels = element.locator("..").locator("label")
-                        if labels.count() != 1:
-                            raise
-                        labels.click(timeout=2500)
-                    if not element.is_checked():
-                        missing.append(field["label"])
+                    # Use an element handle so a re-render cannot redirect the click.
+                    handle = element.element_handle(timeout=2500)
+                    if handle and handle.evaluate(
+                        "(el, id) => window.__studioChoiceIds.get(el) === JSON.parse(id)[0]", field["choiceId"]
+                    ):
+                        handle.check(timeout=2500)
+                        if handle.is_checked():
+                            if group:
+                                selected_groups.add(group)
+                            continue
                 except Exception:
                     progress("Нужно подтвердить согласие в браузере: " + field["label"])
-                    missing.append(field["label"])
-            elif field["required"] or (
+            elif not (field["required"] or group in required_groups or (
                 urlsplit(page.url).hostname == "justjoin.it"
                 and "creating an account" in normal(field["label"])
-            ):
-                missing.append(field["label"])
+            )):
+                continue
+            label = field["label"] or "Проверьте поле в браузере"
+            missing.append(label)
+            if pending is not None and qid:
+                pending.append(dict(id=qid, label=label, kind=kind, group=group,
+                                    context=field.get("group", ""), options=[]))
             continue
         confirmed = {normal(k): v for k, v in person.get("answers", {}).items()}
         if field["value"].strip() and (
@@ -417,6 +447,7 @@ class ApplicationRunner:
         }
         self.question_cache = {}
         self.session_answers = {}
+        self.choices = set()
 
     def start(self, job_id, owner=1):
         from .browser.worker import supervise
@@ -437,6 +468,7 @@ class ApplicationRunner:
                 self.resume.clear()
                 self.question_cache = {}
                 self.session_answers = {}
+                self.choices.clear()
                 self.state = dict(
                     running=True, waiting=False, job_id=job_id, attempt_id=job["attempt_id"],
                     owner=job["owner"], message="Opening browser", url=job["url"], questions=[],
@@ -514,10 +546,13 @@ class ApplicationRunner:
         cfg = core.settings()
         return suggest(pending, profile_facts(cfg, applicant()), cfg)
 
-    def prepare_questions(self, missing, page):
+    def prepare_questions(self, missing, page, pending_choices=()):
         fields = page.evaluate(FIELDS)
-        questions = []
+        questions = list(pending_choices)
+        choice_labels = {q["label"] for q in questions}
         for label in dict.fromkeys(missing):
+            if label in choice_labels:
+                continue
             field = next((f for f in fields if f["label"] == label), {})
             qid = hashlib.sha256(label.encode()).hexdigest()[:16]
             questions.append(
@@ -569,19 +604,26 @@ class ApplicationRunner:
         if not self.state["waiting"] or job_id != self.state["job_id"]:
             raise ValueError("Эта анкета уже не ожидает ответов")
         confirmed = {}
+        choices = set()
+        groups = set()
         for q in self.state["questions"]:
             if q["id"] not in answers or q["kind"] in ("file", "manual", "combobox"):
                 continue
             value = answers[q["id"]]
             if q["kind"] in ("checkbox", "radio"):
                 if value is True:
-                    confirmed[q["label"]] = True
+                    if q.get("group"):
+                        if q["group"] in groups:
+                            raise ValueError("Выбери один вариант для каждого вопроса")
+                        groups.add(q["group"])
+                    choices.add(q["id"])
                 continue
             if not isinstance(value, str) or not value.strip():
                 continue
             if q["options"] and value not in q["options"]:
                 raise ValueError("Выбери один из предложенных вариантов")
             confirmed[q["label"]] = value.strip()
+        self.choices = choices
         self.session_answers.update(confirmed)
         if remember:
             person = applicant()
@@ -736,14 +778,17 @@ class ApplicationRunner:
                     lambda message: self.update("filling", message, page),
                 )
                 scope = active_form(page)
+                pending_choices = []
+                choices, self.choices = self.choices, set()
                 missing = fill_form(
                     page,
                     person,
                     job["draft"],
+                    choices=choices, pending=pending_choices,
                     on_progress=lambda message: self.update("filling", message, page),
                 )
                 if missing:
-                    self.prepare_questions(missing, page)
+                    self.prepare_questions(missing, page, pending_choices)
                     manual_form_access = True
                     self.pause(
                         "Нужно заполнить или подтвердить в браузере: "
@@ -821,7 +866,7 @@ class ApplicationRunner:
         except Exception as exc:
             uncertain = clicked_submit or manual_form_access
             stage = "Submission unconfirmed" if uncertain else "Before submission"
-            reason = str(exc) or type(exc).__name__
+            reason = str(exc) if isinstance(exc, CVUploadError) else type(exc).__name__
             self.update(
                 "uncertain" if uncertain else "failed",
                 stage + ": " + reason,

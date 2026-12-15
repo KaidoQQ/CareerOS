@@ -18,14 +18,22 @@ function Questions({ questions, id, attemptId, act, busy }) {
       <h3>Ответы для этой анкеты</h3>
       {questions.map((q) => (
         <div key={q.id}>
-          <Field label={q.label}>
+          <Field label={q.context ? q.context + " — " + q.label : q.label}>
             {manual(q) ? (
               <span>Заполни это поле в браузере.</span>
             ) : check(q) ? (
               <input
-                type="checkbox"
+                type={q.group ? "radio" : "checkbox"}
+                name={q.group || undefined}
                 checked={answers[q.id]}
-                onChange={(e) => change(q, e.target.checked)}
+                onChange={(e) => {
+                  const next = { ...answers };
+                  if (q.group) {
+                    for (const other of questions)
+                      if (other.group === q.group) next[other.id] = false;
+                  }
+                  setAnswers({ ...next, [q.id]: e.target.checked });
+                }}
               />
             ) : q.options?.length ? (
               <select

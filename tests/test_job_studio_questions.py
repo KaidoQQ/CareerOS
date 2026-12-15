@@ -126,7 +126,8 @@ class QuestionTests(unittest.TestCase):
         worker.accept_answers("job", {"a": "Python", "b": True}, True)
         self.assertTrue(worker.resume.is_set())
         self.assertEqual(applicant()["answers"], {"Experience?": "Python"})
-        self.assertTrue(worker.session_answers["Consent"])
+        self.assertNotIn("Consent", worker.session_answers)
+        self.assertEqual(worker.choices, {"b"})
         with self.assertRaises(ValueError):
             worker.accept_answers("different-job", {"a": "wrong"})
 

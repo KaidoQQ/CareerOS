@@ -38,6 +38,7 @@ class ApplicationBrowserTests(unittest.TestCase):
             driver.page = context.new_page()
         stack.enter_context(patch.object(BaseParserPW, "_setup_driver", setup))
         self.runner = apps.ApplicationRunner()
+        stack.enter_context(patch.object(self.runner, "suggest_questions", return_value={}))
         self.addCleanup(self.stop)
 
     def stop(self):
@@ -107,6 +108,29 @@ class ApplicationBrowserTests(unittest.TestCase):
         self.assertEqual(parse_qs(self.payload), dict(name=["Test Candidate"], email=["fixture@example.invalid"],
                          cv=["test.pdf"], letter=["Test letter\r\nhttps://example.invalid/profile"],
                          consent=["on"]))
+
+    def test_same_label_does_not_authorize_another_group(self):
+        self.form = self.form.replace("<button>", """
+          <fieldset><legend>Sponsorship</legend>
+          <label><input type=radio name=visa value=yes required>Yes</label>
+          <label><input type=radio name=visa value=no>No</label></fieldset>
+          <fieldset><legend>Marketing</legend>
+          <label><input type=radio name=ads value=yes required>Yes</label>
+          <label><input type=radio name=ads value=no>No</label></fieldset>
+          <label><input type=checkbox name=extra>Yes</label><button>""")
+        apps.save_applicant({"answers": {"Yes": True}})
+        self.start()
+        deadline = time.monotonic() + 20
+        while not self.runner.state["waiting"] and time.monotonic() < deadline:
+            time.sleep(.05)
+        questions = self.runner.state["questions"]
+        self.assertEqual(len({q["id"] for q in questions}), 4, apps.application_events())
+        answers = {q["id"]: True for q in questions if (q["context"], q["label"]) in
+                   {("Sponsorship", "Yes"), ("Marketing", "No")}}
+        self.runner.accept_answers(self.job_id, answers)
+        self.assertEqual(self.finish()[-1]["state"], "submitted")
+        from urllib.parse import parse_qs
+        self.assertEqual(parse_qs(self.payload), {"visa": ["yes"], "ads": ["no"]})
 
     def test_linkedin_handoff_to_employer_popup(self):
         self.url = "https://www.linkedin.com/jobs/view/123"
