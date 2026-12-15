@@ -48,13 +48,17 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.end_headers()
+            self.wfile.write(body)
+        except ConnectionError:
+            # React may cancel a read while the server is still computing it.
+            self.close_connection = True
 
     def do_GET(self):
         if self.headers.get("Host") != f"127.0.0.1:{self.server.server_port}":
             return self.reply({"error": "Invalid host"}, 403)
-        if self.path == "/":
+        if urlsplit(self.path).path == "/":
             body = (
                 (STATIC / "index.html")
                 .read_text("utf-8")
@@ -138,6 +142,8 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     return self.reply({"error": "Not found"}, 404)
                 self.reply(payload)
+            except filter_review.MissingProfile as exc:
+                self.reply({"error": str(exc), "code": "missing_profile"}, 400)
             except ValueError as exc:
                 self.reply({"error": str(exc)}, 400)
         elif urlsplit(self.path).path == "/api/state":
@@ -153,6 +159,8 @@ class Handler(BaseHTTPRequestHandler):
                         profiles = [dict(r) for r in db.execute("SELECT id,name FROM review_profiles ORDER BY id")]
                         matches = [j["id"] for j in filter_review.matching_jobs(db,cfg)]
                     workspace = {"search": {"owner": owner, "config": cfg, "profiles": profiles, "ids": matches}}
+                except filter_review.MissingProfile as exc:
+                    return self.reply({"error": str(exc), "code": "missing_profile"}, 400)
                 except ValueError as exc:
                     return self.reply({"error":str(exc)},400)
             with connect() as db:

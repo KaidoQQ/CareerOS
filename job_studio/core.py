@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import re
 import sqlite3
 import threading
+import tempfile
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from html.parser import HTMLParser
@@ -136,14 +138,48 @@ def job_at_url(db, url):
                          WHERE vacancy_urls.url=?""", (canonical(url),)).fetchone()
 
 
+CONFIG_LOCK = threading.RLock()
+
+
+def read_settings():
+    try:
+        value = json.loads((DATA / "settings.json").read_text("utf-8-sig"))
+        if not isinstance(value, dict):
+            raise ValueError("Expected settings object")
+    except FileNotFoundError:
+        return {}
+    except (ValueError, OSError) as exc:
+        logging.getLogger(__name__).warning("Cannot read settings.json (%s), using defaults", type(exc).__name__)
+        return {}
+    clean = {k: v for k, v in value.items() if k in DEFAULT and type(v) is type(DEFAULT[k])}
+    if "sources" in clean:
+        clean["sources"] = [s for s in clean["sources"] if isinstance(s, dict)
+                            and isinstance(s.get("url"), str) and isinstance(s.get("name"), str)]
+    if not 1 <= clean.get("limit", 25) <= 200:
+        clean.pop("limit", None)
+    return clean
+
+
 def settings():
-    path = DATA / "settings.json"
-    return {**DEFAULT, **(json.loads(path.read_text("utf-8")) if path.exists() else {})}
+    return {**DEFAULT, **read_settings()}
+
+
+def write_config(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    file = tempfile.NamedTemporaryFile(dir=path.parent, mode="w", encoding="utf-8", delete=False)
+    temp = Path(file.name)
+    try:
+        with file:
+            json.dump(value, file, ensure_ascii=False, indent=2)
+        temp.replace(path)
+    finally:
+        temp.unlink(missing_ok=True)
 
 
 def save_settings(value):
     clean = {k: value[k] for k in DEFAULT if k in value}
-    clean["limit"] = max(1, min(200, int(clean.get("limit", 25))))
+    if "limit" in clean:
+        clean["limit"] = max(1, min(200, int(clean["limit"])))
     if "prescore_filter" in clean and not isinstance(clean["prescore_filter"], bool):
         raise ValueError("prescore_filter must be a boolean")
     if "prescore_roles" in clean and not isinstance(clean["prescore_roles"], str):
@@ -160,13 +196,8 @@ def save_settings(value):
             source["url"] = linkedin.search_url(source["url"])
         else:
             validate_url(source["url"])
-    DATA.mkdir(exist_ok=True)
-    path = DATA / "settings.json"
-    temp = path.with_suffix(".tmp")
-    temp.write_text(
-        json.dumps({**settings(), **clean}, ensure_ascii=False, indent=2), "utf-8"
-    )
-    temp.replace(path)
+    with CONFIG_LOCK:
+        write_config(DATA / "settings.json", {**read_settings(), **clean})
 
 
 def validate_url(url):
@@ -285,18 +316,13 @@ def postings(value):
                     yield from postings(item)
 
 
-def detail(url, title, source, on_progress=None):
+def detail(url, title, source, on_progress=None, *, stop=None):
     if linkedin.is_linkedin(url):
         return linkedin.detail(url)
-    if (urlsplit(url).hostname or "").endswith("upwork.com"):
-        from job_studio.browser.upwork_job import UpWorkPW
+    if urlsplit(url).hostname in ("upwork.com", "www.upwork.com"):
+        from .browser.timeout import read_upwork
 
-        parser = UpWorkPW(headless=False, url=url)
-        parser.on_step = on_progress
-        try:
-            description = parser.parser()
-        finally:
-            parser.close_driver()
+        description = read_upwork(url, on_progress=on_progress, stop=stop)
         return dict(
             title=title,
             company="",
@@ -351,27 +377,16 @@ def job_link(url):
     return "/jobs/" in path and path.rstrip("/") != "/jobs"
 
 
-def public_feed(source):
+def public_feed(source, *, stop=None):
     """Use documented public feeds for JavaScript-only ATS boards."""
     if linkedin.is_linkedin(source["url"]):
         return linkedin.search(source["url"])
     parts = urlsplit(source["url"])
     board = parts.path.strip("/").split("/")[0]
     if parts.hostname in ("www.upwork.com", "upwork.com"):
-        from job_studio.browser.upwork_feed import BestMatchesParserPW
+        from .browser.timeout import read_upwork
 
-        parser = BestMatchesParserPW(headless=False)
-        try:
-            listings = parser.parser()
-        finally:
-            parser.close_driver()
-        jobs = []
-        for listing in listings[: settings()["limit"]]:
-            with connect() as db:
-                exists = job_at_url(db, listing["url"])
-            if not exists:
-                jobs.append(detail(listing["url"], listing["title"], source["name"]))
-        return jobs
+        return read_upwork(stop=stop)
     if parts.hostname == "jobs.ashbyhq.com":
         endpoint = "https://api.ashbyhq.com/posting-api/job-board/" + quote(
             board, safe=""
@@ -693,7 +708,8 @@ class Runner:
                 try:
                     self.log("Collecting " + source["name"])
                     with telemetry.operation("search"):
-                        feed = public_feed(source)
+                        upwork = urlsplit(source["url"]).hostname in ("upwork.com", "www.upwork.com")
+                        feed = public_feed(source, stop=self.stop) if upwork else public_feed(source)
                     if feed is not None:
                         matched = [
                             j
@@ -714,9 +730,26 @@ class Runner:
                                 matched = [j for j in matched if not job_at_url(db, j["url"])]
                             # When dates tie, insert the newest result last for discovery ordering.
                             matched = list(reversed(matched[:cfg["limit"]]))
+                        if upwork:
+                            # Only new, eligible links consume a browser launch.
+                            unique = {}
+                            with connect() as db:
+                                for item in matched:
+                                    if self.stop.is_set() or len(unique) >= cfg["limit"]:
+                                        break
+                                    url = canonical(item["url"])
+                                    if urlsplit(url).hostname in ("upwork.com", "www.upwork.com") and not job_at_url(db, url):
+                                        unique.setdefault(url, item)
+                            matched = list(unique.values())
                         for job in matched[: cfg["limit"]]:
                             if self.stop.is_set():
                                 break
+                            if upwork:
+                                try:
+                                    job = detail(job["url"], job["title"], source["name"], stop=self.stop)
+                                except Exception as exc:
+                                    self.log("Could not read Upwork vacancy: " + type(exc).__name__)
+                                    continue
                             count += put(job)
                         self.log(
                             source["name"]

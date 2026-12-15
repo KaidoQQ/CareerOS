@@ -16,7 +16,6 @@ import time
 logger = logging.getLogger(__name__)
 from job_studio.browser.session import BaseParserPW
 
-from .timeout import with_timeout
 
 # ── Selectors ────────────────────────────────────────────────
 JOB_CARD_SELECTORS = [
@@ -98,13 +97,11 @@ class BestMatchesParserPW(BaseParserPW):
         raise last_error
 
     # ── Parsing logic ────────────────────────────────────────
-    @with_timeout(600.0)
     def _do_parse(self, attempt: int = 1) -> list[dict[str, str]]:
         t_start = time.perf_counter()
         logger.info("▶ BestMatches parsing started (attempt %d)", attempt)
         self._setup_driver()
         assert self.page is not None, "Playwright page not initialized"
-        assert self.sb is not None, "sb_cdp not initialized"
 
         try:
             # ── 1. Loading the page (via Playwright, NOT sb.get!) ─────

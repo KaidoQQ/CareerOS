@@ -17,11 +17,11 @@ const labels = {
   hybrid_availability: "Доступность для гибридной работы",
 };
 export default function Settings({ state, act, busy, collect }) {
-  const [person, setPerson] = useState(state.applicant),
-    [answers, setAnswers] = useState(() =>
-      JSON.stringify(person.answers || {}, null, 2),
-    ),
-    [cfg, setCfg] = useState(state.settings),
+  const [personEdits, setPerson] = useState({}),
+    [configEdits, setCfg] = useState({});
+  const person = { ...state.applicant, ...personEdits };
+  const cfg = { ...state.settings, ...configEdits };
+  const [answers, setAnswers] = useState(null),
     [key, setKey] = useState("");
   const [sources, setSources] = useState(() =>
     cfg.sources
@@ -31,7 +31,7 @@ export default function Settings({ state, act, busy, collect }) {
   );
   const field = (k) => ({
     value: cfg[k],
-    onChange: (e) => setCfg({ ...cfg, [k]: e.target.value }),
+    onChange: (e) => setCfg({ ...configEdits, [k]: e.target.value }),
   });
   function saveSettings() {
     return act(() => {
@@ -47,7 +47,7 @@ export default function Settings({ state, act, busy, collect }) {
             enabled: true,
           };
         });
-      return post("settings", { ...cfg, sources: list });
+      return post("settings", { ...configEdits, sources: list }).then(() => setCfg({}));
     }, "Настройки сохранены");
   }
   return (
@@ -59,7 +59,7 @@ export default function Settings({ state, act, busy, collect }) {
             <Field key={k} label={label}>
               <input
                 value={person[k] || ""}
-                onChange={(e) => setPerson({ ...person, [k]: e.target.value })}
+                onChange={(e) => setPerson({ ...personEdits, [k]: e.target.value })}
               />
             </Field>
           ))}
@@ -67,7 +67,7 @@ export default function Settings({ state, act, busy, collect }) {
         <Field label="Подтверждённые ответы (JSON: текст поля → ответ)">
           <textarea
             rows="4"
-            value={answers}
+            value={answers ?? JSON.stringify(person.answers || {}, null, 2)}
             onChange={(e) => setAnswers(e.target.value)}
           />
         </Field>
@@ -77,8 +77,11 @@ export default function Settings({ state, act, busy, collect }) {
             act(
               () =>
                 post("applicant", {
-                  ...person,
-                  answers: JSON.parse(answers || "{}"),
+                  ...personEdits,
+                  ...(answers === null ? {} : { answers: JSON.parse(answers || "{}") }),
+                }).then(() => {
+                  setPerson({});
+                  setAnswers(null);
                 }),
               "Данные сохранены",
             )
@@ -116,7 +119,7 @@ export default function Settings({ state, act, busy, collect }) {
           <input
             type="checkbox"
             checked={cfg.fallback}
-            onChange={(e) => setCfg({ ...cfg, fallback: e.target.checked })}
+            onChange={(e) => setCfg({ ...configEdits, fallback: e.target.checked })}
           />
           Переключаться на второго провайдера при ошибке
         </label>
@@ -124,7 +127,7 @@ export default function Settings({ state, act, busy, collect }) {
           <input
             type="checkbox"
             checked={cfg.prescore_filter}
-            onChange={(e) => setCfg({ ...cfg, prescore_filter: e.target.checked })}
+            onChange={(e) => setCfg({ ...configEdits, prescore_filter: e.target.checked })}
           />
           Пропускать слабые совпадения Career-Ops при массовой подготовке писем
         </label>
