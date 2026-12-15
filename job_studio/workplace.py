@@ -26,10 +26,15 @@ def city_label(location):
         addr = location.get("address") or location
         if isinstance(addr, str):
             return addr
+        if isinstance(addr, list):
+            return city_label(addr)
+        if not isinstance(addr, dict):
+            return ""
         country = addr.get("addressCountry") or addr.get("country") or ""
         if isinstance(country, dict):
             country = country.get("name", "")
-        return ", ".join(filter(None, (addr.get("addressLocality") or addr.get("city"), country)))
+        return ", ".join(part for part in (addr.get("addressLocality") or addr.get("city"), country)
+                         if isinstance(part, str) and part)
     return ""
 
 

@@ -60,7 +60,7 @@ class ParsePlus:
                 if not db.execute(f"SELECT 1 FROM jobs WHERE id=? AND {core.OPEN_DEADLINE}", (job["id"],)).fetchone():
                     self.log("Срок подачи истёк. Подготовка отклика завершена.")
                     return
-            if not job["draft"].strip():
+            if not (job["draft"] or "").strip():
                 self.log("Готовлю письмо через выбранного AI-провайдера")
                 draft = core.generate(job, core.settings())
                 with core.connect() as db:

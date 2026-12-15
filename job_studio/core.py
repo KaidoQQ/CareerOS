@@ -77,7 +77,7 @@ DEFAULT = {
 
 @contextmanager
 def connect():
-    DATA.mkdir(exist_ok=True)
+    DATA.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(DATA / "jobs.sqlite3", timeout=20)
     db.row_factory = sqlite3.Row
     try:
@@ -166,12 +166,24 @@ def settings():
     return {**DEFAULT, **read_settings()}
 
 
-def write_config(path, value):
+def write_config(path, value, *, private=False):
     path.parent.mkdir(parents=True, exist_ok=True)
     file = tempfile.NamedTemporaryFile(dir=path.parent, mode="w", encoding="utf-8", delete=False)
     temp = Path(file.name)
     try:
         with file:
+            if private and os.name == "nt":
+                # Restrict the empty temporary file before putting a credential in it.
+                import subprocess
+                system = Path(os.environ["SystemRoot"]) / "System32"
+                sid = subprocess.check_output([str(system / "whoami.exe"), "/user", "/fo", "csv", "/nh"],
+                                              creationflags=subprocess.CREATE_NO_WINDOW)
+                user = re.search(rb"S-1-[0-9-]+", sid)
+                if not user:
+                    raise OSError("Unable to determine local user SID")
+                subprocess.run([str(system / "icacls.exe"), str(temp), "/inheritance:r", "/grant:r",
+                                "*" + user.group().decode("ascii") + ":F"], check=True,
+                               stdout=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW)
             json.dump(value, file, ensure_ascii=False, indent=2)
         temp.replace(path)
     finally:
@@ -180,6 +192,8 @@ def write_config(path, value):
 
 def save_settings(value):
     clean = {k: value[k] for k in DEFAULT if k in value}
+    if clean.get("provider", DEFAULT["provider"]) not in ("infercom", "gemini"):
+        raise ValueError("Unsupported AI provider")
     if "limit" in clean:
         clean["limit"] = max(1, min(200, int(clean["limit"])))
     if "prescore_filter" in clean and not isinstance(clean["prescore_filter"], bool):
@@ -568,6 +582,8 @@ def _generate(job, cfg):
 
 def complete_prompt(prompt, cfg):
     """Shared provider routing for cover letters and form question suggestions."""
+    if cfg["provider"] not in ("infercom", "gemini"):
+        raise ValueError("Unsupported AI provider")
     order = [cfg["provider"]]
     if cfg["fallback"]:
         order.append("gemini" if order[0] == "infercom" else "infercom")
@@ -715,6 +731,9 @@ class Runner:
             for source in sources:
                 if self.stop.is_set():
                     break
+                if not isinstance(source, dict) or not source.get("name") or not source.get("url"):
+                    self.log("Skipping invalid source")
+                    continue
                 if not source.get("enabled", True):
                     continue
                 try:
@@ -824,6 +843,8 @@ class Runner:
             self.log(
                 "Stopped" if self.stop.is_set() else "Run complete — review your drafts"
             )
+        except Exception as exc:
+            self.log("Collection failed: " + type(exc).__name__)
         finally:
             self.state["running"] = False
             self.lock.release()

@@ -7,6 +7,7 @@ from uuid import uuid4
 from . import core, telemetry
 
 EVENTS_COMMITTED = threading.Condition()
+EVENT_VERSION = 0
 WORKER_ID = uuid4().hex
 TERMINAL = frozenset({"submitted", "uncertain", "failed", "cancelled"})
 MAY_SEND = frozenset({"needs_input", "submitting", "awaiting_confirmation", "uncertain", "submitted"})
@@ -57,7 +58,9 @@ def _event(db, job_id, state, message, url, now):
 
 
 def _notify():
+    global EVENT_VERSION
     with EVENTS_COMMITTED:
+        EVENT_VERSION += 1
         EVENTS_COMMITTED.notify_all()
 
 

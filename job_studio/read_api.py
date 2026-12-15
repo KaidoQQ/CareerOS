@@ -110,17 +110,18 @@ def events(after_id=0, limit=20, wait_seconds=0):
     if after_id < 0 or not 0 <= wait_seconds <= 30:
         raise ValueError("Use after_id >= 0 and wait_seconds 0..30")
     deadline = time.monotonic() + wait_seconds
-    # A commit between the read and wait cannot lose its notification. No SQLite
-    # transaction remains open while waiting. All clients keep independent cursors.
-    with EVENTS_COMMITTED:
-        while True:
-            page = _event_page(after_id, limit)
-            if page["events"] or page["gap"]:
-                return page
+    while True:
+        with EVENTS_COMMITTED:
+            before = attempts.EVENT_VERSION
+        page = _event_page(after_id, limit)
+        if page["events"] or page["gap"]:
+            return page
+        with EVENTS_COMMITTED:
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 return page
-            EVENTS_COMMITTED.wait(remaining)
+            if attempts.EVENT_VERSION == before:
+                EVENTS_COMMITTED.wait(remaining)
 
 
 def table_exists(db, name):

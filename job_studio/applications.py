@@ -473,10 +473,15 @@ class ApplicationRunner:
                 try:
                     if job:
                         interrupt_attempt(job_id, job["attempt_id"], "Browser supervisor could not start")
-                        self.state["running"] = False
                 finally:
-                    self.lock.release()
+                    self._finished()
                 raise
+
+    def _finished(self):
+        # start() holds lifecycle too. Publish idle only once the queue can acquire.
+        with self.lifecycle:
+            self.lock.release()
+            self.state.update(running=False, waiting=False, questions=[])
 
     def _active(self, job_id, attempt_id):
         if (job_id != self.state["job_id"] or not self.state["running"]
@@ -621,12 +626,9 @@ class ApplicationRunner:
         self.choices = choices
         self.session_answers.update(confirmed)
         if remember:
-            person = applicant()
-            # Consent is per form and never carried into future applications.
-            person["answers"].update(
-                {k: v for k, v in confirmed.items() if not isinstance(v, bool)}
-            )
-            save_applicant(person)
+            with core.CONFIG_LOCK:
+                # Persist only confirmed text answers, never a stale copy of the profile.
+                save_applicant({"answers": {**applicant()["answers"], **confirmed}})
         self.resume.set()
 
     def pause(self, message, page):
@@ -642,7 +644,7 @@ class ApplicationRunner:
             page.wait_for_timeout(100)
             if page.is_closed():
                 raise RuntimeError("Application browser was closed while waiting")
-            if self.resume.wait(0.25):
+            if self.wait_for_input():
                 break
         self.state["waiting"] = False
         self.state["questions"] = []
@@ -650,6 +652,9 @@ class ApplicationRunner:
             raise ManualCompletion()
         if self.cancel.is_set():
             raise InterruptedError()
+
+    def wait_for_input(self):
+        return self.resume.wait(0.25)
 
     def current_applicant(self):
         return applicant()
@@ -875,5 +880,4 @@ class ApplicationRunner:
                 if driver:
                     driver.close_driver()
             finally:
-                self.state.update(running=False, waiting=False)
-                self.lock.release()
+                self._finished()
