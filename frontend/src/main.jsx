@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import Inbox from "./Inbox";
 import FilterReview from "./FilterReview";
@@ -18,7 +18,10 @@ const pages = [
 ];
 const defaults = { query: "", status: "", days: "", scope: "matches" };
 function App() {
-  const [owner, setOwner] = useState(Number(localStorage.getItem("reviewOwner")) || 1);
+  const [owner, setOwner] = useState(() => {
+    const saved = Number(localStorage.getItem("reviewOwner"));
+    return Number.isSafeInteger(saved) && saved > 0 ? saved : 1;
+  });
   const [archive, setArchive] = useState(window.location.hash === "#review");
   const [cvJob, setCvJob] = useState(null);
   const [page, setPage] = useState(window.location.hash === "#review" ? "settings" : "inbox");
@@ -31,7 +34,15 @@ function App() {
   const setOffset = value => updateWorkspace({ offset: value });
   const setFilters = value => updateWorkspace({ filters: value, offset: 0 });
   const setEdit = value => updateWorkspace({ edit: value });
-  const { state, error, lastLoaded, notice, act, busy, retry } = useStudio({ owner, page, selected, filters, offset });
+  const { state, error, missingProfile, lastLoaded, notice, act, busy, retry } = useStudio({ owner, page, selected, filters, offset });
+  useEffect(() => {
+    if (missingProfile && owner !== 1) {
+      localStorage.removeItem("reviewOwner");
+      setCvJob(null);
+      setArchive(false);
+      setOwner(1);
+    }
+  }, [missingProfile, owner]);
   function choose(id) {
     if (selected === id) return true;
     if (edit && !window.confirm("Не сохранять изменения письма?")) return false;

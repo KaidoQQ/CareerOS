@@ -13,6 +13,46 @@ from job_studio import applications as apps, core, read_api
 from job_studio.browser.session import BaseParserPW
 
 
+class ProxyTests(unittest.TestCase):
+    def test_native_proxy_authentication(self):
+        import base64
+        import threading
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        from job_studio.browser.upwork_feed import BestMatchesParserPW
+
+        class Proxy(BaseHTTPRequestHandler):
+            def log_message(self, *_):
+                pass
+
+            def do_GET(self):
+                if self.path != "http://fixture.invalid/":
+                    self.send_error(404)
+                    return
+                expected = "Basic " + base64.b64encode(b"test:p@ss:word").decode()
+                if self.headers.get("Proxy-Authorization") != expected:
+                    self.send_response(407)
+                    self.send_header("Proxy-Authenticate", 'Basic realm="fixture"')
+                    self.end_headers()
+                    return
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b"authenticated fixture")
+
+        with tempfile.TemporaryDirectory() as folder, patch.object(core, "DATA", Path(folder)):
+            with ThreadingHTTPServer(("127.0.0.1", 0), Proxy) as proxy:
+                threading.Thread(target=proxy.serve_forever, daemon=True).start()
+                parser = BestMatchesParserPW(headless=True)
+                setting = f"http://test:p%40ss%3Aword@127.0.0.1:{proxy.server_port}"
+                try:
+                    with patch("job_studio.browser.session.get_key", return_value=setting):
+                        parser._setup_driver()
+                    response = parser.page.goto("http://fixture.invalid/", timeout=10000)
+                    self.assertEqual(response.text(), "authenticated fixture")
+                finally:
+                    parser.close_driver()
+                    proxy.shutdown()
+
+
 class ApplicationBrowserTests(unittest.TestCase):
     url = "https://fixture.traffit.com/public/job/test"
     form = """<form method=post action="/receipt"><label>Email<input type=email required></label>
@@ -38,6 +78,7 @@ class ApplicationBrowserTests(unittest.TestCase):
             driver.page = context.new_page()
         stack.enter_context(patch.object(BaseParserPW, "_setup_driver", setup))
         self.runner = apps.ApplicationRunner()
+        stack.enter_context(patch.object(self.runner, "suggest_questions", return_value={}))
         self.addCleanup(self.stop)
 
     def stop(self):
@@ -107,6 +148,29 @@ class ApplicationBrowserTests(unittest.TestCase):
         self.assertEqual(parse_qs(self.payload), dict(name=["Test Candidate"], email=["fixture@example.invalid"],
                          cv=["test.pdf"], letter=["Test letter\r\nhttps://example.invalid/profile"],
                          consent=["on"]))
+
+    def test_same_label_does_not_authorize_another_group(self):
+        self.form = self.form.replace("<button>", """
+          <fieldset><legend>Sponsorship</legend>
+          <label><input type=radio name=visa value=yes required>Yes</label>
+          <label><input type=radio name=visa value=no>No</label></fieldset>
+          <fieldset><legend>Marketing</legend>
+          <label><input type=radio name=ads value=yes required>Yes</label>
+          <label><input type=radio name=ads value=no>No</label></fieldset>
+          <label><input type=checkbox name=extra>Yes</label><button>""")
+        apps.save_applicant({"answers": {"Yes": True}})
+        self.start()
+        deadline = time.monotonic() + 20
+        while not self.runner.state["waiting"] and time.monotonic() < deadline:
+            time.sleep(.05)
+        questions = self.runner.state["questions"]
+        self.assertEqual(len({q["id"] for q in questions}), 4, apps.application_events())
+        answers = {q["id"]: True for q in questions if (q["context"], q["label"]) in
+                   {("Sponsorship", "Yes"), ("Marketing", "No")}}
+        self.runner.accept_answers(self.job_id, answers)
+        self.assertEqual(self.finish()[-1]["state"], "submitted")
+        from urllib.parse import parse_qs
+        self.assertEqual(parse_qs(self.payload), {"visa": ["yes"], "ads": ["no"]})
 
     def test_linkedin_handoff_to_employer_popup(self):
         self.url = "https://www.linkedin.com/jobs/view/123"

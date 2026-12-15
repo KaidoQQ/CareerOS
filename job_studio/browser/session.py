@@ -1,7 +1,6 @@
 """Chrome session shared by the vacancy and application workers."""
 
 import logging
-import os
 import random
 import time
 from abc import ABC, abstractmethod
@@ -36,7 +35,7 @@ class BaseParserPW(ABC):
         self.on_step: Callable[[str], None] | None = None
         self.stop_event = None  # threading.Event for stop from GUI
 
-        self.proxy_ext_path = None  # Path to temporary proxy auth extension (if used)
+        self.proxy_context = None
 
     # ── GUI step notification ────────────────────────────────
     def _step(self, text: str) -> None:
@@ -110,7 +109,6 @@ class BaseParserPW(ABC):
 
     def _launch_driver(self, _max_retries):
         from playwright.sync_api import sync_playwright
-        from seleniumbase import sb_cdp
 
         self._step("⚙️ **Step 1 of 5:** Initializing Chrome driver...")
         logger.info("Initializing sb_cdp Chrome (headless=%s)", self.headless)
@@ -118,56 +116,28 @@ class BaseParserPW(ABC):
         profile_path = self._get_profile_path()
         self._clean_profile_locks(profile_path)
 
-        # ── Proxy configuration ──
-        # sb_cdp expects proxy as a string: "host:port" or "user:pass@host:port"
         proxy_url = get_key("PROXY_URL")
-        proxy_str = None
-
         if proxy_url:
-            from urllib.parse import urlparse
+            from .proxy import proxy_options
 
-            parsed = urlparse(proxy_url)
+            proxy = proxy_options(proxy_url)
+            self.playwright_instance = sync_playwright().start()
+            self.proxy_context = self.playwright_instance.chromium.launch_persistent_context(
+                profile_path, channel="chromium" if self.headless else "chrome", headless=self.headless, proxy=proxy,
+            )
+            context = self.proxy_context
+            self.browser = context.browser
+            self.page = context.pages[0] if context.pages else context.new_page()
+            self.page.set_default_timeout(15_000)
+            return
 
-            if self.headless and parsed.username:
-                logger.warning(
-                    "⚠️ Proxy with authorization doesn't work well in headless! "
-                    "Switching to visible."
-                )
-                self.headless = False
-
-            # Build proxy string in format expected by cdp_util.start()
-            if parsed.username and parsed.password:
-                from job_studio.browser.proxy import _create_proxy_auth_extension
-
-                self.proxy_ext_path = _create_proxy_auth_extension(
-                    host=parsed.hostname,
-                    port=parsed.port,
-                    username=parsed.username,
-                    password=parsed.password,
-                )
-                proxy_str = f"{parsed.hostname}:{parsed.port}"
-                logger.info("Proxy with auth configured: %s", proxy_str)
-            else:
-                proxy_str = f"{parsed.hostname}:{parsed.port}"
-                logger.info("Proxy without auth configured: %s", proxy_str)
+        from seleniumbase import sb_cdp
 
         # ── Launch sb_cdp Chrome ──
         last_exc = None
         for attempt in range(1, _max_retries + 1):
             try:
-                if self.proxy_ext_path:
-                    logger.info("Using proxy auth extension: %s", self.proxy_ext_path)
-                    self.sb = sb_cdp.Chrome(
-                        headless=self.headless,
-                        user_data_dir=profile_path,
-                        extensions_dir=[self.proxy_ext_path],
-                    )
-                else:
-                    self.sb = sb_cdp.Chrome(
-                        headless=self.headless,
-                        user_data_dir=profile_path,
-                        proxy=proxy_str,
-                    )
+                self.sb = sb_cdp.Chrome(headless=self.headless, user_data_dir=profile_path)
                 logger.info("sb_cdp Chrome launched (attempt %d)", attempt)
                 break
             except Exception as e:
@@ -204,6 +174,13 @@ class BaseParserPW(ABC):
 
         Equivalent to BaseParser.close_driver().
         """
+        if self.proxy_context:
+            try:
+                self.proxy_context.close()
+            except Exception:
+                logger.warning("Failed to close persistent context")
+            finally:
+                self.proxy_context = None
         # 1. Disconnect Playwright
         if self.browser:
             try:
@@ -230,15 +207,6 @@ class BaseParserPW(ABC):
                 logger.warning("Error closing sb_cdp Chrome: %s", e)
             finally:
                 self.sb = None
-
-        if self.proxy_ext_path:
-            try:
-                os.remove(self.proxy_ext_path)
-            except FileNotFoundError:
-                pass
-            except OSError as exc:
-                logger.warning("Could not remove temporary browser extension: %s", type(exc).__name__)
-            self.proxy_ext_path = None
 
         # 3. Release profile lock
         if hasattr(self, "profile_lock") and self.profile_lock is not None:
@@ -267,6 +235,9 @@ class BaseParserPW(ABC):
 
         if not captcha_pending(self.page):
             return True
+        if self.sb is None:
+            self._step("CAPTCHA needs manual completion in the browser.")
+            return False
         for round_num in range(1, max_rounds + 1):
             self._check_stop()
             try:
@@ -296,17 +267,7 @@ class BaseParserPW(ABC):
     # LOGIN
     # ─────────────────────────────────────────────────────────
     def login_from_keyring(self):
-        email = get_key("UPWORK_EMAIL")
-        password = get_key("UPWORK_PASSWORD")
-        if not email or not password:
-            raise ValueError("Set UPWORK_EMAIL and UPWORK_PASSWORD to sign in.")
-        self._do_login(email, password)
-
-    def _do_login(self, email: str, passwd: str) -> None:
-        """Performs UpWork login if the login form is detected.
-
-        Uses Playwright for human-like form interaction.
-        """
+        """Read credentials only when the page presents the login form."""
         self._step("🔐 **Step 3 of 5:** Checking authorization status...")
         self._check_stop()
 
@@ -333,10 +294,14 @@ class BaseParserPW(ABC):
                 return
 
         # If no login form — already logged in
-        if self.page.locator("input[id='login_username']").count() == 0:
+        if not self.page.locator("input[id='login_username']").first.is_visible():
             logger.info("Already logged in (cached session)")
             return
 
+        email = get_key("UPWORK_EMAIL")
+        passwd = get_key("UPWORK_PASSWORD")
+        if not email or not passwd:
+            raise ValueError("Set UPWORK_EMAIL and UPWORK_PASSWORD to sign in.")
         logger.info("Login form detected — authorization required")
 
         # ── EMAIL ────────────────────────────────────────────
@@ -425,7 +390,6 @@ class BaseParserPW(ABC):
         self.human_delay(0.05, 0.15)
         for char in text:
             locator.press_sequentially(char, delay=random.uniform(20, 60))
-        logger.debug("Typed: %s***", text[:3])
 
     def human_delay(self, min_sec: float = 0.1, max_sec: float = 0.4) -> None:
         """Random pause, simulating human 'thinking'."""

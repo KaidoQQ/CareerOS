@@ -93,6 +93,20 @@ def test_browser():
                 page.get_by_label("Фильтр заголовков", exact=False).fill("Rust")
                 page.get_by_role("button", name="Сохранить профиль").click()
                 expect(page.get_by_role("button", name="Python Engineer", exact=False)).to_have_count(0)
+                expect(page.get_by_label("Профиль поиска")).to_have_value("2")
+                requests = []
+                def review_response(route):
+                    requests.append(route.request.post_data_json["owner"])
+                    if len(requests) == 1:
+                        route.fulfill(status=500, json={"error": "fixture error"})
+                    else:
+                        route.continue_()
+                page.route("**/api/review/state", review_response)
+                page.get_by_role("button", name="Настройки", exact=True).click()
+                review.get_by_role("button", name="Обновить").click()
+                expect(review.get_by_role("button", name="Начать проверку")).to_be_visible()
+                assert requests == [2, 2], requests
+                page.get_by_role("button", name="Вакансии", exact=True).click()
                 page.get_by_label("Профиль поиска").select_option(label="Основной")
                 expect(page.get_by_role("button", name="Python Engineer", exact=False)).to_be_visible()
                 # Populate after calibration so this geometry fixture does not affect the review cohort.
@@ -135,6 +149,11 @@ def test_browser():
                 page.route("**/api/linkedin/search", linkedin_response)
                 page.get_by_role("button", name="Собрать с сайта LinkedIn").click()
                 expect(page.get_by_text("Найдено на странице: 2. Добавлено: 1. Уже в списке: 1.")).to_be_visible()
+                for suffix in ("", "?reads=legacy"):
+                    page.evaluate("localStorage.setItem('reviewOwner', '9999')")
+                    page.goto(url + "/" + suffix)
+                    expect(page.get_by_label("Профиль поиска")).to_have_value("1")
+                    assert page.evaluate("localStorage.getItem('reviewOwner')") is None
                 assert not errors, errors
                 browser.close()
         finally:

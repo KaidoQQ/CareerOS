@@ -4,10 +4,18 @@ import json
 import threading
 
 from . import core, prescore, workplace
-from .applications import applicant
+from .applications import applicant, save_applicant
 from .read_api import table_exists
 
 START_LOCK = threading.RLock()
+SHARED_FIELDS = ("profile", "prescore_roles", "prescore_annual_pln")
+
+
+class MissingProfile(ValueError):
+    def __init__(self):
+        super().__init__("Профиль не найден.")
+
+
 CHOICES = ("want", "skip", "unsure")
 DEFAULT = dict(size=30, days=14, office=True, hybrid=True, remote=True, unknown=True,
                office_cities="", hybrid_cities="", keywords="", prescore_roles="",
@@ -36,13 +44,15 @@ def _schema(db):
 def _profile(db, owner):
     row = db.execute("SELECT name,config FROM review_profiles WHERE id=?", (owner,)).fetchone()
     if not row:
-        raise ValueError("Профиль не найден.")
-    defaults = DEFAULT.copy()
+        raise MissingProfile()
+    config = {**DEFAULT, **json.loads(row["config"]), "name": row["name"]}
     if owner == 1:
-        studio = core.settings()
-        defaults.update({k: studio[k] for k in ("prescore_roles", "profile", "prescore_annual_pln")})
-        defaults["cv_path"] = applicant().get("cv_path", "")
-    return {**defaults, **json.loads(row["config"]), "name": row["name"]}
+        # Legacy profile copies may fill missing settings, but cannot override
+        # explicit edits (including clearing a field) or the PDF actually uploaded.
+        studio = core.read_settings()
+        config.update({k: studio[k] for k in SHARED_FIELDS if k in studio})
+        config["cv_path"] = applicant()["cv_path"]
+    return config
 
 
 def save_profile(owner, value, *, create=False):
@@ -71,11 +81,21 @@ def save_profile(owner, value, *, create=False):
         if db.execute("SELECT 1 FROM review_profiles WHERE name=? AND id!=?",
                       (name, 0 if create else owner)).fetchone():
             raise ValueError("Профиль с таким именем уже есть.")
+        if owner == 1 and not create:
+            _profile(db, owner)  # Check existence before touching shared files.
+            with core.CONFIG_LOCK:
+                shared = {k: clean.pop(k) for k in SHARED_FIELDS if k in value}
+                if shared:
+                    core.save_settings(shared)
+                if "cv_path" in value:
+                    save_applicant({"cv_path": clean["cv_path"]})
+            for key in (*SHARED_FIELDS, "cv_path"):
+                clean.pop(key, None)
         config = json.dumps(clean, ensure_ascii=False)
         if create:
             owner = db.execute("INSERT INTO review_profiles(name,config) VALUES(?,?)", (name, config)).lastrowid
         elif not db.execute("UPDATE review_profiles SET name=?,config=? WHERE id=?", (name, config, owner)).rowcount:
-            raise ValueError("Профиль не найден.")
+            raise MissingProfile()
     return state(owner)
 
 

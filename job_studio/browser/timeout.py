@@ -1,39 +1,90 @@
-import logging
-import threading
-from functools import wraps
+"""Bound the lifetime of a read-only Upwork parser and its own browser tree."""
 
-logger = logging.getLogger(__name__)
+import multiprocessing
+import os
+import time
+
+from .containment import WindowsJob, guarded_entry
 
 
-def with_timeout(timeout_sec: float = 60.0):
-    """Decorator for interrupting frozen parser methods.
-    In case of a timeout, it forces the close_driver() method on the class instance."""
+def _parse(pipe, url, data):
+    from .. import core
+    from .upwork_feed import BestMatchesParserPW
+    from .upwork_job import UpWorkPW
 
-    def decorator(func):
-        @wraps(func)
-        def wrapper(*args, **kwargs):
-            def kill_browser():
-                logger.debug(
-                    "⏳ Critical timeout (%.1f sec) in %s! Killing driver...",
-                    timeout_sec,
-                    func.__name__,
-                )
+    core.DATA = data
+    parser = UpWorkPW(headless=False, url=url) if url else BestMatchesParserPW(headless=False)
+    parser.on_step = lambda message: pipe.send(("progress", message))
+    try:
+        return parser.parser()
+    finally:
+        parser.close_driver()
 
-                # We check if the first argument (self) has a driver closing method and call it
-                if args and hasattr(args[0], "close_driver"):
-                    args[0].close_driver()
 
-            # Create and start a timer
-            kill_timer = threading.Timer(timeout_sec, kill_browser)
-            kill_timer.start()
+def _child(pipe, target, args):
+    # On Windows the parent must assign the Job before Chrome can spawn.
+    if pipe.recv() != "start":
+        return
+    try:
+        result = target(pipe, *args)
+    except Exception as exc:
+        # Browser errors can contain credentials and request details.
+        pipe.send(("error", type(exc).__name__))
+    else:
+        pipe.send(("result", result))
+    finally:
+        pipe.close()
 
-            try:
-                return func(*args, **kwargs)
-            finally:
-                # Cancel the timer if parsing is completed (successfully or with error)
-                # BEFORE timeout_sec expires
-                kill_timer.cancel()
 
-        return wrapper
+def run_reader(target, args, *, timeout=600, stop=None, on_progress=None):
+    ctx = multiprocessing.get_context("spawn")
+    parent, child = ctx.Pipe()
+    process = ctx.Process(target=guarded_entry, args=(_child, child, (target, args), os.getpid()))
+    job = None
+    deadline = time.monotonic() + timeout
+    try:
+        if stop and stop.is_set():
+            raise InterruptedError("Collection stopped")
+        process.start()
+        child.close()
+        if os.name == "nt":
+            job = WindowsJob(process)
+        parent.send("start")
+        while True:
+            if stop and stop.is_set():
+                raise InterruptedError("Collection stopped")
+            if time.monotonic() >= deadline:
+                raise TimeoutError("Upwork reader timed out")
+            if not parent.poll(0.1):
+                if not process.is_alive():
+                    raise RuntimeError("Upwork reader exited")
+                continue
+            kind, value = parent.recv()
+            if kind == "result":
+                return value
+            if kind == "error":
+                raise RuntimeError("Upwork reader failed: " + value)
+            if kind == "progress" and on_progress:
+                on_progress(value)
+    except EOFError as exc:
+        raise RuntimeError("Upwork reader disconnected") from exc
+    finally:
+        parent.close()
+        child.close()
+        if job:
+            job.close()
+        if process.pid is not None:
+            process.join(0.3)
+            if process.is_alive():
+                process.terminate()
+                process.join(5)
+            if process.is_alive():
+                process.kill()
+                process.join()
+        process.close()
 
-    return decorator
+
+def read_upwork(url=None, *, on_progress=None, stop=None):
+    from ..core import DATA
+
+    return run_reader(_parse, (url, DATA), stop=stop, on_progress=on_progress)

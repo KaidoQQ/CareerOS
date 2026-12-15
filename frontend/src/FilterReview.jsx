@@ -20,7 +20,7 @@ export default function FilterReview({ owner = 1 }) {
     setBusy(true);
     setError("");
     try {
-      const result = await post("review/" + path, { owner: data?.owner || 1, ...payload });
+      const result = await post("review/" + path, { ...payload, owner });
       setData(result);
       return true;
     }

@@ -1,73 +1,27 @@
-import json
-import zipfile
+"""Parse the local proxy setting for Playwright without writing credentials to disk."""
+
+import re
+from urllib.parse import unquote, urlsplit
 
 
-def _create_proxy_auth_extension(
-    host: str, port: int, username: str, password: str
-) -> str:
-    """Creates a Chrome extension for authorization on an HTTP/HTTPS proxy.\n    Returns the path to the extension's .zip file."""
-
-    manifest_json = """
-    {
-        "version": "1.0.0",
-        "manifest_version": 2,
-        "name": "Proxy Auth",
-        "permissions": [
-            "proxy",
-            "<all_urls>",
-            "webRequest",
-            "webRequestBlocking"
-        ],
-        "background": {
-            "scripts": ["background.js"]
-        },
-        "minimum_chrome_version":"22.0.0"
-    }
-    """
-
-    background_js = """
-    var config = {
-            mode: "fixed_servers",
-            rules: {
-              singleProxy: {
-                host: %s,
-                port: %d
-              },
-              bypassList: ["localhost"]
-            }
-          };
-          chrome.proxy.settings.set(
-              {value: config, scope: "regular"},
-              function() {}
-          );
-        function callbackFn(details) {
-            return {
-                authCredentials: {
-                    username: %s,
-                    password: %s
-                }
-            };
-        }
-        chrome.webRequest.onAuthRequired.addListener(
-            callbackFn,
-            {urls: ["<all_urls>"]},
-            ['blocking']
-        );
-    """ % (json.dumps(host), port, json.dumps(username), json.dumps(password))
-
-    # Save it to a temporary file next to your profile
-    import tempfile
-
-    temp_file = tempfile.NamedTemporaryFile(
-        delete=False, prefix="proxy_auth_", suffix=".zip"
-    )
-
-    unique_path = temp_file.name
-
-    temp_file.close()
-
-    with zipfile.ZipFile(unique_path, "w") as zip_file:
-        zip_file.writestr("manifest.json", manifest_json)
-        zip_file.writestr("background.js", background_js)
-
-    return unique_path
+def proxy_options(value):
+    try:
+        parsed = urlsplit(value)
+        host = parsed.hostname
+        port = parsed.port
+    except ValueError:
+        raise ValueError("Invalid PROXY_URL host or port") from None
+    if (parsed.scheme not in ("http", "https", "socks5") or not host or not port
+            or parsed.path not in ("", "/") or parsed.query or parsed.fragment
+            or any(c.isspace() for c in value) or re.search(r"%(?![0-9a-fA-F]{2})", value)):
+        raise ValueError("PROXY_URL requires http, https or socks5 and an explicit host:port")
+    if ":" in host:
+        host = f"[{host}]"
+    options = {"server": f"{parsed.scheme}://{host}:{port}"}
+    if parsed.username is not None or parsed.password is not None:
+        if not parsed.username or not parsed.password:
+            raise ValueError("Provide both proxy username and password")
+        if parsed.scheme == "socks5":
+            raise ValueError("Chromium does not support authenticated SOCKS5 proxies")
+        options.update(username=unquote(parsed.username), password=unquote(parsed.password))
+    return options

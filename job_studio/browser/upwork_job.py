@@ -18,7 +18,6 @@ import time
 logger = logging.getLogger(__name__)
 from job_studio.browser.session import BaseParserPW
 
-from .timeout import with_timeout
 
 # ── Selectors ────────────────────────────────────────────────
 COOKIE_SELECTORS = [
@@ -94,13 +93,11 @@ class UpWorkPW(BaseParserPW):
         raise last_error
 
     # ── Parsing logic ────────────────────────────────────────
-    @with_timeout(600.0)
     def _do_parse(self, attempt: int = 1) -> str:
         t_start = time.perf_counter()
         logger.info("▶ Parsing started for URL: %s (attempt %d)", self.url, attempt)
         self._setup_driver()
         assert self.page is not None, "Playwright page not initialized"
-        assert self.sb is not None, "sb_cdp not initialized"
 
         parsed_info = ""
         try:

@@ -7,7 +7,12 @@ const READ_TIMEOUT = 8000;
 
 async function decode(response) {
   const data = await response.json();
-  if (!response.ok) throw Error(data.error || `HTTP ${response.status}`);
+  if (!response.ok) {
+    const error = Error(data.error || `HTTP ${response.status}`);
+    error.code = data.code;
+    error.status = response.status;
+    throw error;
+  }
   return data;
 }
 
@@ -45,7 +50,9 @@ function useRead(path, version, { poll = false, focus = false } = {}) {
           failures++;
           setSnapshot(previous => ({
             ...(previous?.path === path ? previous : {}), path,
-            error: controller.signal.aborted ? "Ответ сервера не получен вовремя" : error.message,
+            code: error.code,
+            error: controller.signal.aborted ? "Ответ сервера не получен вовремя" :
+              error.status ? error.message : "Нет соединения с приложением",
           }));
         }
       } finally {
@@ -122,6 +129,7 @@ export function useStudio({ owner, page, selected, filters, offset }) {
     ready?.revision);
   const activity = useRead(!legacy && page === "activity" ? "ui/activity" : null, epoch, { poll: true });
   const resources = [legacyRead, revision, bootstrap, workers, list, detail, activity].filter(Boolean);
+  const missingProfile = resources.some(r => r.code === "missing_profile");
   const error = resources.find(r => r.error)?.error;
   const lastLoaded = Math.max(0, ...resources.map(r => r.at || 0));
   const state = legacy ? legacyRead?.data && legacyView(legacyRead.data, filters, selected, offset)
@@ -154,5 +162,5 @@ export function useStudio({ owner, page, selected, filters, offset }) {
       setBusy(false);
     }
   }
-  return { state, error, lastLoaded, notice, act, busy, retry: () => setEpoch(value => value + 1) };
+  return { state, error, missingProfile, lastLoaded, notice, act, busy, retry: () => setEpoch(value => value + 1) };
 }

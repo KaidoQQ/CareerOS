@@ -28,6 +28,8 @@ def revisions(owner):
         jobs = db.execute("SELECT jobs FROM studio_revisions WHERE id=1").fetchone()[0]
         profiles = db.execute("""SELECT id,name,CASE WHEN id=? THEN config END
                                  FROM review_profiles ORDER BY id""", (owner,)).fetchall()
+    if not any(row["id"] == owner for row in profiles):
+        raise filter_review.MissingProfile()
     digest = hashlib.sha256()
     for row in profiles:
         digest.update(repr(tuple(row)).encode())

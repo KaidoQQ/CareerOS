@@ -20,7 +20,7 @@ export default function LinkedInJobs({ cfg, setCfg, act, busy }) {
     <h2>LinkedIn Jobs</h2>
     <Field label="Ссылка на поиск вакансий LinkedIn">
       <input type="url" value={url} placeholder="https://www.linkedin.com/jobs/search/?keywords=Backend&location=Poland"
-        onChange={e => setCfg({ ...cfg, linkedin_search_url: e.target.value })} />
+        onChange={e => setCfg(previous => ({ ...previous, linkedin_search_url: e.target.value }))} />
     </Field>
     <p>Скопируй ссылку после выбора фильтров на LinkedIn. Сохрани настройки, чтобы включить этот поиск в общий сбор. Без ссылки кнопка ниже ищет backend-стажировки и начальные позиции в Польше за неделю.</p>
     <Button disabled={busy} onClick={collect}>Собрать с сайта LinkedIn</Button>
