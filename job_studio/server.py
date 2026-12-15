@@ -2,6 +2,9 @@
 
 import json
 import secrets
+import hmac
+import re
+from http.client import HTTPConnection, HTTPException
 import sys
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -27,6 +30,7 @@ from .core import (
     job_at_url,
     put,
     save_settings,
+    write_config,
     settings,
 )
 from .parse_plus import ParsePlus
@@ -56,13 +60,20 @@ class Handler(BaseHTTPRequestHandler):
             self.close_connection = True
 
     def do_GET(self):
+        try:
+            self._get()
+        except ConnectionError:
+            self.close_connection = True
+        except Exception:
+            self.reply({"error": "Unable to load requested data"}, 500)
+
+    def _get(self):
         if self.headers.get("Host") != f"127.0.0.1:{self.server.server_port}":
             return self.reply({"error": "Invalid host"}, 403)
         if urlsplit(self.path).path == "/":
             body = (
                 (STATIC / "index.html")
                 .read_text("utf-8")
-                .replace("__TOKEN__", TOKEN)
                 .encode()
             )
             self.send_response(200)
@@ -84,6 +95,9 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
         elif self.path == "/api/health":
+            challenge = self.headers.get("X-Studio-Challenge", "")
+            if re.fullmatch("[0-9a-f]{64}", challenge):
+                return self.reply({"proof": hmac.digest(TOKEN.encode(), challenge.encode(), "sha256").hex()})
             self.reply({"service": "job-studio", "version": 1})
         elif self.path.startswith(("/api/mcp/", "/api/ui/")):
             if self.headers.get("X-Studio-Token") != TOKEN:
@@ -147,11 +161,11 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError as exc:
                 self.reply({"error": str(exc)}, 400)
         elif urlsplit(self.path).path == "/api/state":
+            if self.headers.get("X-Studio-Token") != TOKEN:
+                return self.reply({"error": "Forbidden"}, 403)
             query = parse_qs(urlsplit(self.path).query)
             workspace = {}
             if "owner" in query:
-                if self.headers.get("X-Studio-Token") != TOKEN:
-                    return self.reply({"error":"Forbidden"},403)
                 try:
                     owner = int(query["owner"][0])
                     cfg = filter_review.profile(owner)
@@ -195,6 +209,8 @@ class Handler(BaseHTTPRequestHandler):
             if length < 0 or length > 200000:
                 return self.reply({"error": "Request too large"}, 413)
             value = json.loads(self.rfile.read(length) or "{}")
+            if not isinstance(value, dict):
+                raise ValueError("Expected a JSON object")
             if self.path == "/api/queue-jobs":
                 return self.reply(workspace_api.queue_jobs(value["ids"]))
             elif self.path == "/api/linkedin/search":
@@ -297,6 +313,8 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 return self.reply({"error": "Not found"}, 404)
             self.reply({"ok": True})
+        except KeyError:
+            self.reply({"error": "Missing required field"}, 400)
         except workspace_api.Conflict as exc:
             self.reply({"error": str(exc)}, 409)
         except ValueError as exc:
@@ -309,12 +327,12 @@ def serve():
     recover_interrupted_submissions()
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     url = f"http://127.0.0.1:{server.server_port}"
-    DATA.mkdir(exist_ok=True)
+    DATA.mkdir(parents=True, exist_ok=True)
     endpoint = DATA / "endpoint.json"
-    endpoint.write_text(json.dumps({"url": url, "token": TOKEN}), encoding="utf-8")
+    write_config(endpoint, {"url": url, "token": TOKEN}, private=True)
     print(url, flush=True)
     if "--no-browser" not in sys.argv:
-        webbrowser.open(url)
+        webbrowser.open(url + "/#studio=" + TOKEN)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
@@ -322,27 +340,59 @@ def serve():
     finally:
         APPLICATIONS.shutdown()
         server.server_close()
-        if (
-            endpoint.exists()
-            and json.loads(endpoint.read_text("utf-8")).get("token") == TOKEN
-        ):
-            endpoint.unlink()
+        if read_endpoint(endpoint).get("token") == TOKEN:
+            endpoint.unlink(missing_ok=True)
+
+
+def read_endpoint(path):
+    try:
+        data = json.loads(path.read_text("utf-8"))
+        if (isinstance(data, dict) and isinstance(data.get("url"), str)
+                and isinstance(data.get("token"), str) and data["token"]
+                and re.fullmatch(r"http://127[.]0[.]0[.]1:[1-9][0-9]{0,4}", data["url"])
+                and urlsplit(data["url"]).port):
+            return data
+    except (OSError, ValueError):
+        pass
+    return {}
+
+
+def live_endpoint(path):
+    data = read_endpoint(path)
+    if not data:
+        return None
+    challenge = secrets.token_hex(32)
+    expected = hmac.digest(data["token"].encode(), challenge.encode(), "sha256").hex()
+    client = HTTPConnection("127.0.0.1", urlsplit(data["url"]).port, timeout=1)
+    try:
+        client.request("GET", "/api/health", headers={"X-Studio-Challenge": challenge})
+        response = client.getresponse()
+        if response.status == 200:
+            proof = json.loads(response.read(1024))["proof"]
+            if secrets.compare_digest(expected, proof):
+                return data
+    except (OSError, HTTPException, ValueError, TypeError, KeyError):
+        pass
+    finally:
+        client.close()
+    return None
 
 
 def main():
     from filelock import FileLock, Timeout
 
-    DATA.mkdir(exist_ok=True)
+    DATA.mkdir(parents=True, exist_ok=True)
     try:
         with FileLock(str(DATA / "server.lock"), timeout=0):
             serve()
     except Timeout:
         endpoint = DATA / "endpoint.json"
-        if endpoint.exists():
-            url = json.loads(endpoint.read_text("utf-8"))["url"]
+        active = live_endpoint(endpoint)
+        if active:
+            url = active["url"]
             print(url, flush=True)
             if "--no-browser" not in sys.argv:
-                webbrowser.open(url)
+                webbrowser.open(url + "/#studio=" + active["token"])
         else:
             print("Job Studio is starting; try again shortly.", file=sys.stderr)
 

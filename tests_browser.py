@@ -1,5 +1,7 @@
 """Exercise the React UI against an isolated Job Studio server with local test data."""
 import os
+import json
+from pathlib import Path
 from datetime import datetime, timedelta, timezone
 import subprocess
 import sys
@@ -25,7 +27,8 @@ def test_browser():
                 page = browser.new_page()
                 errors = []
                 page.on("pageerror", lambda error: errors.append(str(error)))
-                page.goto(url, wait_until="domcontentloaded")
+                token = json.loads(Path(data, "endpoint.json").read_text())["token"]
+                page.goto(url + "/#studio=" + token, wait_until="domcontentloaded")
                 page.get_by_role("button", name="Настройки", exact=True).click()
                 profile = page.get_by_label("Подтверждённый опыт для генерации писем")
                 bulk_filter = page.get_by_role("checkbox", name="Пропускать слабые совпадения", exact=False)

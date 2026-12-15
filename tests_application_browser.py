@@ -77,6 +77,8 @@ class ApplicationBrowserTests(unittest.TestCase):
             context.route("**/*", self.route)
             driver.page = context.new_page()
         stack.enter_context(patch.object(BaseParserPW, "_setup_driver", setup))
+        # Route handlers and assertions share the test process. Spawn is covered separately.
+        stack.enter_context(patch("job_studio.browser.worker.supervise", lambda runner, job: runner.run(job)))
         self.runner = apps.ApplicationRunner()
         stack.enter_context(patch.object(self.runner, "suggest_questions", return_value={}))
         self.addCleanup(self.stop)

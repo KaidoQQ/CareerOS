@@ -39,6 +39,7 @@ jobs:
       - run: python -m playwright install --with-deps chromium
       - run: python -m tests_browser
       - run: python -m tests_application_browser
+      - run: python -m tests_worker_browser
       - name: Run synthetic MCP workload
         run: python -m benchmarks.m0
         env:

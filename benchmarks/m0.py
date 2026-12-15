@@ -158,6 +158,8 @@ def benchmark(folder):
             super().send_header(name, value)
 
     with ExitStack() as stack:
+        # Keep the fixed in-memory provider and Playwright routes in this process.
+        stack.enter_context(patch("job_studio.browser.worker.supervise", lambda runner, job: runner.run(job)))
         for obj, attr, replacement in [
             (core, "public_feed", lambda _: jobs),
             (core, "complete_prompt", respond),

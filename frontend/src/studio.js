@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 
-const headers = () => ({ "X-Studio-Token": document.querySelector('meta[name="studio-token"]').content });
+const launch = new URLSearchParams(location.hash.slice(1)).get("studio");
+if (launch) {
+  history.replaceState(null, "", location.pathname + location.search);
+  sessionStorage.setItem("studioToken", launch);
+}
+const headers = () => ({ "X-Studio-Token": sessionStorage.getItem("studioToken") || "" });
 const PAGE_SIZE = 20;
 const POLL = 3000;
 const READ_TIMEOUT = 8000;
