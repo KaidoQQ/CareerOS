@@ -94,7 +94,7 @@ class ApplicationBrowserTests(unittest.TestCase):
         elif route.request.url.endswith("/thank-you"):
             self.posts += 1
             route.fulfill(status=503, content_type="text/html", body="Service unavailable")
-        elif route.request.url.endswith("/attachments"):
+        elif route.request.url.endswith(("/attachments", "/bucket/abc123")):
             route.fulfill(status=413, body="File too large")
         elif route.request.url.endswith("/receipt") and route.request.method == "POST":
             self.posts += 1
@@ -210,6 +210,14 @@ class ApplicationBrowserTests(unittest.TestCase):
         self.assertIn("CV upload rejected: PDF too large", event["message"])
         self.assertEqual(self.posts, 0)
         apps.create_attempt(self.job_id)  # safe to retry
+
+    def test_delayed_storage_put_rejected_before_submission(self):
+        self.form = self.form.replace("type=file",
+            """type=file onchange="setTimeout(()=>fetch('/bucket/abc123', {method:'PUT',body:this.files[0]}),500)" """)
+        self.start()
+        self.finish()
+        self.assertIn("HTTP 413", self.runner.state["message"])
+        self.assertEqual(self.posts, 0)
 
     def test_upload_service_rejects_file(self):
         self.form = self.form.replace("type=file",

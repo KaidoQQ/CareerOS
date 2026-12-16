@@ -10,25 +10,36 @@ class ParsePlus:
     def __init__(self, applications):
         self.applications = applications
         self.lock = threading.Lock()
-        self.state = dict(
+        self._guard = threading.Lock()
+        self._state = dict(
             running=False,
             message="Вставь ссылку на конкретную вакансию",
             job_id=None,
             events=[],
         )
 
+    @property
+    def state(self):
+        with self._guard:
+            return {**self._state, "events": list(self._state["events"])}
+
     def log(self, message):
-        self.state["message"] = message
-        self.state["events"] = (self.state["events"] + [message])[-50:]
+        with self._guard:
+            self._state.update(message=message, events=(self._state["events"] + [message])[-50:])
 
     def start(self, url, title="", apply=False):
         core.validate_url(url)
         if not self.lock.acquire(False):
             raise ValueError("Parse plus уже работает")
-        self.state = dict(
-            running=True, message="Открываю вакансию", job_id=None, events=[]
-        )
-        threading.Thread(target=self.run, args=(url, title, apply), daemon=True).start()
+        with self._guard:
+            self._state = dict(running=True, message="Открываю вакансию", job_id=None, events=[])
+        try:
+            threading.Thread(target=self.run, args=(url, title, apply), daemon=True).start()
+        except BaseException:
+            with self._guard:
+                self._state.update(running=False, message="Не удалось запустить Parse plus")
+            self.lock.release()
+            raise
 
     def run(self, url, title, apply):
         try:
@@ -52,7 +63,8 @@ class ParsePlus:
                     if not row:
                         raise ValueError("Не удалось сохранить вакансию")
                     job = dict(row)
-            self.state["job_id"] = job["id"]
+            with self._guard:
+                self._state["job_id"] = job["id"]
             if job["status"] == "applied":
                 self.log("Этот отклик уже отмечен отправленным. Повторно не отправляю.")
                 return
@@ -88,5 +100,6 @@ class ParsePlus:
                 + ". Сохранённая карточка доступна ниже, если сбор завершился."
             )
         finally:
-            self.state["running"] = False
+            with self._guard:
+                self._state["running"] = False
             self.lock.release()

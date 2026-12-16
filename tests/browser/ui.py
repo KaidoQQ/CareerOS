@@ -20,6 +20,9 @@ def test_browser():
 
 
 def run_session(core, data):
+    core.save_settings({"sources": [
+        {"name": "Disabled", "url": "https://justjoin.it/jobs", "enabled": False}
+    ]})
     core.put(dict(title="Python Engineer", company="Example", location="Remote",
                   url="https://justjoin.it/job-offer/example", source="Fixture",
                   description="Test role"))
@@ -56,11 +59,15 @@ def check_workspace(page, url, token, core):
     profile = page.get_by_label("Подтверждённый опыт для генерации писем")
     bulk_filter = page.get_by_role("checkbox", name="Пропускать слабые совпадения", exact=False)
     expect(bulk_filter).not_to_be_checked()
+    sources = page.get_by_label("Источники: название", exact=False)
+    expect(sources).to_have_value("# Disabled | https://justjoin.it/jobs")
+    sources.fill("# Disabled | https://justjoin.it/jobs\nEnabled | https://justjoin.it/jobs/python")
     bulk_filter.check()
     profile.fill("Python and SQL")
     page.get_by_label("Целевые должности для Career-Ops", exact=False).fill("Python Engineer")
     page.get_by_role("button", name="Сохранить настройки").click()
     expect(page.get_by_text("Настройки сохранены", exact=True)).to_be_visible()
+    assert [s["enabled"] for s in core.settings()["sources"]] == [False, True]
     page.get_by_role("button", name="Parse plus").click()
     expect(page.get_by_role("heading", level=1)).to_have_text("Parse plus")
     link = page.get_by_label("Ссылка на вакансию")

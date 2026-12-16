@@ -82,7 +82,7 @@ class BestMatchesParserPW(BaseParserPW):
                 last_error = e
                 error_msg = str(e)
                 # Restart only for crash/session errors
-                if "session" in error_msg.lower() or "renderer" in error_msg.lower():
+                if attempt < self.MAX_RETRIES and self._browser_crashed(error_msg):
                     logger.warning(
                         "Attempt %d/%d failed (session crash), retrying...",
                         attempt,
@@ -124,7 +124,7 @@ class BestMatchesParserPW(BaseParserPW):
                     break
 
             # ── 2.5. Captcha (automatic via sb_cdp) ──────────
-            self._handle_captcha()
+            self._require_clear_page()
 
             # ── 3. Login (if needed) ─────────────────────────
             self._check_stop()
@@ -132,7 +132,7 @@ class BestMatchesParserPW(BaseParserPW):
 
             # ── 3.5. Re-checking captcha after login ─────────
             # UpWork often shows the captcha again after logging in
-            self._handle_captcha()
+            self._require_clear_page()
 
             # ── 4. Waiting for the list of vacancies ─────────
             try:
@@ -157,7 +157,7 @@ class BestMatchesParserPW(BaseParserPW):
             except Exception:
                 # Maybe captcha reappeared
                 logger.warning("Job list timeout, re-checking captcha...")
-                self._handle_captcha()
+                self._require_clear_page()
                 try:
                     self.page.wait_for_selector(
                         "div[data-test='job-tile-list']",

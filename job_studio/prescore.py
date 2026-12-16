@@ -88,13 +88,26 @@ def scoring_inputs(cfg, *, enable_gate=False, cv_path=None):
     return {"cvText": cv_text, "profile": profile}, notes
 
 
-def score_job(job, inputs):
-    payload = {
-        **inputs,
+def _vacancy(job):
+    return {
         "title": job["title"],
         "company": job["company"],
         "jdText": (job["description"] or "")[:24000],
     }
+
+
+def score_job(job, inputs):
+    return _score({**inputs, **_vacancy(job)})
+
+
+def score_batch(jobs, inputs):
+    results = _score({"profile": inputs, "jobs": [_vacancy(job) for job in jobs]})
+    if not isinstance(results, list) or len(results) != len(jobs):
+        raise ValueError("Неполный ответ Career-Ops. Повторите оценку.")
+    return results
+
+
+def _score(payload):
     try:
         process = subprocess.run(
             ["node", str(SCRIPT)], input=json.dumps(payload), capture_output=True,

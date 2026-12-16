@@ -64,7 +64,7 @@ def vacancy(job_id):
         db.execute("BEGIN")
         row = db.execute("SELECT * FROM jobs WHERE id=?", (job_id,)).fetchone()
         if row is None:
-            raise ValueError("Vacancy not found")
+            raise MissingVacancy("Vacancy not found")
         previous = db.execute("SELECT * FROM applications WHERE job_id=?", (job_id,)).fetchone() if table_exists(db, "applications") else None
         attempt = attempts.current_for_job(db, job_id)
         history = [dict(r) for r in db.execute("""SELECT amount,observed_at FROM salary_history
@@ -72,16 +72,25 @@ def vacancy(job_id):
         return {"job": {**dict(row), "salary_history": history}, "applications": [dict(previous)] if previous else [], "attempt": attempt}
 
 
+class MissingVacancy(ValueError):
+    pass
+
+
+UNCHANGED = object()
+
+
 def save_letter(job_id, draft, status, revision):
     if type(revision) is not int or revision < 0:
         raise ValueError("Read the vacancy first and supply its revision")
-    if not isinstance(draft, str) or status not in ("new", "draft", "reviewed", "applied", "archived"):
+    if (draft is not UNCHANGED and not isinstance(draft, str)) or status not in ("new", "draft", "reviewed", "applied", "archived"):
         raise ValueError("Invalid letter or status")
     with core.connect() as db:
         db.execute("BEGIN IMMEDIATE")
-        row = db.execute("SELECT status,revision FROM jobs WHERE id=?", (job_id,)).fetchone()
+        row = db.execute("SELECT status,revision,draft FROM jobs WHERE id=?", (job_id,)).fetchone()
         if row is None:
-            raise ValueError("Vacancy not found")
+            raise MissingVacancy("Vacancy not found")
+        if draft is UNCHANGED:
+            draft = row["draft"]
         if row["revision"] != revision:
             raise Conflict("Letter revision changed. Reload this vacancy before saving.")
         previous = db.execute("SELECT state FROM applications WHERE job_id=?", (job_id,)).fetchone() if table_exists(db, "applications") else None

@@ -58,20 +58,36 @@ class FilterReviewTests(unittest.TestCase):
         with core.connect() as db:
             db.execute("CREATE TABLE applications(job_id TEXT)")
             db.execute("INSERT INTO applications SELECT id FROM jobs WHERE company='Test 0'")
-        with patch.object(filter_review.prescore, "score_job", side_effect=ValueError("unavailable")):
+        with patch.object(filter_review.prescore, "score_batch", side_effect=ValueError("unavailable")):
             with self.assertRaises(ValueError):
                 filter_review.start()
         self.assertEqual(filter_review.state()["total"], 0)
-        with patch.object(filter_review.prescore, "score_job",
-                          return_value={"score": 4, "verdict": "proceed",
-                                        "signals": {"requirements": {"unknown": True, "evidence": "unknown"}}}):
+        with patch.object(filter_review.prescore, "score_batch",
+                          wraps=filter_review.prescore.score_batch) as score:
             with ThreadPoolExecutor(max_workers=2) as pool:
                 sessions = list(pool.map(lambda _: filter_review.start(), range(2)))
+        score.assert_called_once()
         self.assertEqual(sessions[0], sessions[1])
         self.assertEqual(sessions[0]["total"], 30)
         with core.connect() as db:
             companies = {json.loads(r[0])["company"] for r in db.execute("SELECT job FROM review_cards")}
         self.assertFalse(companies & {"Test old", "Test applied", "Test expired", "Test 0"})
+
+    def test_profile_changed_during_scoring_discards_batch(self):
+        self.add(1)
+        cfg = filter_review.state()["config"]
+
+        def update_during_score(jobs, inputs):
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                saved = pool.submit(filter_review.save_profile, 1, {**cfg, "size": 3})
+                saved.result(timeout=5)
+            return [{"score": 4, "verdict": "proceed",
+                     "signals": {"requirements": {"unknown": True, "evidence": "unknown"}}}]
+
+        with patch.object(filter_review.prescore, "score_batch", side_effect=update_during_score):
+            with self.assertRaisesRegex(ValueError, "изменились"):
+                filter_review.start()
+        self.assertEqual(filter_review.state()["total"], 0)
 
     def test_separate_profiles_and_rounds(self):
         self.add(1)

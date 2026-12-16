@@ -12,12 +12,17 @@ class CVUploadError(ValueError):
 
 
 def attach_cv(page, element, path):
+    from pathlib import Path
+
     pending, failures = set(), []
+    activity = 0
 
     def started(request):
-        if request.method in ("POST", "PUT", "PATCH") and re.search(
-            r"(?:upload|attachment|document|resume|/files?\b|/cv\b)", urlsplit(request.url).path, re.I
-        ):
+        nonlocal activity
+        if request.method == "PUT" or (request.method in ("POST", "PATCH", "GET") and re.search(
+            r"(?:presign|upload|attachment|document|resume|/files?\b|/cv\b)", urlsplit(request.url).path, re.I
+        )):
+            activity += 1
             pending.add(request)
 
     def responded(response):
@@ -38,15 +43,21 @@ def attach_cv(page, element, path):
         page.on(event, callback)
     try:
         element.set_input_files(path)
-        # Dispatch change handlers and let same-action upload requests start.
-        page.wait_for_timeout(200)
+        # Include debounced uploads and presign -> PUT chains, even opaque storage URLs.
+        quiet = 0
         deadline = time.monotonic() + 15
-        while pending and not failures and time.monotonic() < deadline:
+        for _ in range(150):
+            before = activity
             page.wait_for_timeout(100)
-        if failures or pending:
+            quiet = 0 if pending or before != activity else quiet + 1
+            if failures or quiet >= 10 or time.monotonic() >= deadline:
+                break
+        if failures or pending or quiet < 10:
             raise CVUploadError("CV upload failed: " + (failures[0] if failures else "upload timed out"))
         # Some widgets replace the input with a filename after a successful upload.
         if hasattr(element, "count") and not element.count():
+            if not activity and not page.get_by_text(Path(path).name, exact=False).count():
+                raise CVUploadError("CV upload unconfirmed: input disappeared")
             return
         reason = element.evaluate("""el => el.validationMessage ||
             (el.getAttribute('aria-invalid') === 'true' &&
@@ -200,13 +211,18 @@ class ERecruiterBot(PortalBot):
                 continue
             button.click()
             options = page.locator("[role=option]:visible")
-            options.first.wait_for(state="visible", timeout=5000)
-            labels = options.all_inner_texts()
+            from playwright.sync_api import TimeoutError as PlaywrightTimeout
+            try:
+                options.first.wait_for(state="visible", timeout=5000)
+                labels = options.all_inner_texts()
+            except PlaywrightTimeout:
+                continue
+            finally:
+                page.keyboard.press("Escape")
             button.evaluate(
                 "(e,options)=>e.setAttribute('data-job-studio-options',JSON.stringify(options.filter(x=>!['Select','Wybierz'].includes(x))))",
                 labels,
             )
-            page.keyboard.press("Escape")
 
 
 def bot_for(url):

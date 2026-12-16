@@ -23,31 +23,35 @@ export default function Settings({ state, act, busy, collect }) {
   const cfg = { ...state.settings, ...configEdits };
   const [answers, setAnswers] = useState(null),
     [key, setKey] = useState("");
-  const [sources, setSources] = useState(() =>
-    cfg.sources
-      .filter((s) => s.enabled)
-      .map((s) => s.name + " | " + s.url)
-      .join("\n"),
-  );
+  const [sourceEdits, setSources] = useState(null);
+  const sources = sourceEdits ?? cfg.sources
+    .map(s => (s.enabled === false ? "# " : "") + s.name + " | " + s.url)
+    .join("\n");
   const field = (k) => ({
     value: cfg[k],
     onChange: (e) => setCfg({ ...configEdits, [k]: e.target.value }),
   });
   function saveSettings() {
     return act(() => {
-      const list = sources
+      const changes = { ...configEdits };
+      if (sourceEdits !== null) changes.sources = sources
         .split("\n")
         .filter((s) => s.trim())
-        .map((line) => {
+        .map((raw) => {
+          const enabled = !raw.trimStart().startsWith("# ");
+          const line = enabled ? raw : raw.trimStart().slice(2);
           const i = line.indexOf("|");
           if (i < 1) throw Error("Введите источник в формате «название | URL»");
           return {
             name: line.slice(0, i).trim(),
             url: line.slice(i + 1).trim(),
-            enabled: true,
+            enabled,
           };
         });
-      return post("settings", { ...configEdits, sources: list }).then(() => setCfg({}));
+      return post("settings", changes).then(() => {
+        setCfg({});
+        setSources(null);
+      });
     }, "Настройки сохранены");
   }
   return (
@@ -160,7 +164,7 @@ export default function Settings({ state, act, busy, collect }) {
         <Field label="Исключить из заголовков">
           <input {...field("exclude")} />
         </Field>
-        <Field label="Источники: название | HTTPS-ссылка (один на строку)">
+        <Field label="Источники: название | HTTPS-ссылка («# » в начале отключает источник)">
           <textarea
             rows="8"
             value={sources}

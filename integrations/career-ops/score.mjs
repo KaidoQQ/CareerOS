@@ -11,12 +11,19 @@ const headings = new Map([
   ["zakres obowiązków", "Responsibilities"], ["twój zakres obowiązków", "Responsibilities"],
 ]);
 const input = JSON.parse(readFileSync(0, "utf8"));
-const jdText = input.jdText.split(/\r?\n/).map(line => {
-  const heading = line.trim().replace(/^#{1,6}\s+/, "").replace(/[:?]$/, "").trim().toLowerCase();
-  return headings.has(heading) ? headings.get(heading) + ":" : line;
-}).join("\n");
-const result = prescore({ ...input, jdText });
-const signals = Object.fromEntries(Object.entries(result.signals).map(([name, signal]) =>
-  [name, { score: signal.score, unknown: signal.unknown, evidence: signal.evidence.slice(0, 200) }]
-));
-process.stdout.write(JSON.stringify({ score: result.score, verdict: result.verdict, signals }));
+function score(input) {
+  const jdText = input.jdText.split(/\r?\n/).map(line => {
+    const heading = line.trim().replace(/^#{1,6}\s+/, "").replace(/[:?]$/, "").trim().toLowerCase();
+    return headings.has(heading) ? headings.get(heading) + ":" : line;
+  }).join("\n");
+  const result = prescore({ ...input, jdText });
+  const signals = Object.fromEntries(Object.entries(result.signals).map(([name, signal]) =>
+    [name, { score: signal.score, unknown: signal.unknown, evidence: signal.evidence.slice(0, 200) }]
+  ));
+  return { score: result.score, verdict: result.verdict, signals };
+}
+
+const output = Array.isArray(input.jobs)
+  ? input.jobs.map(job => score({ ...input.profile, ...job }))
+  : score(input);
+process.stdout.write(JSON.stringify(output));
