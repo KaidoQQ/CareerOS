@@ -6,7 +6,7 @@ import subprocess
 from pathlib import Path
 
 from . import core
-from .applications import applicant
+from .applicant_profile import applicant
 
 SCRIPT = core.ROOT / "integrations" / "career-ops" / "score.mjs"
 

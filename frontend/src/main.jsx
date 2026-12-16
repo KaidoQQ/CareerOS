@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { defaults, useWorkspace } from "./useWorkspace";
 import Inbox from "./Inbox";
 import FilterReview from "./FilterReview";
 import Settings from "./Settings";
@@ -16,7 +17,22 @@ const pages = [
   ["settings", "settings", "Настройки"],
   ["activity", "activity", "Активность"],
 ];
-const defaults = { query: "", status: "", days: "", scope: "matches" };
+
+function Activity({ state }) {
+  const events = [
+    ...(state.run.events || []),
+    ...state.application_events.map(
+      e => new Date(e.created * 1000).toLocaleTimeString() + " [" + e.state + "] " + e.message,
+    ),
+  ];
+  return (
+    <section className="section panel">
+      <h2>Журнал запуска</h2>
+      <pre id="events">{events.join("\n") || "Пока нет событий"}</pre>
+    </section>
+  );
+}
+
 function App() {
   const [owner, setOwner] = useState(() => {
     const saved = Number(localStorage.getItem("reviewOwner"));
@@ -25,22 +41,13 @@ function App() {
   const [archive, setArchive] = useState(window.location.hash === "#review");
   const [cvJob, setCvJob] = useState(null);
   const [page, setPage] = useState(window.location.hash === "#review" ? "settings" : "inbox");
-  // A local draft belongs to this owner. Switching owners must never copy it to another profile.
-  const [workspaces, setWorkspaces] = useState({});
-  const { selected = null, edit = null, filters = defaults, offset = 0, cursors = {} } = workspaces[owner] || {};
-  function updateWorkspace(changes) {
-    setWorkspaces(previous => ({ ...previous, [owner]: { ...previous[owner], ...changes } }));
-  }
-  const setOffset = (value, token, current) => updateWorkspace({
-    offset: value, cursors: token ? { ...cursors, [offset]: current, [value]: token } : cursors,
-  });
-  const setFilters = value => updateWorkspace({ filters: value, offset: 0, cursors: {} });
-  const setEdit = value => updateWorkspace({ edit: value });
+  const { selected, choose, edit, setEdit, filters, setFilters, offset, setOffset, cursor, resetPage } =
+    useWorkspace(owner);
   const { state, error, staleCursor, missingProfile, lastLoaded, notice, act, busy, retry } = useStudio({
-    owner, page, selected, filters, offset, cursor: cursors[offset],
+    owner, page, selected, filters, offset, cursor,
   });
   useEffect(() => {
-    if (staleCursor) updateWorkspace({ offset: 0, cursors: {} });
+    if (staleCursor) resetPage();
   }, [staleCursor, owner]);
   useEffect(() => {
     if (missingProfile && owner !== 1) {
@@ -50,12 +57,6 @@ function App() {
       setOwner(1);
     }
   }, [missingProfile, owner]);
-  function choose(id) {
-    if (selected === id) return true;
-    if (edit && !window.confirm("Не сохранять изменения письма?")) return false;
-    updateWorkspace({ selected: id, edit: null });
-    return true;
-  }
   function open(id) {
     if (choose(id)) {
       setFilters({ ...defaults, scope: "all" });
@@ -76,19 +77,6 @@ function App() {
       setOwner(id);
     });
   }
-  const events = state
-    ? [
-        ...(state.run.events || []),
-        ...state.application_events.map(
-          (e) =>
-            new Date(e.created * 1000).toLocaleTimeString() +
-            " [" +
-            e.state +
-            "] " +
-            e.message,
-        ),
-      ]
-    : [];
   return (
     <>
       <aside>
@@ -175,12 +163,7 @@ function App() {
               <Button icon="check" onClick={() => setArchive(!archive)}>Проверка фильтра</Button>
               {archive && page === "settings" && <FilterReview key={owner} owner={owner} />}
             </div>
-            {page === "activity" && (
-              <section className="section panel">
-                <h2>Журнал запуска</h2>
-                <pre id="events">{events.join("\n") || "Пока нет событий"}</pre>
-              </section>
-            )}
+            {page === "activity" && <Activity state={state} />}
           </>
         )}
       </main>

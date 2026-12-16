@@ -219,11 +219,15 @@ The server creates the SQLite tables and triggers when it first opens the databa
 | `frontend/src` | React source, including Inbox, ParsePlus, Settings, and Application |
 | `job_studio/static` | HTML, styles, and the compiled JavaScript bundle |
 | `job_studio/browser` | Chrome sessions, profiles, worker supervision, and Upwork adapters |
-| `job_studio/core.py` | Collection, job storage, and letter generation |
+| `job_studio/core.py` | Configuration, collection orchestration and draft preparation |
+| `job_studio/vacancy_sources.py`, `vacancy_identity.py` | Source readers, canonical links and UTC dates |
+| `job_studio/vacancy_store.py` | SQLite schema, migration, transaction and draft eligibility rules |
+| `job_studio/providers.py` | AI provider selection, fallback and response handling |
 | `job_studio/job_history.py` | Salary observations and letter cache |
-| `job_studio/applications.py`, `site_bots.py`, `questions.py` | Form filling, site adapters, and applicant questions |
+| `job_studio/applications.py`, `site_bots.py`, `questions.py` | Application workflow, site adapters and applicant questions |
+| `job_studio/applicant_profile.py`, `form_answers.py`, `browser/forms.py` | Local profiles, answer rules and browser field handling |
 | `job_studio/attempts.py` | Application state, submission history, and recovery |
-| `job_studio/server.py`, `mcp_server.py` | HTTP API and MCP tools |
+| `job_studio/server.py`, `mcp_server.py` | HTTP API and MCP tools using shared local discovery in `endpoint.py` |
 | `tests` | Tests for collection, freshness, Parse Plus, applications, and MCP |
 
 See [PLAN.md](PLAN.md) for priorities, acceptance criteria, and how contributors can split the work. The [bug audit](docs/BUG_AUDIT.md) and [performance audit](docs/PERFORMANCE_AUDIT.md) track findings and fixes.

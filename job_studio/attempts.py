@@ -7,6 +7,7 @@ from uuid import uuid4
 from . import core, telemetry
 
 EVENTS_COMMITTED = threading.Condition()
+EVENT_WINDOW = 150
 EVENT_VERSION = 0
 WORKER_ID = uuid4().hex
 TERMINAL = frozenset({"submitted", "uncertain", "failed", "cancelled"})

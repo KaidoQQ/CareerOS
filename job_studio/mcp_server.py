@@ -4,12 +4,13 @@ import asyncio
 import json
 from typing import Literal
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import urlencode
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 from mcp.server.fastmcp import FastMCP
 
 from .core import DATA
+from .endpoint import read_endpoint
 
 mcp = FastMCP(
     "Job Studio",
@@ -23,23 +24,9 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 def request(path, payload=None, *, timeout=10):
-    try:
-        endpoint = json.loads((DATA / "endpoint.json").read_text("utf-8"))
-    except (OSError, ValueError):
-        raise ValueError(
-            "Start or restart Job Studio using start_job_studio.bat first"
-        ) from None
-    url = urlsplit(endpoint["url"])
-    if (
-        url.scheme != "http"
-        or url.hostname != "127.0.0.1"
-        or not url.port
-        or url.path
-        or url.query
-        or url.fragment
-        or url.username
-    ):
-        raise ValueError("Invalid local Job Studio endpoint")
+    endpoint = read_endpoint(DATA / "endpoint.json")
+    if not endpoint:
+        raise ValueError("Start or restart Job Studio using start_job_studio.bat first")
     req = Request(
         endpoint["url"] + path,
         data=None if payload is None else json.dumps(payload, ensure_ascii=False).encode(),

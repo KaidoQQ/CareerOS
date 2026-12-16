@@ -4,7 +4,7 @@ import json
 import threading
 
 from . import core, prescore, workplace
-from .applications import applicant, save_applicant
+from .applicant_profile import applicant, save_applicant
 from .list_pages import matches as matching_jobs, page as list_page
 from .read_api import table_exists
 
