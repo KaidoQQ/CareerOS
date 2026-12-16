@@ -247,9 +247,9 @@ Activate the virtual environment or use its Python executable for the commands b
 python -m unittest discover -s tests
 python -m job_studio.check_workflow
 python -m playwright install chromium
-python -m tests_browser
-python -m tests_application_browser
-python -m tests_worker_browser
+python -m tests.browser.ui
+python -m tests.browser.applications
+python -m tests.browser.worker
 python -m benchmarks.m0
 python -m benchmarks.list_pages
 ```
