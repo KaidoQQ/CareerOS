@@ -16,3 +16,6 @@ dist/
 *.egg-info/
 node_modules/
 .codegraph/
+
+# Local reports only
+STAGE_*_REPORT.md

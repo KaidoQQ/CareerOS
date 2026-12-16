@@ -140,8 +140,6 @@ The browser runs in a separate process. Before the final click, it waits for the
 - `verify_submission` means the form may have been sent. **Check the site's receipt or your email before retrying.** Record the verified outcome for that exact attempt.
 - A confirmed submission stays recorded across restarts.
 
-See the [reliability and recovery report](docs/STAGE_ONE_REPORT.md) for failure scenarios and test commands.
-
 ## Connect Codex or another MCP client
 
 Start the web server first. Use absolute paths to the Python executable in your virtual environment and the MCP entry point. For Codex, add this TOML section and adjust both paths to match your checkout.
