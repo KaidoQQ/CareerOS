@@ -148,6 +148,8 @@ def export(owner, job_id="", *, download=False):
     tmp_path = Path(tmp.name)
     try:
         tmp_path.replace(target)
+    except PermissionError as exc:
+        raise ValueError("Закройте файл CV в Word и проверьте доступ к папке экспорта.") from exc
     finally:
         tmp_path.unlink(missing_ok=True)
     return {"path": str(target.resolve()), "revision": cv["revision"]}

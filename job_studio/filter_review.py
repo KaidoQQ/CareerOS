@@ -2,6 +2,7 @@
 
 import json
 import threading
+from weakref import WeakValueDictionary
 
 from . import core, prescore, workplace
 from .applicant_profile import applicant, save_applicant
@@ -9,6 +10,7 @@ from .list_pages import matches as matching_jobs, page as list_page
 from .read_api import table_exists
 
 START_LOCK = threading.RLock()
+_SCORING = WeakValueDictionary()
 SHARED_FIELDS = ("profile", "prescore_roles", "prescore_annual_pln")
 
 
@@ -162,6 +164,16 @@ def search(owner=1, offset=0, limit=20, cursor=''):
 
 
 def start(owner=1, next_after=None):
+    if type(owner) is not int or owner < 1:
+        raise ValueError("Проверьте номер профиля.")
+    with START_LOCK:
+        # Concurrent callers for one profile share the completed batch.
+        owner_lock = _SCORING.setdefault(owner, threading.Lock())
+    with owner_lock:
+        return _build_batch(owner, next_after)
+
+
+def _build_batch(owner, next_after):
     with START_LOCK:
         existing = state(owner)
         if existing["total"] and (next_after != existing["batch"] or existing["current"]):
@@ -173,16 +185,20 @@ def start(owner=1, next_after=None):
                 job["description"] = db.execute("SELECT description FROM jobs WHERE id=?", (job["id"],)).fetchone()[0]
         if not candidates:
             raise ValueError("Нет новых вакансий по этим настройкам. Измените условия или соберите вакансии в настройках источников.")
-        inputs, notes = prescore.scoring_inputs(cfg, enable_gate=True, cv_path=cfg["cv_path"])
-        if notes:
-            raise ValueError("Для сравнения проверьте целевые должности, опыт и доступность CV в настройках профиля.")
-        items = []
-        batch = existing["batch"] + 1
-        for job in candidates:
-            result = prescore.score_job(job, inputs)
-            reason = prescore.scored_deferral(job, result)
-            evidence = reason or result["signals"]["requirements"]["evidence"]
-            items.append((owner,batch,job["id"],json.dumps(job, ensure_ascii=False), result["score"],bool(reason),evidence))
+    inputs, notes = prescore.scoring_inputs(cfg, enable_gate=True, cv_path=cfg["cv_path"])
+    if notes:
+        raise ValueError("Для сравнения проверьте целевые должности, опыт и доступность CV в настройках профиля.")
+    items = []
+    batch = existing["batch"] + 1
+    results = prescore.score_batch(candidates, inputs)
+    for job, result in zip(candidates, results, strict=True):
+        reason = prescore.scored_deferral(job, result)
+        evidence = reason or result["signals"]["requirements"]["evidence"]
+        items.append((owner,batch,job["id"],json.dumps(job, ensure_ascii=False), result["score"],bool(reason),evidence))
+    with START_LOCK:
+        latest = state(owner)
+        if latest["config"] != cfg or latest["batch"] != existing["batch"]:
+            raise ValueError("Профиль или подборка изменились. Запустите оценку ещё раз.")
         with core.connect() as db:
             db.executemany("INSERT INTO review_cards(owner,batch,job_id,job,score,deferred,reason) VALUES(?,?,?,?,?,?,?)", items)
         return state(owner)

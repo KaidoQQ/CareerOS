@@ -12,13 +12,20 @@ DEFAULT_SEARCH = BASE + "/jobs/search/?keywords=Backend&location=Poland&f_E=1%2C
 
 
 def is_linkedin(url):
-    host = urlsplit(url).hostname or ""
+    try:
+        host = urlsplit(url).hostname or ""
+    except ValueError:
+        return False
     return host == "linkedin.com" or host.endswith(".linkedin.com")
 
 
 def public_url(url):
-    p = urlsplit(url)
-    return p.scheme == "https" and is_linkedin(url) and p.username is None and p.password is None and p.port in (None, 443)
+    try:
+        p = urlsplit(url)
+        return (p.scheme == "https" and is_linkedin(url) and p.username is None
+                and p.password is None and p.port in (None, 443))
+    except ValueError:
+        return False
 
 
 def job_url(url):

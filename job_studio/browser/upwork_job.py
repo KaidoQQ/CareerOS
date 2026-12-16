@@ -78,7 +78,7 @@ class UpWorkPW(BaseParserPW):
                 last_error = e
                 error_msg = str(e)
                 # Restart only for crash/session errors
-                if "session" in error_msg.lower() or "renderer" in error_msg.lower():
+                if attempt < self.MAX_RETRIES and self._browser_crashed(error_msg):
                     logger.warning(
                         "Attempt %d/%d failed (session crash), retrying...",
                         attempt,
@@ -128,7 +128,7 @@ class UpWorkPW(BaseParserPW):
                     break
 
             # We process the captcha (automatically via sb_cdp)
-            self._handle_captcha()
+            self._require_clear_page()
 
             # ── 3. Authorization check and login (if needed) ─
             self._check_stop()
@@ -136,7 +136,7 @@ class UpWorkPW(BaseParserPW):
 
             # ── 3.5. Re-checking captcha after login ─────────
             # UpWork often shows the captcha again after authorization
-            self._handle_captcha()
+            self._require_clear_page()
 
             # ── 4. Waiting for the vacancy to load ───────────
             try:
@@ -209,7 +209,7 @@ class UpWorkPW(BaseParserPW):
             except Exception:
                 # Maybe captcha reappeared
                 logger.warning("Job content timeout, re-checking captcha...")
-                self._handle_captcha()
+                self._require_clear_page()
                 try:
                     self.page.wait_for_selector(
                         "span[id='air3-truncation-1']",

@@ -225,6 +225,20 @@ class BaseParserPW(ABC):
     # ─────────────────────────────────────────────────────────
     # CAPTCHA — delegated to sb_cdp
     # ─────────────────────────────────────────────────────────
+    @staticmethod
+    def _browser_crashed(error):
+        # Only retry browser loss during a read, never a generic session/login error.
+        message = str(error).lower()
+        return any(marker in message for marker in (
+            "target page, context or browser has been closed", "browser has been closed",
+            "browser disconnected", "target closed", "page crashed", "renderer process crashed",
+            "session closed", "target crashed",
+        ))
+
+    def _require_clear_page(self):
+        if not self._handle_captcha():
+            raise RuntimeError("CAPTCHA требует ручного подтверждения. Сбор остановлен.")
+
     def _handle_captcha(self, max_rounds: int = 3) -> bool:
         """Solves captcha using sb.solve_captcha().
 
@@ -233,7 +247,20 @@ class BaseParserPW(ABC):
         """
         from job_studio.browser.captcha_status import captcha_pending
 
-        if not captcha_pending(self.page):
+        try:
+            pending = captcha_pending(self.page)
+        except Exception as exc:
+            if self._browser_crashed(exc):
+                raise
+            try:
+                self.page.wait_for_load_state("domcontentloaded", timeout=5000)
+                pending = captcha_pending(self.page)
+            except Exception as retry:
+                if self._browser_crashed(retry):
+                    raise
+                self._step("Не удалось проверить состояние страницы.")
+                return False
+        if not pending:
             return True
         if self.sb is None:
             self._step("CAPTCHA needs manual completion in the browser.")
@@ -281,7 +308,7 @@ class BaseParserPW(ABC):
             )
         except Exception:
             # Check if captcha appeared again
-            self._handle_captcha()
+            self._require_clear_page()
             try:
                 self.page.wait_for_selector(
                     "input[id='login_username'], "

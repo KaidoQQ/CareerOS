@@ -299,7 +299,7 @@ class Handler(BaseHTTPRequestHandler):
                 RUNNER.stop.set()
             elif self.path == "/api/job":
                 return self.reply(workspace_api.save_letter(
-                    value["id"], value["draft"], value.get("status"), value.get("revision")
+                    value["id"], value.get("draft", workspace_api.UNCHANGED), value.get("status"), value.get("revision")
                 ))
             elif self.path == "/api/import":
                 put(
@@ -314,6 +314,8 @@ class Handler(BaseHTTPRequestHandler):
             self.reply({"ok": True})
         except KeyError:
             self.reply({"error": "Missing required field"}, 400)
+        except workspace_api.MissingVacancy as exc:
+            self.reply({"error": str(exc)}, 404)
         except workspace_api.Conflict as exc:
             self.reply({"error": str(exc)}, 409)
         except ValueError as exc:
