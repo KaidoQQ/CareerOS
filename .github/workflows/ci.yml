@@ -37,9 +37,9 @@ jobs:
           cache: pip
       - run: python -m pip install -r requirements.txt
       - run: python -m playwright install --with-deps chromium
-      - run: python -m tests_browser
-      - run: python -m tests_application_browser
-      - run: python -m tests_worker_browser
+      - run: python -m tests.browser.ui
+      - run: python -m tests.browser.applications
+      - run: python -m tests.browser.worker
       - name: Run synthetic MCP workload
         run: python -m benchmarks.m0
         env:

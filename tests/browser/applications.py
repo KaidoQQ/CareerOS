@@ -1,5 +1,4 @@
 """Offline application workflow regressions. Every browser request is intercepted."""
-import os
 import tempfile
 import time
 import unittest
@@ -7,6 +6,7 @@ from contextlib import ExitStack
 from pathlib import Path
 from unittest.mock import patch
 
+from .support import launch_browser
 from playwright.sync_api import sync_playwright
 
 from job_studio import applications as apps, core, read_api
@@ -72,7 +72,7 @@ class ApplicationBrowserTests(unittest.TestCase):
                                  cv_path=str(cv), email="fixture@example.invalid"))
         def setup(driver):
             driver.playwright_instance = sync_playwright().start()
-            driver.browser = driver.playwright_instance.chromium.launch(channel=os.getenv("STUDIO_TEST_BROWSER"))
+            driver.browser = launch_browser(driver.playwright_instance)
             context = driver.browser.new_context(service_workers="block")
             context.route("**/*", self.route)
             driver.page = context.new_page()

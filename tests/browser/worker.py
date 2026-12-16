@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from filelock import FileLock
+from .support import launch_browser
 from playwright.sync_api import sync_playwright
 
 from job_studio import applications as apps, attempts, core
@@ -28,7 +29,7 @@ def fixture_setup(driver):
     driver.playwright_instance = sync_playwright().start()
     if point == "launch":
         raise RuntimeError("Browser launch failure")
-    driver.browser = driver.playwright_instance.chromium.launch(channel=os.getenv("STUDIO_TEST_BROWSER"))
+    driver.browser = launch_browser(driver.playwright_instance)
     if point == "connect":
         # An independently locked descendant must not survive the browser session.
         proc = subprocess.Popen([sys.executable, "-c",
