@@ -1,9 +1,8 @@
 """Token-protected read models for the local Studio UI and single-vacancy clients."""
 
 import hashlib
-from datetime import datetime, timedelta, timezone
 
-from . import core, filter_review
+from . import core, filter_review, list_pages
 from .applications import applicant
 from .read_api import table_exists
 
@@ -42,7 +41,7 @@ def revisions(owner):
     return {"revision": jobs, "profile_revision": digest.hexdigest()[:24]}
 
 
-def page(owner, scope="matches", query="", status="", days="", offset=0, limit=20):
+def page(owner, scope="matches", query="", status="", days="", offset=0, limit=20, cursor=""):
     if scope not in ("all", "matches") or offset < 0 or not 1 <= limit <= 50:
         raise ValueError("Invalid scope, offset or limit (1..50)")
     if days not in ("", "1", "7"):
@@ -51,43 +50,12 @@ def page(owner, scope="matches", query="", status="", days="", offset=0, limit=2
         filter_review._schema(db)
         db.execute("BEGIN")
         cfg = filter_review._profile(db, owner)
-        matches = filter_review.matching_jobs(db, cfg)
-        stats = dict(db.execute("""SELECT count(*) AS total,
-            count(CASE WHEN status='draft' AND length(draft)>0 THEN 1 END) AS draft,
-            count(CASE WHEN status='reviewed' THEN 1 END) AS reviewed FROM jobs""").fetchone())
-        # Preserve the match rank from the search profile; archive ordering is independent.
-        if scope == "matches":
-            now = datetime.now(timezone.utc)
-            def visible(job):
-                if days:
-                    date = core.normalize_date(job["published_at"])
-                    if not date or not (now - timedelta(days=int(days)) <
-                                        datetime.fromisoformat(date) <= now):
-                        return False
-                return ((not status or job["status"] == status) and
-                        query.casefold() in " ".join(job[k] or "" for k in ("title", "company", "source")).casefold())
-            filtered = [job for job in matches if visible(job)]
-            total = len(filtered)
-            jobs = filtered[offset:offset+limit]
-        else:
-            db.create_function("casefold", 1, str.casefold, deterministic=True)
-            filters, params = [], []
-            if query:
-                filters.append("instr(casefold(coalesce(title,'')||' '||coalesce(company,'')||' '||coalesce(source,'')),?)>0")
-                params.append(query.casefold())
-            if status:
-                filters.append("status=?")
-                params.append(status)
-            if days:
-                filters.append("julianday(published_at)>julianday('now',?) AND julianday(published_at)<=julianday('now')")
-                params.append(f"-{days} days")
-            where = " WHERE " + " AND ".join(filters) if filters else ""
-            total = db.execute("SELECT count(*) FROM jobs"+where, params).fetchone()[0] if filters else stats["total"]
-            jobs = [dict(r) for r in db.execute(
-                "SELECT id,title,company,location,work_mode,source,status,published_at,created FROM jobs"
-                + where + " ORDER BY " + core.NEWEST_ORDER + ", id LIMIT ? OFFSET ?", [*params, limit, offset])]
-    return {"jobs": jobs, "stats": stats, "matched_total": len(matches), "total": total,
-            "next_offset": offset + limit if offset + limit < total else None}
+        result = list_pages.page(db, cfg, owner, scope, query, status, days, offset, limit, cursor)
+        stats = dict(db.execute("""SELECT
+            (SELECT count(*) FROM jobs) AS total,
+            (SELECT count(*) FROM jobs WHERE status='draft' AND length(draft)>0) AS draft,
+            (SELECT count(*) FROM jobs WHERE status='reviewed') AS reviewed""").fetchone())
+    return {**result, "stats": stats}
 
 
 def vacancy(job_id):

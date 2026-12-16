@@ -115,11 +115,11 @@ def list_search_profiles() -> dict:
 
 
 @mcp.tool()
-def search_vacancies(owner: int = 1, offset: int = 0, limit: int = 20, refresh: bool = False) -> dict:
-    """Fresh local matches by candidate cities, work modes, age and title. Scores do not exclude jobs. With refresh, start collection only and poll studio_status before requesting results."""
+def search_vacancies(owner: int = 1, offset: int = 0, limit: int = 20, refresh: bool = False, cursor: str = "") -> dict:
+    """Fresh local matches by candidate cities, work modes, age and title. Pass next_cursor as cursor for stable pages across new arrivals. Scores do not exclude jobs. With refresh, start collection only and poll studio_status before requesting results."""
     if refresh:
         return request("/api/run", {"owner": owner, "drafts": False})
-    return request("/api/search", {"owner": owner, "offset": offset, "limit": limit})
+    return request("/api/search", {"owner": owner, "offset": offset, "limit": limit, "cursor": cursor})
 
 
 @mcp.tool()

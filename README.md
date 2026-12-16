@@ -123,7 +123,7 @@ Review requires verified experience and target roles. SQLite stores each batch, 
 
 **Applications attach the PDF selected in application settings.** Exporting a tailored DOCX leaves the attachment unchanged.
 
-For agents, start with `list_search_profiles` and `search_vacancies(owner)`. To refresh sources, pass `refresh=true`, wait for collection to finish using `studio_status`, and fetch a page of results. Use `cv_guidance` for the score, reasons, and a requirements excerpt. When the applicant requests an edit, read `get_cv`, use verified facts, and call `save_cv` with the current revision and job ID. `export_cv` returns the saved DOCX path. An empty job ID selects the base CV.
+For agents, start with `list_search_profiles` and `search_vacancies(owner)`. To refresh sources, pass `refresh=true`, wait for collection to finish using `studio_status`, and fetch a page of results. For stable pagination, pass the returned `next_cursor` as `cursor` to the next `search_vacancies` call. Keep the same profile. Restart from the first page after changing search settings. Use `cv_guidance` for the score, reasons, and a requirements excerpt. When the applicant requests an edit, read `get_cv`, use verified facts, and call `save_cv` with the current revision and job ID. `export_cv` returns the saved DOCX path. An empty job ID selects the base CV.
 
 ## Apply for a job
 
@@ -253,6 +253,7 @@ python -m tests_browser
 python -m tests_application_browser
 python -m tests_worker_browser
 python -m benchmarks.m0
+python -m benchmarks.list_pages
 ```
 
 The offline workflow check uses a temporary database and a fixed provider. The UI test covers navigation, profile settings, and letter editing. The browser suites exercise local application forms, process cleanup, and recovery after interruptions. M0 runs a synthetic MCP workload with fixed provider responses.

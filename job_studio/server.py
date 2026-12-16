@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import attempts, filter_review, linkedin, read_api, resume, workspace_api
+from . import attempts, filter_review, list_pages, linkedin, read_api, resume, workspace_api
 from .applications import (
     ApplicationRunner,
     applicant,
@@ -27,7 +27,7 @@ from .core import (
     Runner,
     connect,
     detail,
-    job_at_url,
+    put_many,
     put,
     save_settings,
     write_config,
@@ -119,7 +119,7 @@ class Handler(BaseHTTPRequestHandler):
                 elif target.path == "/api/ui/vacancies":
                     payload = workspace_api.page(int(param("owner", 1)), param("scope", "matches"),
                         param("query"), param("status"), param("days"), int(param("offset", 0)),
-                        int(param("limit", 20)))
+                        int(param("limit", 20)), param("cursor"))
                 elif target.path == "/api/ui/vacancy":
                     payload = workspace_api.vacancy(param("id"))
                 elif target.path == "/api/ui/activity":
@@ -156,6 +156,8 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     return self.reply({"error": "Not found"}, 404)
                 self.reply(payload)
+            except list_pages.StaleCursor as exc:
+                self.reply({"error": str(exc), "code": "stale_cursor"}, 409)
             except filter_review.MissingProfile as exc:
                 self.reply({"error": str(exc), "code": "missing_profile"}, 400)
             except ValueError as exc:
@@ -219,12 +221,9 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("Укажи лимит от 1 до 100")
                 jobs = linkedin.search(value.get("url") or settings().get("linkedin_search_url") or linkedin.DEFAULT_SEARCH)
                 selected = jobs[:limit]
-                added = 0
-                ids = []
-                for job in reversed(selected):
-                    added += put(job)
-                    with connect() as db:
-                        ids.append(job_at_url(db, job["url"])["id"])
+                results = put_many(selected[::-1])
+                added = sum(inserted for _, inserted in results)
+                ids = [key for key, _ in results]
                 return self.reply({"found": len(jobs), "added": added, "existing": len(ids)-added, "job_ids": ids[::-1]})
             elif self.path == "/api/settings":
                 save_settings(value)
@@ -244,7 +243,7 @@ class Handler(BaseHTTPRequestHandler):
                 with connect() as db:
                     return self.reply({"profiles":[dict(r) for r in db.execute("SELECT id,name FROM review_profiles ORDER BY id")]})
             elif self.path == "/api/search":
-                return self.reply(filter_review.search(value.get("owner",1), value.get("offset",0), value.get("limit",20)))
+                return self.reply(filter_review.search(value.get("owner",1), value.get("offset",0), value.get("limit",20), value.get("cursor","")))
             elif self.path == "/api/prescore":
                 return self.reply(resume.advisory(value.get("owner",1), value["id"]))
             elif self.path.startswith("/api/cv/"):
