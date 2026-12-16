@@ -107,7 +107,7 @@ class ApplicationTests(unittest.TestCase):
             if text == "Add document"
             else filename
         )
-        with patch("job_studio.applications.active_form", return_value=scope):
+        with patch("job_studio.browser.forms.active_form", return_value=scope):
             prepare_embedded_form(page, scope, self.person, "Letter", lambda _: None)
         toggle.click.assert_called_once()
         file.set_input_files.assert_called_once_with("test.pdf")

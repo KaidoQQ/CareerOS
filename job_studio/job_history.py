@@ -68,27 +68,21 @@ def observe(db, key, job):
         db.execute("UPDATE job_salary SET checked_at=datetime('now') WHERE job_id=?", (key,))
 
 
-def letter(job, prompt, cfg):
-    from . import core
-
+def letter(job, prompt, models, *, connect, generate):
+    """Reuse a matching letter, without keeping SQLite open during generation."""
     key = job.get("id")
     if not key:
-        return core.complete_prompt(prompt, cfg)
-    provider = cfg.get("provider", "infercom")
-    models = [(provider, core.model_name(provider))]
-    if cfg.get("fallback"):
-        other = "gemini" if provider == "infercom" else "infercom"
-        models.append((other, core.model_name(other)))
+        return generate()
     fingerprint = hashlib.sha256(json.dumps([prompt, models]).encode()).hexdigest()
-    with core.connect() as db:
+    with connect() as db:
         row = db.execute("""SELECT j.revision,c.letter FROM jobs j LEFT JOIN letter_cache c
             ON c.job_id=j.id AND c.fingerprint=? WHERE j.id=? AND j.title=? AND j.description=?""",
                          (fingerprint, key, job["title"], job["description"])).fetchone()
     if row and row["letter"]:
         return row["letter"]
-    result = core.complete_prompt(prompt, cfg)
+    result = generate()
     if row and result and result.strip():
-        with core.connect() as db:
+        with connect() as db:
             db.execute("""INSERT OR REPLACE INTO letter_cache
                 SELECT id,?,? FROM jobs WHERE id=? AND revision=?""",
                        (fingerprint, result, key, row["revision"]))

@@ -5,7 +5,7 @@ import time
 from datetime import datetime, timedelta, timezone
 
 from . import attempts
-from .applications import EVENTS_COMMITTED, EVENT_WINDOW
+from .attempts import EVENTS_COMMITTED, EVENT_WINDOW
 from .core import NEWEST_ORDER, connect
 
 VACANCY_FIELDS = "id,title,company,location,source,status,url,published_at,expires_at"

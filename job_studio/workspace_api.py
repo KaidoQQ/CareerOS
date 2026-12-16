@@ -3,7 +3,7 @@
 import hashlib
 
 from . import core, filter_review, list_pages
-from .applications import applicant
+from .applicant_profile import applicant
 from .read_api import table_exists
 
 
@@ -98,4 +98,3 @@ def queue_jobs(ids):
         return {"jobs": [dict(r) for r in db.execute(
             "SELECT id,title,published_at FROM jobs WHERE status NOT IN ('applied','archived') AND id IN ("
             + ",".join("?" for _ in ids) + ") ORDER BY published_at DESC,id", ids)]}
-
