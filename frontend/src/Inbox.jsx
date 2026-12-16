@@ -68,11 +68,17 @@ export default function Inbox({
         </Button>
       </div>
       <div className="workspace">
-        <div className="list">
+        <div className="list" aria-busy={!list}>
+          {job && list && !visible.some(j => j.id === selected) && (
+            <div className="panel" role="status">
+              <strong>{job.title}</strong> · {statuses[job.status] || job.status}
+              <div className="muted">Выбрана вне текущей страницы</div>
+            </div>
+          )}
           {list && (offset > 0 || list.next_offset !== null) && <nav aria-label="Страницы вакансий" className="actions">
             <Button disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 20))}>Назад</Button>
             <span>{Math.min(offset + 1, list.total)}–{Math.min(offset + visible.length, list.total)} из {list.total}</span>
-            <Button disabled={list.next_offset === null} onClick={() => setOffset(list.next_offset)}>Дальше</Button>
+            <Button disabled={list.next_offset === null} onClick={() => setOffset(list.next_offset, list.next_cursor, list.page_cursor)}>Дальше</Button>
           </nav>}
           {visible.map((j) => (
             <button

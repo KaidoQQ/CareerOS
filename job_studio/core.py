@@ -87,6 +87,8 @@ def connect():
             initialize_revisions(db)
         if not db.execute("SELECT 1 FROM sqlite_master WHERE name='letter_cache'").fetchone():
             job_history.install(db)
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE name='jobs_profile_date'").fetchone():
+            install_search(db)
         with db:
             yield db
     finally:
@@ -490,10 +492,49 @@ NEWEST_ORDER = (
 )
 
 
+PROFILE_DATE = "julianday(COALESCE(NULLIF(published_at,''),created))"
+
+
+def install_search(db):
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        if db.execute("SELECT 1 FROM sqlite_master WHERE name='jobs_profile_date'").fetchone():
+            return
+        # Preserve unparseable legacy values. Normalize structured city data once.
+        rows = db.execute("SELECT id,location FROM jobs WHERE substr(location,1,1) IN ('[','{')").fetchall()
+        for row in rows:
+            city = workplace.city_label(row["location"])
+            if city:
+                db.execute("UPDATE jobs SET location=? WHERE id=?", (city, row["id"]))
+        db.execute(f"CREATE INDEX IF NOT EXISTS jobs_newest ON jobs({NEWEST_ORDER}, id)")
+        db.execute(f"CREATE INDEX IF NOT EXISTS jobs_status_newest ON jobs(status, {NEWEST_ORDER}, id)")
+        db.execute("CREATE INDEX IF NOT EXISTS jobs_published ON jobs(julianday(published_at))")
+        db.execute(f"CREATE INDEX jobs_profile_date ON jobs({PROFILE_DATE} DESC, id, status, expires_at, work_mode, location, title)")
+
+
 def put(job):
+    return put_many([job])[0][1]
+
+
+def put_many(jobs, stop=None):
+    """Return (id, inserted) in input order. Never hold a write lock during network I/O."""
+    results = []
+    with connect() as db:
+        for index in range(0, len(jobs), 25):
+            if stop and stop.is_set():
+                break
+            with db:
+                db.execute("BEGIN IMMEDIATE")
+                for job in jobs[index:index+25]:
+                    results.append(_upsert(db, job))
+    return results
+
+
+def _upsert(db, job):
     """Prefer a publisher-scoped requisition ID, then an exact canonical URL.
     Title, employer and location alone never identify a vacancy.
     """
+    job = {**job, "location": workplace.city_label(job.get("location"))}
     identity = canonical(job["url"])
     external_id = job.get("external_id")
     parts = urlsplit(identity)
@@ -501,55 +542,53 @@ def put(job):
     external = None
     if isinstance(external_id, (str, int)) and str(external_id).strip():
         external = json.dumps([parts.hostname, scope, str(external_id).strip()], ensure_ascii=False)
-    with connect() as db:
-        db.execute("BEGIN IMMEDIATE")
-        existing = db.execute("SELECT * FROM jobs WHERE external_key=?", (external,)).fetchone()
-        if existing is None:
-            by_url = job_at_url(db, identity)
-            if by_url and (not external or by_url["external_key"] in (None, external)):
-                existing = by_url
-        key = existing["id"] if existing else hashlib.sha256((external or identity).encode()).hexdigest()[:24]
-        db.execute("INSERT INTO vacancy_urls VALUES (?,?) ON CONFLICT(url) DO UPDATE SET job_id=excluded.job_id",
-                   (identity, key))
-        if existing:
-            if job["source"] == linkedin.SOURCE and linkedin.job_url(identity):
-                for column in ("company", "location", "work_mode", "description"):
-                    if not existing[column] and job.get(column):
-                        db.execute(f"UPDATE jobs SET {column}=? WHERE id=?", (job[column], key))
-            db.execute("UPDATE jobs SET external_key=COALESCE(external_key,?),url=? WHERE id=?", (external, identity, key))
-            for column in ("published_at", "expires_at"):
-                value = normalize_date(job.get(column))
-                if value:
-                    db.execute(
-                        f"UPDATE jobs SET {column}=? WHERE id=?",
-                        (value, existing["id"]),
-                    )
-            if job["source"] == existing["source"] and job["source"] != linkedin.SOURCE:
-                for column in ("title", "description"):
-                    value = job.get(column)
-                    if value and value.strip() and value != existing[column]:
-                        db.execute(f"UPDATE jobs SET {column}=? WHERE id=?", (value, key))
-            job_history.observe(db, key, job)
-            return False
-        cur = db.execute(
-            "INSERT INTO jobs (id,title,company,url,source,description,location,created,published_at,expires_at,work_mode,external_key) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-            (
-                key,
-                job["title"],
-                job["company"],
-                identity,
-                job["source"],
-                job["description"],
-                job["location"],
-                datetime.now(timezone.utc).isoformat(),
-                normalize_date(job.get("published_at")),
-                normalize_date(job.get("expires_at")),
-                job.get("work_mode", ""),
-                external,
-            ),
-        )
+    existing = db.execute("SELECT * FROM jobs WHERE external_key=?", (external,)).fetchone()
+    if existing is None:
+        by_url = job_at_url(db, identity)
+        if by_url and (not external or by_url["external_key"] in (None, external)):
+            existing = by_url
+    key = existing["id"] if existing else hashlib.sha256((external or identity).encode()).hexdigest()[:24]
+    db.execute("INSERT INTO vacancy_urls VALUES (?,?) ON CONFLICT(url) DO UPDATE SET job_id=excluded.job_id",
+               (identity, key))
+    if existing:
+        if job["source"] == linkedin.SOURCE and linkedin.job_url(identity):
+            for column in ("company", "location", "work_mode", "description"):
+                if not existing[column] and job.get(column):
+                    db.execute(f"UPDATE jobs SET {column}=? WHERE id=?", (job[column], key))
+        db.execute("UPDATE jobs SET external_key=COALESCE(external_key,?),url=? WHERE id=?", (external, identity, key))
+        for column in ("published_at", "expires_at"):
+            value = normalize_date(job.get(column))
+            if value:
+                db.execute(
+                    f"UPDATE jobs SET {column}=? WHERE id=?",
+                    (value, existing["id"]),
+                )
+        if job["source"] == existing["source"] and job["source"] != linkedin.SOURCE:
+            for column in ("title", "description"):
+                value = job.get(column)
+                if value and value.strip() and value != existing[column]:
+                    db.execute(f"UPDATE jobs SET {column}=? WHERE id=?", (value, key))
         job_history.observe(db, key, job)
-        return cur.rowcount > 0
+        return key, False
+    cur = db.execute(
+        "INSERT INTO jobs (id,title,company,url,source,description,location,created,published_at,expires_at,work_mode,external_key) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+        (
+            key,
+            job["title"],
+            job["company"],
+            identity,
+            job["source"],
+            job["description"],
+            job["location"],
+            datetime.now(timezone.utc).isoformat(),
+            normalize_date(job.get("published_at")),
+            normalize_date(job.get("expires_at")),
+            job.get("work_mode", ""),
+            external,
+        ),
+    )
+    job_history.observe(db, key, job)
+    return key, cur.rowcount > 0
 
 
 def generate(job, cfg):
@@ -670,7 +709,7 @@ class Runner:
         with connect() as db:
             if search_profile:
                 from .filter_review import matching_jobs
-                ids = [j["id"] for j in matching_jobs(db, search_profile) if j["status"] == "new"]
+                ids = [j["id"] for j in matching_jobs(db, search_profile, status="new")]
             else:
                 ids = [r[0] for r in db.execute(
                     f"SELECT id FROM jobs WHERE {eligible} ORDER BY {NEWEST_ORDER}, id LIMIT ?",
@@ -772,16 +811,17 @@ class Runner:
                                     if urlsplit(url).hostname in ("upwork.com", "www.upwork.com") and not job_at_url(db, url):
                                         unique.setdefault(url, item)
                             matched = list(unique.values())
-                        for job in matched[: cfg["limit"]]:
-                            if self.stop.is_set():
-                                break
-                            if upwork:
+                        batch = matched[:cfg["limit"]]
+                        if upwork:
+                            for job in batch:
+                                if self.stop.is_set():
+                                    break
                                 try:
-                                    job = detail(job["url"], job["title"], source["name"], stop=self.stop)
+                                    count += put(detail(job["url"], job["title"], source["name"], stop=self.stop))
                                 except Exception as exc:
                                     self.log("Could not read Upwork vacancy: " + type(exc).__name__)
-                                    continue
-                            count += put(job)
+                        else:
+                            count = sum(added for _, added in put_many(batch, self.stop))
                         self.log(
                             source["name"]
                             + ": "

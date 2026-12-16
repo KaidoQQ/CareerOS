@@ -27,14 +27,21 @@ function App() {
   const [page, setPage] = useState(window.location.hash === "#review" ? "settings" : "inbox");
   // A local draft belongs to this owner. Switching owners must never copy it to another profile.
   const [workspaces, setWorkspaces] = useState({});
-  const { selected = null, edit = null, filters = defaults, offset = 0 } = workspaces[owner] || {};
+  const { selected = null, edit = null, filters = defaults, offset = 0, cursors = {} } = workspaces[owner] || {};
   function updateWorkspace(changes) {
     setWorkspaces(previous => ({ ...previous, [owner]: { ...previous[owner], ...changes } }));
   }
-  const setOffset = value => updateWorkspace({ offset: value });
-  const setFilters = value => updateWorkspace({ filters: value, offset: 0 });
+  const setOffset = (value, token, current) => updateWorkspace({
+    offset: value, cursors: token ? { ...cursors, [offset]: current, [value]: token } : cursors,
+  });
+  const setFilters = value => updateWorkspace({ filters: value, offset: 0, cursors: {} });
   const setEdit = value => updateWorkspace({ edit: value });
-  const { state, error, missingProfile, lastLoaded, notice, act, busy, retry } = useStudio({ owner, page, selected, filters, offset });
+  const { state, error, staleCursor, missingProfile, lastLoaded, notice, act, busy, retry } = useStudio({
+    owner, page, selected, filters, offset, cursor: cursors[offset],
+  });
+  useEffect(() => {
+    if (staleCursor) updateWorkspace({ offset: 0, cursors: {} });
+  }, [staleCursor, owner]);
   useEffect(() => {
     if (missingProfile && owner !== 1) {
       localStorage.removeItem("reviewOwner");

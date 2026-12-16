@@ -118,7 +118,7 @@ function legacyView(data, filters, selected, offset) {
   };
 }
 
-export function useStudio({ owner, page, selected, filters, offset }) {
+export function useStudio({ owner, page, selected, filters, offset, cursor }) {
   const [epoch, setEpoch] = useState(0), [notice, setNotice] = useState(""), [busy, setBusy] = useState(false);
   const lock = useRef(false), timer = useRef();
   const legacy = new URLSearchParams(location.search).get("reads") === "legacy";
@@ -128,12 +128,14 @@ export function useStudio({ owner, page, selected, filters, offset }) {
   const bootstrap = useRead(ready ? "ui/bootstrap?owner=" + owner : null, ready?.profile_revision);
   const workers = useRead(!legacy ? "ui/workers" : null, epoch, { poll: true, focus: true });
   const params = new URLSearchParams({ owner, ...filters, offset, limit: PAGE_SIZE });
+  if (cursor) params.set("cursor", cursor);
   const list = useRead(ready && page === "inbox" ? "ui/vacancies?" + params : null,
     ready?.revision + "/" + ready?.profile_revision);
   const detail = useRead(ready && page === "inbox" && selected ? "ui/vacancy?id=" + encodeURIComponent(selected) : null,
     ready?.revision);
   const activity = useRead(!legacy && page === "activity" ? "ui/activity" : null, epoch, { poll: true });
   const resources = [legacyRead, revision, bootstrap, workers, list, detail, activity].filter(Boolean);
+  const staleCursor = list?.code === "stale_cursor";
   const missingProfile = resources.some(r => r.code === "missing_profile");
   const error = resources.find(r => r.error)?.error;
   const lastLoaded = Math.max(0, ...resources.map(r => r.at || 0));
@@ -167,5 +169,5 @@ export function useStudio({ owner, page, selected, filters, offset }) {
       setBusy(false);
     }
   }
-  return { state, error, missingProfile, lastLoaded, notice, act, busy, retry: () => setEpoch(value => value + 1) };
+  return { state, error, staleCursor, missingProfile, lastLoaded, notice, act, busy, retry: () => setEpoch(value => value + 1) };
 }

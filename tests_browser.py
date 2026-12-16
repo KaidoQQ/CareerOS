@@ -157,6 +157,57 @@ def test_browser():
                     page.goto(url + "/" + suffix)
                     expect(page.get_by_label("Профиль поиска")).to_have_value("1")
                     assert page.evaluate("localStorage.getItem('reviewOwner')") is None
+                from benchmarks.list_pages import seed
+                with core.connect() as db:
+                    seed(db, 1995)
+                page.goto(url + "/")
+                page.get_by_label("Область поиска").select_option("all")
+                expect(cards).to_have_count(20)
+                field = page.get_by_label("Поиск", exact=True)
+                field.fill("Engineer Example")
+                expect(cards).to_have_count(1)
+                cards.first.focus()
+                page.keyboard.press("Enter")
+                expect(page.locator(".detail")).to_contain_text("Python Engineer")
+                field.focus()
+                times = []
+                for _ in range(30):
+                    times.append(page.evaluate("""async () => {
+                      const input = document.activeElement;
+                      const start = performance.now();
+                      const ready = new Promise(resolve => {
+                        const observer = new MutationObserver(() => {
+                          if (document.querySelectorAll('.list .job').length === 20) {
+                            observer.disconnect();
+                            document.querySelector('.list .job').getBoundingClientRect();
+                            resolve(performance.now() - start);
+                          }
+                        });
+                        observer.observe(document.querySelector('.list'), {childList:true});
+                        setTimeout(() => {observer.disconnect(); resolve(-1)}, 5000);
+                      });
+                      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '');
+                      input.dispatchEvent(new Event('input',{bubbles:true}));
+                      return ready;
+                    }"""))
+                    assert times[-1] >= 0
+                    expect(field).to_be_focused()
+                    if len(times) < 30:
+                        field.fill("Engineer Example")
+                        expect(cards).to_have_count(1)
+                nodes = page.locator("*").count()
+                print("2000 jobs, cards", cards.count(), "DOM", nodes, "p95 ms", sorted(times)[28])
+                assert nodes <= 1200
+                page.get_by_role("button", name="Дальше", exact=True).click()
+                expect(page.get_by_text("21–40 из 2000")).to_be_visible()
+                expect(page.locator(".detail")).to_contain_text("Python Engineer")
+                page.get_by_role("button", name="Назад", exact=True).click()
+                expect(page.get_by_text("1–20 из 2000")).to_be_visible()
+                page.set_viewport_size({"width": 900, "height": 900})
+                page.evaluate("document.body.style.zoom='200%'")
+                expect(cards).to_have_count(20)
+                assert cards.evaluate_all("""items => items.every((el,i) =>
+                    !i || el.getBoundingClientRect().top >= items[i-1].getBoundingClientRect().bottom)""")
                 assert not errors, errors
                 browser.close()
         finally:
