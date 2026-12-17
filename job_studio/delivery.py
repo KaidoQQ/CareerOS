@@ -185,7 +185,7 @@ def drain():
 
 def status(db, owner):
     user = account(db, owner)
-    rows = db.execute("""SELECT q.id,q.recipient,q.sender,q.subject,q.state,q.result,c.name,cv.filename,cv.digest,cv.size,
+    rows = db.execute("""SELECT q.id,q.recipient,q.sender,q.subject,q.state,q.result,q.attempted,c.name,cv.filename,cv.digest,cv.size,
         r.thread_id IS NOT NULL AS has_thread,
         (SELECT group_concat(DISTINCT kind) FROM mail_replies WHERE queue_id=q.id) AS outcomes,
         CASE WHEN q.state='review' THEN d.body END AS body
@@ -198,7 +198,11 @@ def status(db, owner):
         ORDER BY q.state IN ('review','queued','sending','unknown') DESC,q.id DESC""", (owner,owner))
     metadata = bool(user and db.execute("SELECT 1 FROM gmail_metadata_access WHERE vault=?",
                                         (user["vault"],)).fetchone())
-    result = dict(address=user["address"] if user else "", items=[dict(r) for r in rows])
+    items = [dict(r) for r in rows]
+    for item in items:
+        if item["attempted"] is None:
+            del item["attempted"]
+    result = dict(address=user["address"] if user else "", items=items)
     if metadata:
         result["metadata"] = True
     return result

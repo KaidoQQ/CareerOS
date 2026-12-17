@@ -43,12 +43,14 @@ def run_session(core, data):
             page.locator('[data-page="outreach"]').click()
             page.get_by_text("Собрать из вакансий", exact=True).click()
             page.locator(".company-row").first.click()
+            page.locator(".company-detail").get_by_text("История", exact=True).click()
             page.locator(".company-detail textarea").fill("Test note")
             page.locator(".company-detail select").select_option("saved")
             page.get_by_text("Записать в историю", exact=True).click()
             expect(page.locator(".company-detail article")).to_contain_text("Test note")
             page.get_by_label("Порядок компаний").select_option("intern")
             page.locator(".company-row").filter(has_text="/100").first.click()
+            page.locator(".company-detail").get_by_text("Письмо", exact=True).click()
             page.get_by_text("Локальный черновик", exact=True).click()
             draft = page.get_by_label("Текст черновика")
             expect(draft).to_be_visible(timeout=8000)
@@ -63,6 +65,7 @@ def run_session(core, data):
             expect(picker).to_have_value(other)
             expect(page.locator(".company-detail")).to_have_count(0)
             page.locator(".company-row").first.click()
+            page.locator(".company-detail").get_by_text("История", exact=True).click()
             expect(page.locator(".company-detail textarea")).to_be_visible()
             expect(page.locator(".company-detail article")).to_have_count(0)
             expect(draft).to_have_count(0)
@@ -88,19 +91,27 @@ def check_mail_review(page):
             return route.fulfill(json={"ok": True})
         if route.request.url.endswith("/preview"):
             return route.fulfill(json={"data":"JVBERi0xLjQ="})
+        if route.request.url.endswith("/replies"):
+            return route.fulfill(json={"added":0})
         assert route.request.url.endswith("/status")
+        if approved:
+            return route.fulfill(json=dict(address="user@example.org",metadata=True,items=[
+                dict(id=42,state="sent",sender="user@example.org",recipient="jobs@example.org",
+                     name="Example",subject="Test",has_thread=True,result="receipt")]))
         items = [dict(id=i, name=f"Example {i}", sender="user@example.org", recipient=f"jobs{i}@example.org",
                       state="review", subject="Internship", body="Test only") for i in range(42, 54)]
         items[0].update(filename="CV.pdf", size=1024, digest="a"*64)
         return route.fulfill(json={"address": "user@example.org", "items": [] if approved else items})
     page.route("**/api/mail/*", fixture)
+    page.get_by_text("Gmail", exact=True).click()
     page.get_by_text("Обновить Gmail", exact=True).click()
-    send = page.locator(".mail-queue .primary")
-    expect(page.locator(".mail-queue pre")).to_have_count(12)
-    expect(page.locator(".mail-queue pre").first).to_have_text("Test only")
     upgrade = page.get_by_role("button", name="Включить проверку ответов")
     page.once("dialog", lambda dialog: dialog.dismiss())
     upgrade.click()
+    page.get_by_role("button",name="На проверке").click()
+    send = page.locator(".mail-queue .primary")
+    expect(page.locator(".mail-queue pre")).to_have_count(12)
+    expect(page.locator(".mail-queue pre").first).to_have_text("Test only")
     expect(send).to_be_disabled()
     page.get_by_text("Проверить CV · CV.pdf").click()
     expect(page.locator(".mail-queue iframe")).to_be_visible()
@@ -115,6 +126,14 @@ def check_mail_review(page):
     page.once("dialog", lambda dialog: dialog.accept())
     send.click()
     expect(page.locator(".mail-queue pre")).to_have_count(0)
+    page.get_by_text("Отправленные", exact=True).click()
+    page.get_by_text("Проверить ответы",exact=True).click()
+    expect(page.get_by_text("Новых ответов нет",exact=False)).to_be_visible()
+    page.locator('[data-page="inbox"]').click()
+    page.go_back()
+    expect(page.locator(".mail-entry")).to_be_visible()
+    page.go_forward()
+    expect(page.locator('[data-page="inbox"]')).to_have_attribute("aria-current","page")
     assert approved[0]["attachments"] == {"42": "a"*64}
     assert len(approved) == 1 and approved[0]["ids"] == list(range(42, 53)) and approved[0]["confirmed"] is True
 

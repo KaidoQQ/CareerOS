@@ -4,7 +4,7 @@ import MailQueue, { Stage } from "./MailQueue";
 import { post } from "./studio";
 import { Button, Field } from "./ui";
 
-const labels = { new: "Новая", saved: "В планах", contacted: "Написал", replied: "Ответили", skip: "Пропустить" };
+const labels = { new: "Без статуса", saved: "В планах", contacted: "Написал", replied: "Ответили", skip: "Пропустить" };
 const options = Object.entries(labels).map(([key, text]) => <option key={key} value={key}>{text}</option>);
 const size = 15;
 
@@ -67,9 +67,15 @@ function Company({ data, owner, update, open, internships, sender, refresh }) {
     if (window.matchMedia("(max-width:950px)").matches)
       document.querySelector(".company-detail")?.scrollIntoView({block:"start"});
   }, [data.id]);
+  const [panel,setPanel] = useState("overview");
   return <section className="panel section company-detail">
     <h2>{data.name}</h2>
-    <CompanyIdentity {...{owner,data,update}} />
+    <div className="studio-tabs">
+      {Object.entries({overview:"Обзор",contacts:"Контакты",draft:"Письмо",history:"История"}).map(([key,title])=>
+        <Button key={key} aria-pressed={panel===key} onClick={()=>setPanel(key)}>{title}</Button>)}
+    </div>
+    {error && <p role="alert">{error}</p>}
+    <div className="company-pane" hidden={panel!=="overview"}>
     <div className="company-score"><strong>{data.rating.score} / 100</strong>
       {data.rating.title && <Button icon="arrow" onClick={()=>open(data.rating.job_id)}>{data.rating.title}</Button>}
       <div>{data.rating.reasons.join(" · ")}</div>
@@ -80,7 +86,9 @@ function Company({ data, owner, update, open, internships, sender, refresh }) {
       {advice && <p>{advice}</p>}
     </div>
     <details><summary>Связанные вакансии · последние {data.jobs.length}</summary><div className="actions">{data.jobs.map(j => <Button key={j.id} onClick={() => open(j.id)} icon="arrow">{j.title}</Button>)}</div></details>
-    <h3>Общие контакты</h3>
+    <CompanyIdentity {...{owner,data,update}} />
+    </div>
+    <div className="company-pane" hidden={panel!=="contacts"}>
     <a target="_blank" rel="noreferrer" href={"https://www.google.com/search?q=" + encodeURIComponent(data.name + " official careers")}>Найти официальный сайт ↗</a>
     {data.candidates.length > 0 && <><p className="muted">Ссылки из вакансий. Проверь принадлежность компании.</p>
       {data.domains.map(d => <div key={d.url} className="domain-option">
@@ -103,19 +111,23 @@ function Company({ data, owner, update, open, internships, sender, refresh }) {
     <Button disabled={busy || !site.trim()} icon="globe" onClick={() => save("scan", {website:site})}>Обновить контакты</Button>
     {data.checked && <p className="muted">{data.website} · {new Date(data.checked*1000).toLocaleDateString()} · Адресов найдено {data.contacts.length}</p>}
     {data.contacts.map(c => <p key={c.email}>{c.email} · <a href={c.source} target="_blank" rel="noreferrer">Источник ↗</a></p>)}
+    </div>
+    <div className="company-pane" hidden={panel!=="draft"}>
     <Draft key={data.draft?.revision || 0} {...{data,owner,internships,update}} />
     <Stage {...{data,owner,sender,refresh}} />
-    <h3>История профиля</h3>
+    </div>
+    <div className="company-pane" hidden={panel!=="history"}>
     <Field label="Статус"><select value={status} onChange={e=>setStatus(e.target.value)}>{options}</select></Field>
     <Field label="Заметка"><textarea rows={3} maxLength={2000} value={note} onChange={e=>setNote(e.target.value)} /></Field>
     <Button disabled={busy} icon="save" onClick={() => save("record", { state:status, note, revision:data.events[0]?.id || 0 })}>Записать в историю</Button>
-    {error && <p role="alert">{error}</p>}
     {data.events.map(e => <article key={e.id}><strong>{labels[e.state]}</strong> · {new Date(e.created*1000).toLocaleString()}<p>{e.note}</p></article>)}
+    </div>
   </section>;
 }
 
-export default function Outreach({ owner, switchProfile, open }) {
-  const [mail,setMail] = useState({address:"",items:[]});
+export default function Outreach({ owner, switchProfile, open, view, navigate }) {
+  const [mail,setMail] = useState({address:"",items:[],loading:true});
+  const tab = ["review","sent","gmail"].includes(view) ? view : "companies";
   const [mailEpoch,setMailEpoch] = useState(0);
   const refresh = () => setMailEpoch(v=>v+1);
   const [order,setOrder] = useState("name");
@@ -133,10 +145,14 @@ export default function Outreach({ owner, switchProfile, open }) {
   function reset() { setOffset(0); setId(null); }
   const update = () => setEpoch(v => v+1);
   useEffect(() => {
+    window.addEventListener("online", update);
+    return () => window.removeEventListener("online", update);
+  }, []);
+  useEffect(() => {
     const ctl = new AbortController();
     const timer = setTimeout(() => {
       post("outreach/list", {owner,query,state,offset,limit:size,ranked:order!=="name",internships},ctl.signal)
-        .then(data => { setList(data); if (!data.items.length && offset) setOffset(0); })
+        .then(data => { setError(""); setList(data); if (!data.items.length && offset) setOffset(0); })
         .catch(e => { if (!ctl.signal.aborted) setError(e.message); });
     },150);
     return () => {clearTimeout(timer); ctl.abort();};
@@ -158,24 +174,32 @@ export default function Outreach({ owner, switchProfile, open }) {
     finally {setBusy(false);}
   }
   return <div className="outreach">
-    <section className="panel section">
+    <div className="outreach-bar">
+      <div className="studio-tabs">
+        {Object.entries({companies:"Компании",review:"На проверке",sent:"Отправленные",gmail:"Gmail"}).map(([key,title])=>
+          <Button key={key} onClick={()=>navigate(key)} aria-pressed={tab===key}>{title}
+            {key==="review" && mail.items.some(r=>r.state==="review") && <b>{mail.items.filter(r=>r.state==="review").length}</b>}
+          </Button>)}
+      </div>
+        <select aria-label="Профиль Outreach" value={owner} onChange={e=>switchProfile(Number(e.target.value))}>{list?.profiles.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>
+    </div>
+    <section hidden={tab!=="companies"} className="panel section">
       <div className="actions"><h2>Компании · {list?.total ?? "…"}</h2>
         <Button className="primary" icon="plus" onClick={discover} disabled={busy}>Собрать из вакансий</Button></div>
-      <p className="muted">Общий каталог · Статусы и заметки выбранного профиля · Отправка только после проверки</p>
+
       <div className="directory-tools">
         <input aria-label="Поиск компании" placeholder="Поиск компании" value={query} onChange={e=>{reset();setQuery(e.target.value);}} />
         <select aria-label="Фильтр статуса" value={state} onChange={e=>{reset();setState(e.target.value);}}><option value="">Все статусы</option>{options}</select>
-        <select aria-label="Профиль Outreach" value={owner} onChange={e=>switchProfile(Number(e.target.value))}>{list?.profiles.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>
-      </div>
-      <Field label="Порядок компаний"><select value={order} onChange={e=>{reset();setDetail(null);setOrder(e.target.value);}}>
+
+      <select aria-label="Порядок компаний" value={order} onChange={e=>{reset();setDetail(null);setOrder(e.target.value);}}>
         <option value="name">По названию</option><option value="score">По соответствию профилю</option>
         <option value="intern">Приоритет стажировкам</option>
-      </select></Field>
-      <p role="status">{message}</p>
-      {error && <p role="alert">{error}</p>}
+      </select></div>
+      {message && <p role="status">{message}</p>}
+      {error && <p role="alert">{error} <Button onClick={update}>Повторить загрузку</Button></p>}
     </section>
-    <MailQueue {...{owner,mail,setMail,refresh,update}} epoch={mailEpoch} />
-    <div className="directory-grid">
+    <MailQueue {...{tab,navigate,owner,mail,setMail,refresh,update}} epoch={mailEpoch} />
+    <div hidden={tab!=="companies"} className="directory-grid">
       <section>
         {list?.items.map(c => <Button className="company-row" aria-pressed={id===c.id} key={c.id} onClick={()=>{setId(c.id);update();}}>
           <span><strong>{c.name}</strong><small>Вакансий {c.jobs} · Контактов {c.contacts}{c.applied ? " · Уже откликались" : ""}{c.contacted ? " · Был контакт" : ""}</small></span>

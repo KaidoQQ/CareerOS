@@ -42,7 +42,15 @@ function App() {
   });
   const [archive, setArchive] = useState(window.location.hash === "#review");
   const [cvJob, setCvJob] = useState(null);
-  const [page, setPage] = useState(window.location.hash === "#review" ? "settings" : "inbox");
+  const [hash, setHash] = useState(location.hash);
+  useEffect(() => {
+    const sync = () => setHash(location.hash);
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
+  const [route, sub] = hash.slice(1).split("/");
+  const page = pages.some(([id]) => id === route) ? route : route === "review" ? "settings" : "inbox";
+  function setPage(target) { location.hash = target; }
   const { selected, choose, edit, setEdit, filters, setFilters, offset, setOffset, cursor, resetPage } =
     useWorkspace(owner);
   const { state, error, staleCursor, missingProfile, lastLoaded, notice, act, busy, retry } = useStudio({
@@ -138,8 +146,9 @@ function App() {
         </div>
         {state && (
           <>
-            <Application app={state.application} owner={owner} open={open} {...{ act, busy }} />
-            {page === "outreach" && <Outreach key={owner} owner={owner} switchProfile={id => profileAction("state", { owner: id })} open={open} />}
+            {(page==="inbox" || state.application.running || state.application.waiting || state.application.recovery?.total>0) &&
+              <Application app={state.application} owner={owner} open={open} {...{ act, busy }} />}
+            {page === "outreach" && <Outreach view={sub || "companies"} navigate={tab=>setPage("outreach/"+tab)} key={owner} owner={owner} switchProfile={id => profileAction("state", { owner: id })} open={open} />}
             {page === "inbox" && <div className="panel search-profile">
               <ReviewSettings key={owner} data={state.search} busy={busy} action={profileAction} />
               <Button icon="file" onClick={() => setCvJob("")}>Моё CV</Button>
