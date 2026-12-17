@@ -127,7 +127,7 @@ For agents, start with `list_search_profiles` and `search_vacancies(owner)`. To 
 
 ## Outreach
 
-Open **Outreach** and select **Собрать из вакансий** to import saved employers. Repeat after new searches or applications. Spacing and case differences are normalized. Employers with identical names share a card. Check the linked jobs before using the card. Only the primary profile has historical vacancy application flags. There is no mailbox import or email delivery in this release.
+Open **Outreach** and select **Собрать из вакансий** to import saved employers. Repeat after new searches or applications. Spacing and case differences are normalized. Employers with identical names share a card. Check the linked jobs before using the card. Only the primary profile has historical vacancy application flags. The Gmail connector supports explicitly approved outgoing mail only. It cannot inspect past conversations or replies.
 
 Select the local profile, search by name or status and open a company. Review candidate domains from job descriptions or use the external search link. Confirm the employer site before updating shared contacts. Scans start at the HTTPS root, visit up to five pages, and retain published same-domain role addresses and source links. Dynamic sites and external recruiting domains can return no results. A successful scan replaces the shared results, even if empty.
 
@@ -137,7 +137,18 @@ Choose **По соответствию профилю** or **Приоритет 
 
 The company card shows domain evidence from saved postings. Review brand matches, shared domains and expired evidence before scanning. Internationalized hostnames use ASCII IDNA form. Redirects beyond the chosen host and its www variant require separate review. No external search API runs automatically.
 
-**Локальный черновик** builds an English inquiry locally. **Написать с AI** sends profile text and employer context to the configured provider. **Разобрать с AI** also shares posting text for optional advice. Review the result and add your signature. Editing creates a separate revision. The current draft is flagged when its input version changes. Nothing is sent to employers.
+**Локальный черновик** builds an English inquiry locally. **Написать с AI** sends profile text and employer context to the configured provider. **Разобрать с AI** also shares posting text for optional advice. Review the result and add your signature. Editing creates a separate revision. The current draft is flagged when its input version changes. Generating a draft never sends it.
+
+### Optional external discovery and Gmail setup
+
+1. Install the current requirements. Copy missing variables from [.env.example](.env.example) into your local ignored .env file. Keep existing keys. Never commit credentials or OAuth downloads.
+2. For [Brave Web Search](https://api-dashboard.search.brave.com/documentation/services/web-search), set BRAVE_SEARCH_API_KEY. Click **Искать сайты через Brave** on a company card. This consumes API quota. Review the source link and accept or reject the suggested domain. A search does not approve contacts or trigger a scan.
+3. For Gmail, enable Gmail API in your Google Cloud project, configure the OAuth consent screen and add your account as a test user if applicable. Create a [Desktop app OAuth client](https://developers.google.com/identity/protocols/oauth2/native-app). Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET. Restart Studio. The browser callback uses the running Studio loopback port, one-time state and PKCE. Use a secure OS keyring. The requested scopes are openid, email and [gmail.send](https://developers.google.com/workspace/gmail/api/auth/scopes).
+4. Select the correct profile, click **Подключить Gmail**, complete Google consent and click **Обновить Gmail**. Allow the Google tab if the browser blocks it. One Google address can belong to one local profile. Disconnect removes the local refresh token. Revoke additionally requests Google revocation. Protect the entire local session. Anyone with access to the Studio token can operate its API. Use separate installations for untrusted users.
+5. Scan the verified company site, save a signed draft, choose a published recipient and enter a subject. Add the saved version to review. Check the exact sender, recipient and body for each item. Only checked items enter the final confirmation. Delivery is plain text without attachments. No CV is sent. Check prior correspondence manually.
+6. Send in groups of up to five. Studio limits reservations and attempts to ten per rolling 24 hours per sender or profile. These are local safeguards. Cancellation is available before the send starts. Suppression excludes an address across profiles. Sent means Gmail returned a message ID. It does not prove delivery. If uncertain, inspect Sent manually. Studio never replays an unknown send. After restart pending authorizations revert to review. Reconcile Gmail history as well as application history after restoring a backup.
+
+The OS vault is not backed up with SQLite. Drafts, addresses, review decisions and message IDs are local data. The optional integrations are covered by offline tests with simulated responses.
 
 Restart Studio and reconnect MCP after updating. See the [tool contracts and contributor tasks](docs/OUTREACH_TASKS.md).
 

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import MailQueue, { Stage } from "./MailQueue";
 import { post } from "./studio";
 import { Button, Field } from "./ui";
 
@@ -39,7 +40,7 @@ function Draft({ data, owner, internships, update }) {
   </section>;
 }
 
-function Company({ data, owner, update, open, internships }) {
+function Company({ data, owner, update, open, internships, sender, refresh }) {
   const [advice, setAdvice] = useState("");
   const [site, setSite] = useState(data.website);
   const [status, setStatus] = useState(data.events[0]?.state || "new");
@@ -83,12 +84,24 @@ function Company({ data, owner, update, open, internships }) {
           {{careers:"Карьерный сайт",mailbox:"Почта",link:"Ссылка"}[e.kind]} · {e.job_id.slice(0,8)}{e.expired && " · Истекла"}
         </Button>)}
       </div>)}</>}
+    <Button disabled={busy} onClick={()=>window.confirm("Найти сайты через Brave Search по названию «"+data.name+"»? Запрос расходует квоту API.") && save("search-domains",{})}>Искать сайты через Brave</Button>
+    {data.external?.length>0 && <p className="muted">Результаты Brave. Проверь источник перед выбором сайта.</p>}
+    {data.external?.map(item=><div key={item.website} className="domain-option">
+      <Button disabled={item.accepted===0} onClick={()=>setSite(item.website)}>{item.website}</Button>
+      <div className="actions">
+        <Button disabled={busy || item.accepted===1} onClick={()=>save("review-domain",{website:item.website,accepted:true})}>{item.accepted===1?"Подтверждён":"Подтвердить"}</Button>
+        <Button disabled={busy || item.accepted===0} onClick={()=>save("review-domain",{website:item.website,accepted:false})}>{item.accepted===0?"Отклонён":"Чужой сайт"}</Button>
+      </div>
+      <a target="_blank" rel="noreferrer" href={item.source}>Источник ↗</a>
+    </div>)}
+    {data.domain_metrics?.searched>0 && <small>Brave по каталогу · Компаний с результатами {data.domain_metrics.found} из {data.domain_metrics.searched} · Подтверждено компаний {data.domain_metrics.verified} · Отклонено сайтов {data.domain_metrics.rejected} из {data.domain_metrics.reviewed} проверенных</small>}
     <p className="muted">Обновление заменит адреса во всех профилях.</p>
     <Field label="Сайт работодателя"><input placeholder="https://example.com" value={site} onChange={e => setSite(e.target.value)} /></Field>
     <Button disabled={busy || !site.trim()} icon="globe" onClick={() => save("scan", {website:site})}>Обновить контакты</Button>
     {data.checked && <p className="muted">{data.website} · {new Date(data.checked*1000).toLocaleDateString()} · Адресов найдено {data.contacts.length}</p>}
     {data.contacts.map(c => <p key={c.email}>{c.email} · <a href={c.source} target="_blank" rel="noreferrer">Источник ↗</a></p>)}
     <Draft key={data.draft?.revision || 0} {...{data,owner,internships,update}} />
+    <Stage {...{data,owner,sender,refresh}} />
     <h3>История профиля</h3>
     <Field label="Статус"><select value={status} onChange={e=>setStatus(e.target.value)}>{options}</select></Field>
     <Field label="Заметка"><textarea rows={3} maxLength={2000} value={note} onChange={e=>setNote(e.target.value)} /></Field>
@@ -99,6 +112,9 @@ function Company({ data, owner, update, open, internships }) {
 }
 
 export default function Outreach({ owner, switchProfile, open }) {
+  const [mail,setMail] = useState({address:"",items:[]});
+  const [mailEpoch,setMailEpoch] = useState(0);
+  const refresh = () => setMailEpoch(v=>v+1);
   const [order,setOrder] = useState("name");
   const internships = order === "intern";
   const [list, setList] = useState(null);
@@ -142,7 +158,7 @@ export default function Outreach({ owner, switchProfile, open }) {
     <section className="panel section">
       <div className="actions"><h2>Компании · {list?.total ?? "…"}</h2>
         <Button className="primary" icon="plus" onClick={discover} disabled={busy}>Собрать из вакансий</Button></div>
-      <p className="muted">Общий каталог · Статусы и заметки выбранного профиля · Без отправки писем</p>
+      <p className="muted">Общий каталог · Статусы и заметки выбранного профиля · Отправка только после проверки</p>
       <div className="directory-tools">
         <input aria-label="Поиск компании" placeholder="Поиск компании" value={query} onChange={e=>{reset();setQuery(e.target.value);}} />
         <select aria-label="Фильтр статуса" value={state} onChange={e=>{reset();setState(e.target.value);}}><option value="">Все статусы</option>{options}</select>
@@ -155,6 +171,7 @@ export default function Outreach({ owner, switchProfile, open }) {
       <p role="status">{message}</p>
       {error && <p role="alert">{error}</p>}
     </section>
+    <MailQueue {...{owner,mail,setMail,refresh,update}} epoch={mailEpoch} />
     <div className="directory-grid">
       <section>
         {list?.items.map(c => <Button className="company-row" aria-pressed={id===c.id} key={c.id} onClick={()=>{setId(c.id);update();}}>
@@ -164,7 +181,7 @@ export default function Outreach({ owner, switchProfile, open }) {
         {list?.total > size && <div className="actions"><Button disabled={!offset} onClick={()=>setOffset(offset-size)}>Назад</Button>
           {offset+1}–{offset+list.items.length} <Button disabled={offset+size>=list.total} onClick={()=>setOffset(offset+size)}>Далее</Button></div>}
       </section>
-      {id && id===detail?.id ? <Company key={id} data={detail} {...{owner,open,update,internships}} /> :
+      {id && id===detail?.id ? <Company key={id} data={detail} sender={mail.address} {...{owner,open,update,internships,refresh}} /> :
         <section className="panel section"><h2>Карточка компании</h2><p className="muted">Выбери компанию, чтобы проверить контакты и историю обращений.</p></section>}
     </div>
   </div>;

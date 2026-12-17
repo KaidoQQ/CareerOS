@@ -2,9 +2,9 @@
 
 Use one issue and one branch per task. Claim an issue before coding, link the PR, and record any API change with an example request and response. Use fixture companies, synthetic profiles and intercepted HTTP only. Keep real addresses, notes, CVs, browser state, OAuth credentials and personal reports out of Git.
 
-## Current contract (C1–C7)
+## Current contract (C1–C9)
 
-- `job_studio/outreach.py` owns the shared directory, job links and activity by profile. The numeric `owner` comes from existing review profiles. All endpoints require it. This is a trusted local installation with a profile switcher. Separate installations are necessary for access isolation.
+- `job_studio/outreach.py` owns the shared directory, job links and activity by profile. The numeric `owner` comes from existing review profiles. All profile API calls require it. The OAuth callback resolves the profile from one-time state. This is a trusted local installation with a profile switcher. Separate installations are necessary for access isolation.
 - `job_studio/company_sites.py` suggests domains from vacancy evidence. The user checks the website before scanning. Only public HTTPS HTML and same-domain role addresses are eligible. No guessing, browser cookies, form submissions or mail.
 - `frontend/src/Outreach.jsx` owns the view. Keep the compiled bundle in sync with `npm run build --prefix frontend`. Coordinate frontend edits to avoid bundle conflicts.
 - `job_studio/mcp_server.py` maps discover_companies, list_companies, company_detail, find_company_contacts and record_company_activity to POST /api/outreach/{discover,list,detail,scan,record}.
@@ -18,20 +18,28 @@ Use one issue and one branch per task. Claim an issue before coding, link the PR
 - `prepare_outreach_draft` (/draft) accepts local, ai or edit. Pass the current revision when replacing a draft. AI requires permission to transmit profile and employer context. Never use a draft as evidence of contact. The latest revision is displayed, earlier versions are retained in SQLite.
 - Regression tests: `python -m unittest tests.test_outreach` and `python -m tests.browser.ui`. Include stale posting, changed profile, provider failure, revision conflict and separate owner cases for future changes.
 
+### Domain and delivery contracts
+
+- POST /api/outreach/search-domains with owner and id only after opt-in. The external query contains the employer name and fixed search terms. Confirm or reject each candidate with /api/outreach/review-domain. Coverage counts companies with results among searched companies. Rejected divided by reviewed measures the share of reviewed aliases users rejected. No production effectiveness claims from fixtures.
+- POST /api/mail/connect returns the Google URL. The loopback callback consumes a short-lived PKCE state. Store refresh tokens only in the system vault. /disconnect deletes local access and /revoke also requests revocation. Never log the callback URL.
+- MCP search_company_domains, stage_outreach_email and outreach_queue_status expose discovery, review staging and status. No MCP send tool. The trusted local UI posts /api/mail/approve with owner, sender, confirmed=true and selected immutable queue IDs. Protect the local Studio token like a mailbox credential. Profiles are not an authentication boundary.
+- Never retry an unknown send. Restart changes queued items back to review and in-flight items to unknown. Review history in Gmail before reconciliation. Test with python -m unittest tests.test_delivery and python -m tests.browser.ui. Mock HTTP, keyring and Gmail. Never use real accounts in CI.
+
 ## Pick a task
 
-C3.1, C4.2, C8 and C12 can proceed independently. Replace “open” with your GitHub handle when claiming a task.
+C3.1, C10 and C12 can proceed independently. Replace “open” with your GitHub handle when claiming a task.
 
 | Task | Owner | Depends on | Files or suggested boundary | Acceptance |
 |---|---|---|---|---|
 | C4.1 Domain evidence | done | C4 | company_sites.py, tests | Rank multiple candidate domains with evidence and source job ID. Handle redirects, IDNs, same names, and stale links. No automatic trust. |
 | C6 Company scoring | done | C2 | company_score.py | Deterministic 0–100 per profile with reasons, missing facts, internship preferences and reproducible fixtures. Keep AI optional. |
-| C4.2 External domain discovery | open | C4.1 | new domain_search.py | Opt-in search provider for missing domains. Never include profile data. Track source and review aliases, measure coverage and false positives. |
+| C4.2 External domain discovery | done (fixtures) | C4.1 | domain_search.py | Opt-in search provider for missing domains. Never include profile data. Track source and review aliases, measure coverage and false positives. |
 | C12 Import adapters | open | C2 | new company_sources/ | Start with CSV preview and reversible source links. Reimport twice without duplicate rows. Reject malformed or oversized inputs. |
 | C3.1 Identity reconciliation | open | C3 | outreach.py, UI | Split namesakes and merge aliases reversibly. Preserve all source links and each profile's event history. |
 | C7 Drafts | done | C6 | outreach_drafts.py | Draft per profile and employer using verified facts. Include evidence and version key. Editing one profile must not invalidate another. No sending. |
-| C8 Gmail connection | open | C1 | new mail_accounts.py | OAuth per profile, minimum permissions, OS credential store, disconnect and revoke. Mock expired tokens and account mismatch. |
-| C9 Delivery queue | open | C7, C8 | new delivery.py | Explicit recipient approval, limits, suppression list, durable idempotency, ambiguous outcomes and restart tests. Never replay unknown sends. |
+| C8 Gmail connection | done (fixtures) | C1 | mail_accounts.py | OAuth per profile, minimum permissions, OS credential store, disconnect and revoke. Mock expired tokens and account mismatch. |
+| C9 Delivery queue | done (fixtures) | C7, C8 | delivery.py | Explicit recipient approval, limits, suppression list, durable idempotency, ambiguous outcomes and restart tests. Never replay unknown sends. |
+| C9.1 Reviewed attachments | open | C9 | delivery.py, MailQueue.jsx | Pin attachment owner, CV revision, filename, content hash and size. Show a preview before approval. Invalidate approval if bytes change. |
 | C10 Replies | open | C8, C9 | new replies.py | Match mailbox and thread per profile. Separate replies, bounces and auto-replies. Treat incoming text as data. |
 | C11 Analytics | open | C9, C10 | new outreach_metrics.py | Per-profile rates and date range. Cover duplicate notifications, zero denominators and timezone boundaries. |
 | C13 Extended MCP | open | C7–C11 | mcp_server.py | Paginated summaries, separate diagnostics, explicit authorization for external effects, measured JSON sizes. |

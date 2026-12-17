@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import attempts, batches, outreach, filter_review, list_pages, linkedin, read_api, resume, workspace_api
+from . import attempts, batches, delivery, mail_accounts, outreach, filter_review, list_pages, linkedin, read_api, resume, workspace_api
 from .applications import (
     ApplicationRunner,
     applicant,
@@ -71,6 +71,12 @@ class Handler(BaseHTTPRequestHandler):
     def _get(self):
         if self.headers.get("Host") != f"127.0.0.1:{self.server.server_port}":
             return self.reply({"error": "Invalid host"}, 403)
+        if urlsplit(self.path).path == "/oauth/google":
+            try:
+                mail_accounts.finish(parse_qs(urlsplit(self.path).query))
+            except Exception:
+                return self.reply({"error":"Gmail connection failed. Check consent and account, then retry."}, 400)
+            return self.reply({"connected":True,"next":"Return to Outreach and refresh Gmail."})
         if urlsplit(self.path).path == "/":
             body = (
                 (STATIC / "index.html")
@@ -262,6 +268,8 @@ class Handler(BaseHTTPRequestHandler):
                 if self.path == "/api/cv/export":
                     return self.reply(resume.export(owner,job_id,download=value.get("download") is True))
                 return self.reply({"error":"Not found"},404)
+            elif self.path.startswith("/api/mail/"):
+                return self.reply(delivery.handle(self.path.removeprefix("/api/mail/"), value, self.server.server_port))
             elif self.path.startswith("/api/outreach/"):
                 return self.reply(outreach.handle(self.path.removeprefix("/api/outreach/"), value))
             elif self.path == "/api/manual-platforms":
@@ -340,6 +348,7 @@ class StudioServer(ThreadingHTTPServer):
 def serve():
     from . import backup
     recover_interrupted_submissions()
+    delivery.recover()
     backup.schedule(DATA)
     server = StudioServer(("127.0.0.1", 0), Handler)
     url = f"http://127.0.0.1:{server.server_port}"
