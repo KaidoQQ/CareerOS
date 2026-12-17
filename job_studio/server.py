@@ -217,7 +217,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply({"error": "Forbidden"}, 403)
         try:
             length = int(self.headers.get("Content-Length", "0"))
-            if length < 0 or length > 200000:
+            if length < 0 or length > (2900000 if self.path == "/api/mail/stage" else 200000):
                 return self.reply({"error": "Request too large"}, 413)
             value = json.loads(self.rfile.read(length) or "{}")
             if not isinstance(value, dict):

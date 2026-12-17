@@ -19,7 +19,7 @@ def jobs(db, cid=None):
     sql = """SELECT s.company AS cid,j.id,j.url,j.title,j.location,j.work_mode,
         substr(j.description,1,16000) AS description,
         coalesce(julianday(j.expires_at)<=julianday('now'),0) AS expired
-        FROM outreach_sources s JOIN jobs j ON s.job_id=j.id"""
+        FROM directory_sources s JOIN jobs j ON s.job_id=j.id"""
     if cid is not None:
         sql += " WHERE s.company=?"
     for row in db.execute(sql, () if cid is None else (cid,)):
@@ -45,7 +45,7 @@ def domains(db, company):
             if proof not in item["evidence"] and len(item["evidence"]) < 8:
                 item["evidence"].append(proof)
     other_hosts = {urlsplit(r[0]).hostname.removeprefix("www.") for r in db.execute(
-        "SELECT DISTINCT candidate FROM outreach_sources WHERE company!=? AND candidate IS NOT NULL",
+        "SELECT DISTINCT candidate FROM directory_sources WHERE company!=? AND candidate IS NOT NULL",
         (company["id"],))}
     for host, item in results.items():
         others = int(host in other_hosts)

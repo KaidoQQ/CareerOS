@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import CompanyIdentity from "./CompanyIdentity";
 import MailQueue, { Stage } from "./MailQueue";
 import { post } from "./studio";
 import { Button, Field } from "./ui";
@@ -45,6 +46,7 @@ function Company({ data, owner, update, open, internships, sender, refresh }) {
   const [advice, setAdvice] = useState("");
   const [site, setSite] = useState(data.website);
   const [status, setStatus] = useState(data.events[0]?.state || "new");
+  useEffect(()=>setStatus(data.events[0]?.state || "new"),[data.events[0]?.id]);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -67,6 +69,7 @@ function Company({ data, owner, update, open, internships, sender, refresh }) {
   }, [data.id]);
   return <section className="panel section company-detail">
     <h2>{data.name}</h2>
+    <CompanyIdentity {...{owner,data,update}} />
     <div className="company-score"><strong>{data.rating.score} / 100</strong>
       {data.rating.title && <Button icon="arrow" onClick={()=>open(data.rating.job_id)}>{data.rating.title}</Button>}
       <div>{data.rating.reasons.join(" · ")}</div>

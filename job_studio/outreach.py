@@ -3,11 +3,11 @@ import json
 import time
 import unicodedata
 
-from . import delivery, domain_search, company_score, company_sites, core, filter_review, outreach_drafts
+from . import company_identity, delivery, domain_search, company_score, company_sites, core, filter_review, outreach_drafts
 
 STATES = ("new", "saved", "contacted", "replied", "skip")
 SCHEMA = (
-    *delivery.SCHEMA, outreach_drafts.SCHEMA,
+    *company_identity.SCHEMA, *delivery.SCHEMA, outreach_drafts.SCHEMA,
     "CREATE INDEX IF NOT EXISTS outreach_versions ON outreach_drafts(owner,company,revision DESC)",
     """CREATE TABLE IF NOT EXISTS outreach_companies(
         id INTEGER PRIMARY KEY, name TEXT NOT NULL, identity TEXT NOT NULL UNIQUE,
@@ -49,11 +49,13 @@ def discover(db):
         cid = db.execute("SELECT id FROM outreach_companies WHERE identity=?", (key,)).fetchone()[0]
         candidate = next(company_sites.candidates(row["description"], row["url"]), None)
         db.execute("""INSERT INTO outreach_sources VALUES(?,?,?,?)
-            ON CONFLICT(job_id) DO UPDATE SET company=excluded.company, candidate=excluded.candidate,
+            ON CONFLICT(job_id) DO UPDATE SET company=coalesce(
+                (SELECT original FROM company_split WHERE job_id=excluded.job_id),excluded.company),
+            candidate=excluded.candidate,
             applied=max(applied,excluded.applied)""", (row["id"], cid, candidate, row["status"] == "applied"))
         linked += 1
     total = db.execute("SELECT COUNT(*) FROM outreach_companies").fetchone()[0]
-    return dict(total=total, added=total-before, linked=linked)
+    return dict(total=total-db.execute("SELECT count(*) FROM company_alias").fetchone()[0], added=total-before, linked=linked)
 
 
 def listing(db, owner, body):
@@ -63,25 +65,40 @@ def listing(db, owner, body):
             or not 1 <= limit <= 50 or not isinstance(query, str) or len(query) > 160
             or state not in ("", *STATES)):
         raise ValueError("Invalid directory filter")
-    sql = """ FROM outreach_companies c LEFT JOIN outreach_events e ON e.id=(
-        SELECT id FROM outreach_events WHERE owner=? AND company=c.id ORDER BY id DESC LIMIT 1)
-        WHERE instr(c.identity,?) AND (?='' OR coalesce(e.state,'new')=?)"""
-    args = (owner, normalize(query), state, state)
+    # SQLite can scan an unindexed GROUP BY result once per company. Materialize
+    # once per connection with a primary key shared by the count and page queries.
+    db.execute("CREATE TEMP TABLE IF NOT EXISTS activity(company INTEGER PRIMARY KEY, latest INTEGER, contacted INTEGER)")
+    db.execute("DELETE FROM temp.activity")
+    db.execute("""INSERT INTO temp.activity SELECT company,max(id),max(state IN ('contacted','replied'))
+        FROM directory_events WHERE owner=? GROUP BY company""", (owner,))
+    sql = """ FROM outreach_companies c LEFT JOIN temp.activity ON activity.company=c.id
+        LEFT JOIN outreach_events e ON e.id=activity.latest
+        WHERE NOT EXISTS(SELECT 1 FROM company_alias WHERE alias=c.id)
+        AND (instr(c.identity,?) OR EXISTS(SELECT 1 FROM company_alias a
+        JOIN outreach_companies x ON x.id=a.alias WHERE a.target=c.id AND instr(x.identity,?))) AND (?='' OR coalesce(e.state,'new')=?)"""
+    args = (normalize(query), normalize(query), state, state)
     total = db.execute("SELECT count(*)" + sql, args).fetchone()[0]
     ranked = body.get("ranked", False)
     scores = company_score.rank(db, filter_review._profile(db, owner), body.get("internships", False)) if ranked else {}
     if ranked:
-        db.execute("CREATE TEMP TABLE rating(id INTEGER PRIMARY KEY, score INTEGER)")
+        db.execute("CREATE TEMP TABLE IF NOT EXISTS rating(id INTEGER PRIMARY KEY, score INTEGER)")
+        db.execute("DELETE FROM temp.rating")
         db.executemany("INSERT INTO rating VALUES(?,?)", ((k, v["score"]) for k,v in scores.items()))
     order = "coalesce((SELECT score FROM rating WHERE id=c.id),0) DESC," if ranked else ""
     rows = db.execute("""SELECT c.id,c.name,c.website,c.checked,c.contacts,
         coalesce(e.state,'new') AS state,coalesce(e.id,0) AS revision,
-        (SELECT count(*) FROM outreach_sources WHERE company=c.id) AS jobs,
-        (SELECT count(*) FROM outreach_sources WHERE company=c.id AND applied AND ?=1) AS applied,
-        EXISTS(SELECT 1 FROM outreach_events WHERE company=c.id AND owner=?
-            AND state IN ('contacted','replied')) AS contacted""" + sql +
-        " ORDER BY " + order + " c.identity LIMIT ? OFFSET ?", (owner, owner, *args, limit, offset))
+        coalesce(activity.contacted,0) AS contacted""" + sql +
+        " ORDER BY " + order + " c.identity LIMIT ? OFFSET ?", (*args, limit, offset))
     items = [{**dict(r), "contacts": len(json.loads(r["contacts"]))} for r in rows]
+    if items:
+        ids = [item["id"] for item in items]
+        slots = ",".join("?" for _ in ids)
+        counts = {cid: (jobs, applied) for cid, jobs, applied in db.execute(
+            f"""SELECT company,count(*),sum(applied) FROM directory_sources
+                WHERE company IN ({slots}) GROUP BY company""", ids)}
+        for item in items:
+            jobs, applied = counts.get(item["id"], (0, 0))
+            item.update(jobs=jobs, applied=applied if owner == 1 else 0)
     if ranked:
         for item in items:
             item["rating"] = scores.get(item["id"], company_score.empty())
@@ -91,15 +108,17 @@ def listing(db, owner, body):
 
 def detail(db, owner, company, internships=False):
     cid = company["id"]
-    events = [dict(r) for r in db.execute("""SELECT id,state,note,created FROM outreach_events
+    events = [dict(r) for r in db.execute("""SELECT id,state,note,created FROM directory_events
         WHERE owner=? AND company=? ORDER BY id DESC LIMIT 50""", (owner, cid))]
     domains = company_score.domains(db, company)
     sites = [item["url"] for item in domains]
     context, version = outreach_drafts.inputs(db, owner, company, internships)
     draft = outreach_drafts.latest(db, owner, cid, version)
-    jobs = [dict(r) for r in db.execute("""SELECT j.id,j.title,j.source FROM outreach_sources s
+    jobs = [dict(r) for r in db.execute("""SELECT j.id,j.title,j.source FROM directory_sources s
         JOIN jobs j ON s.job_id=j.id WHERE s.company=? ORDER BY j.created DESC LIMIT 10""", (cid,))]
-    return dict(id=cid, name=company["name"], website=company["website"], checked=company["checked"],
+    splits = [dict(r) for r in db.execute("""SELECT p.job_id,c.name,c.id FROM company_split p
+        JOIN outreach_companies c ON p.target=c.id WHERE p.original=?""", (cid,))]
+    return dict(id=cid, aliases=company_identity.aliases(db, cid), splits=splits, name=company["name"], website=company["website"], checked=company["checked"],
                 contacts=json.loads(company["contacts"]), candidates=sites, events=events, jobs=jobs,
                 external=[], domains=domains, rating=context["score"], draft=draft)
 
@@ -120,6 +139,18 @@ def handle(action, body):
         company = db.execute("SELECT * FROM outreach_companies WHERE id=?", (cid,)).fetchone()
         if not company:
             raise ValueError("Unknown company")
+        if action == "identity":
+            return company_identity.change(db, owner, cid, body)
+        if db.execute("SELECT 1 FROM company_alias WHERE alias=?", (cid,)).fetchone():
+            raise ValueError("Компания объединена. Обнови каталог.")
+        if action == "sources":
+            offset = body.get("offset", 0)
+            if type(offset) is not int or not 0 <= offset <= 10000000:
+                raise ValueError("Invalid offset")
+            return {"items": [dict(row) for row in db.execute("""SELECT j.id,j.title,j.source
+                FROM outreach_sources s JOIN jobs j ON s.job_id=j.id
+                WHERE s.company=? AND NOT EXISTS(SELECT 1 FROM company_split WHERE job_id=s.job_id)
+                ORDER BY j.created DESC,j.id LIMIT 11 OFFSET ?""", (cid, offset))]}
         if action == "detail":
             return detail(db, owner, company, internships)
         if action == "record":
@@ -127,12 +158,12 @@ def handle(action, body):
             if state not in STATES or not isinstance(note, str) or len(note) > 2000:
                 raise ValueError("Invalid status or note")
             db.execute("BEGIN IMMEDIATE")
-            last = db.execute("SELECT max(id) FROM outreach_events WHERE owner=? AND company=?",
+            last = db.execute("SELECT max(id) FROM directory_events WHERE owner=? AND company=?",
                               (owner, cid)).fetchone()[0] or 0
             if type(body.get("revision")) is not int or body["revision"] != last:
                 raise ValueError("История изменилась. Открой компанию заново.")
             if state == "contacted" and db.execute(
-                "SELECT 1 FROM outreach_events WHERE owner=? AND company=? AND state IN ('contacted','replied')",
+                "SELECT 1 FROM directory_events WHERE owner=? AND company=? AND state IN ('contacted','replied')",
                 (owner, cid)
             ).fetchone():
                 raise ValueError("Контакт уже зарегистрирован в этом профиле")

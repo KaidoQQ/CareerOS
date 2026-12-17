@@ -13,6 +13,7 @@ import keyring
 from . import core
 
 SEND = "https://www.googleapis.com/auth/gmail.send"
+METADATA = "https://www.googleapis.com/auth/gmail.metadata"
 TOKEN = "https://oauth2.googleapis.com/token"
 LOCK = threading.RLock()
 pending = {}
@@ -27,18 +28,18 @@ def client():
     return values
 
 
-def begin(owner, port):
+def begin(owner, port, metadata=False):
     state, verifier = secrets.token_urlsafe(32), secrets.token_urlsafe(64)
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
     redirect = f"http://127.0.0.1:{port}/oauth/google"
     query = dict(client_id=client()["client_id"], response_type="code", state=state,
-                 redirect_uri=redirect, scope="openid email " + SEND, access_type="offline",
+                 redirect_uri=redirect, scope="openid email " + SEND + (" " + METADATA if metadata else ""), access_type="offline",
                  prompt="consent select_account", code_challenge_method="S256", code_challenge=challenge)
     with LOCK:
         for old, entry in list(pending.items()):
             if entry[0] == owner or entry[3] < time.monotonic():
                 del pending[old]
-        pending[state] = owner, verifier, redirect, time.monotonic() + 600
+        pending[state] = owner, verifier, redirect, time.monotonic() + 600, metadata
     return {"url": "https://accounts.google.com/o/oauth2/v2/auth?" + urlencode(query)}
 
 
@@ -63,11 +64,13 @@ def finish(params):
         request = pending.pop(params.get("state", [""])[0], None)
         if not request or time.monotonic() >= request[3] or not params.get("code"):
             raise ValueError("Invalid OAuth callback")
-        owner, verifier, redirect, _ = request
+        owner, verifier, redirect, _, metadata = request
         data = exchange(grant_type="authorization_code", code=params["code"][0],
                         code_verifier=verifier, redirect_uri=redirect)
         if not data.get("refresh_token") or SEND not in data.get("scope", "").split():
             raise ValueError("Incomplete consent")
+        if metadata and METADATA not in data.get("scope", "").split():
+            raise ValueError("Missing metadata consent")
         sub, address = identity(data["access_token"])
         vault = secrets.token_hex(24)
         with core.connect() as db:
@@ -76,6 +79,8 @@ def finish(params):
                           (owner, sub, address)).fetchone():
                 raise ValueError("Already linked")
             db.execute("INSERT INTO gmail_accounts VALUES(?,?,?,?)", (owner, address, sub, vault))
+            if metadata:
+                db.execute("INSERT INTO gmail_metadata_access VALUES(?)", (vault,))
             keyring.set_password("JobStudio.Gmail", vault, data["refresh_token"])
 
 
@@ -107,4 +112,5 @@ def disconnect(owner, revoke):
                     raise ValueError("Отзыв не подтверждён. Проверь доступ в аккаунте Google.")
             if secret:
                 keyring.delete_password("JobStudio.Gmail", vault)
+            db.execute("DELETE FROM gmail_metadata_access WHERE vault=?", (vault,))
             db.execute("DELETE FROM gmail_accounts WHERE owner=?", (owner,))

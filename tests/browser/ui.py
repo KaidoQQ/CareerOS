@@ -86,15 +86,20 @@ def check_mail_review(page):
         if route.request.url.endswith("/approve"):
             approved.append(route.request.post_data_json)
             return route.fulfill(json={"ok": True})
+        if route.request.url.endswith("/preview"):
+            return route.fulfill(json={"data":"JVBERi0xLjQ="})
         assert route.request.url.endswith("/status")
         return route.fulfill(json={"address": "user@example.org", "items": [] if approved else [
             dict(id=42, name="Example", sender="user@example.org", recipient="jobs@example.org",
-                 state="review", subject="Internship", body="Test only")]})
+                 state="review", subject="Internship", body="Test only", filename="CV.pdf", size=1024, digest="a"*64)]})
     page.route("**/api/mail/*", fixture)
     page.get_by_text("Обновить Gmail", exact=True).click()
     send = page.locator(".mail-queue .primary")
     expect(page.locator(".mail-queue pre")).to_have_text("Test only")
     expect(send).to_be_disabled()
+    page.get_by_text("Проверить CV · CV.pdf").click()
+    expect(page.locator(".mail-queue iframe")).to_be_visible()
+    page.get_by_text("Закрыть просмотр").click()
     page.locator(".mail-queue input").check()
     page.once("dialog", lambda dialog: dialog.dismiss())
     send.click()
@@ -102,6 +107,7 @@ def check_mail_review(page):
     page.once("dialog", lambda dialog: dialog.accept())
     send.click()
     expect(page.locator(".mail-queue pre")).to_have_count(0)
+    assert approved[0]["attachments"] == {"42": "a"*64}
     assert len(approved) == 1 and approved[0]["ids"] == [42] and approved[0]["confirmed"] is True
 
 
