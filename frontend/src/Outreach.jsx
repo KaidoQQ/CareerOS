@@ -99,6 +99,7 @@ function Company({ data, owner, update, open, internships, sender, refresh }) {
     </div>}
     <p className="muted">Обновление заменит адреса во всех профилях.</p>
     <Field label="Сайт работодателя"><input placeholder="https://example.com" value={site} onChange={e => setSite(e.target.value)} /></Field>
+    <p className="muted">Можно вставить прямую HTTPS-ссылку на вакансию на сайте компании. Проверим её первой.</p>
     <Button disabled={busy || !site.trim()} icon="globe" onClick={() => save("scan", {website:site})}>Обновить контакты</Button>
     {data.checked && <p className="muted">{data.website} · {new Date(data.checked*1000).toLocaleDateString()} · Адресов найдено {data.contacts.length}</p>}
     {data.contacts.map(c => <p key={c.email}>{c.email} · <a href={c.source} target="_blank" rel="noreferrer">Источник ↗</a></p>)}

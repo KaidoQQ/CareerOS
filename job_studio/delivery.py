@@ -11,8 +11,6 @@ import httpx
 
 from . import backup, company_sites, core, mail_accounts, mail_cv, outreach_drafts, replies
 
-DAILY = 10
-BATCH = 5
 WORKER = threading.Lock()
 SCHEMA = (
     mail_accounts.SCHEMA, mail_cv.SCHEMA, *replies.SCHEMA,
@@ -22,6 +20,7 @@ SCHEMA = (
         id INTEGER PRIMARY KEY AUTOINCREMENT, owner INTEGER, company INTEGER, revision INTEGER,
         sender TEXT, recipient TEXT, subject TEXT, state TEXT, created REAL, attempted REAL,
         result TEXT DEFAULT '')""",
+    "CREATE INDEX IF NOT EXISTS mail_owner_page ON mail_queue(owner,id DESC)",
     "CREATE TABLE IF NOT EXISTS approved_cv(queue_id INTEGER PRIMARY KEY,digest TEXT NOT NULL)",
     """CREATE TRIGGER IF NOT EXISTS mail_cv_cleanup AFTER UPDATE OF state ON mail_queue
         WHEN NEW.state IN ('sent','unknown','cancelled','blocked')
@@ -90,19 +89,10 @@ def stage(db, owner, value):
     if db.execute("""SELECT 1 FROM mail_queue WHERE owner=? AND (company=? OR recipient=?)
             AND state NOT IN ('cancelled','blocked')""", (owner, cid, email)).fetchone():
         raise ValueError("Письмо этому работодателю или получателю уже есть в очереди или истории")
-    if db.execute("SELECT count(*) FROM mail_queue WHERE owner=? AND state='review'", (owner,)).fetchone()[0] >= 10:
-        raise ValueError("Сначала проверь подготовленные письма")
     key = db.execute("""INSERT INTO mail_queue(owner,company,revision,sender,recipient,subject,state,created)
         VALUES(?,?,?,?,?,?,'review',?)""", (owner,cid,revision,value["sender"],email,subject.strip(),time.time())).lastrowid
     mail_cv.stage(db, key, value.get("cv"))
-
-
-def check_limit(db, owner, sender, count):
-    used = db.execute("""SELECT count(*) FROM mail_queue WHERE (owner=? OR sender=?)
-        AND (state IN ('queued','sending') OR attempted>?)""",
-        (owner, sender, time.time()-86400)).fetchone()[0]
-    if used + count > DAILY:
-        raise ValueError("Лимит 10 писем за 24 часа")
+    return key
 
 
 def approve(db, owner, value):
@@ -110,11 +100,10 @@ def approve(db, owner, value):
     attachments = value.get("attachments", {})
     if not isinstance(attachments, dict) or any(not isinstance(v, str) for v in attachments.values()):
         raise ValueError("Invalid attachment confirmation")
-    if (value.get("confirmed") is not True or not isinstance(ids, list) or not 1 <= len(ids) <= BATCH
+    if (value.get("confirmed") is not True or not isinstance(ids, list) or not ids
             or any(type(i) is not int for i in ids) or len(set(ids)) != len(ids)):
-        raise ValueError("Подтверди от 1 до 5 разных писем")
+        raise ValueError("Выбери и подтверди разные письма")
     db.execute("BEGIN IMMEDIATE")
-    check_limit(db, owner, value["sender"], len(ids))
     for key in ids:
         row = db.execute("SELECT * FROM mail_queue WHERE id=? AND owner=? AND state='review'",
                          (key, owner)).fetchone()
@@ -203,7 +192,10 @@ def status(db, owner):
         FROM mail_queue q LEFT JOIN gmail_receipts r ON r.queue_id=q.id LEFT JOIN mail_cv cv ON cv.queue_id=q.id
         JOIN outreach_drafts d ON q.revision=d.revision AND q.owner=d.owner AND q.company=d.company
         JOIN outreach_companies c ON q.company=c.id WHERE q.owner=?
-        ORDER BY q.state IN ('review','queued','sending','unknown') DESC,q.id DESC LIMIT 50""", (owner,))
+        AND (q.state IN ('review','queued','sending','unknown') OR q.id IN (
+            SELECT id FROM mail_queue WHERE owner=? AND state NOT IN ('review','queued','sending','unknown')
+            ORDER BY id DESC LIMIT 50))
+        ORDER BY q.state IN ('review','queued','sending','unknown') DESC,q.id DESC""", (owner,owner))
     metadata = bool(user and db.execute("SELECT 1 FROM gmail_metadata_access WHERE vault=?",
                                         (user["vault"],)).fetchone())
     result = dict(address=user["address"] if user else "", items=[dict(r) for r in rows])
@@ -217,6 +209,11 @@ def handle(action, value, port):
     owner = value.get("owner")
     with core.connect() as db:
         install(db, owner)
+        if action == "enable-replies":
+            user = account(db, owner)
+            if not user or value.get("confirmed") is not True:
+                raise ValueError("Подтверди подключение метаданных для текущего Gmail")
+            return mail_accounts.begin(owner, port, metadata=True, upgrade=user)
         if action == "connect":
             if account(db, owner):
                 raise ValueError("Сначала отключи Gmail")

@@ -28,18 +28,20 @@ def client():
     return values
 
 
-def begin(owner, port, metadata=False):
+def begin(owner, port, metadata=False, upgrade=None):
     state, verifier = secrets.token_urlsafe(32), secrets.token_urlsafe(64)
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
     redirect = f"http://127.0.0.1:{port}/oauth/google"
     query = dict(client_id=client()["client_id"], response_type="code", state=state,
                  redirect_uri=redirect, scope="openid email " + SEND + (" " + METADATA if metadata else ""), access_type="offline",
                  prompt="consent select_account", code_challenge_method="S256", code_challenge=challenge)
+    if upgrade:
+        query["login_hint"] = upgrade["address"]
     with LOCK:
         for old, entry in list(pending.items()):
             if entry[0] == owner or entry[3] < time.monotonic():
                 del pending[old]
-        pending[state] = owner, verifier, redirect, time.monotonic() + 600, metadata
+        pending[state] = owner, verifier, redirect, time.monotonic() + 600, metadata, upgrade["vault"] if upgrade else None
     return {"url": "https://accounts.google.com/o/oauth2/v2/auth?" + urlencode(query)}
 
 
@@ -64,7 +66,7 @@ def finish(params):
         request = pending.pop(params.get("state", [""])[0], None)
         if not request or time.monotonic() >= request[3] or not params.get("code"):
             raise ValueError("Invalid OAuth callback")
-        owner, verifier, redirect, _, metadata = request
+        owner, verifier, redirect, _, metadata, upgrade = request
         data = exchange(grant_type="authorization_code", code=params["code"][0],
                         code_verifier=verifier, redirect_uri=redirect)
         if not data.get("refresh_token") or SEND not in data.get("scope", "").split():
@@ -75,6 +77,16 @@ def finish(params):
         vault = secrets.token_hex(24)
         with core.connect() as db:
             db.execute("BEGIN IMMEDIATE")
+            if upgrade:
+                linked = db.execute("""SELECT 1 FROM gmail_accounts
+                    WHERE owner=? AND vault=? AND subject=? AND address=?""",
+                    (owner, upgrade, sub, address)).fetchone()
+                if not metadata or not linked:
+                    raise ValueError("Google account mismatch")
+                # Keep the working credential until the callback has verified both scopes and identity.
+                db.execute("INSERT OR IGNORE INTO gmail_metadata_access VALUES(?)", (upgrade,))
+                keyring.set_password("JobStudio.Gmail", upgrade, data["refresh_token"])
+                return
             if db.execute("SELECT 1 FROM gmail_accounts WHERE owner=? OR subject=? OR address=?",
                           (owner, sub, address)).fetchone():
                 raise ValueError("Already linked")

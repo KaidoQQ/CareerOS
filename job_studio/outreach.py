@@ -58,7 +58,7 @@ def discover(db):
     return dict(total=total-db.execute("SELECT count(*) FROM company_alias").fetchone()[0], added=total-before, linked=linked)
 
 
-def listing(db, owner, body):
+def listing(db, owner, body, *, compact=False):
     offset, limit = body.get("offset", 0), body.get("limit", 20)
     query, state = body.get("query", ""), body.get("state", "")
     if (type(offset) is not int or not 0 <= offset <= 10000000 or type(limit) is not int
@@ -85,11 +85,16 @@ def listing(db, owner, body):
         db.execute("DELETE FROM temp.rating")
         db.executemany("INSERT INTO rating VALUES(?,?)", ((k, v["score"]) for k,v in scores.items()))
     order = "coalesce((SELECT score FROM rating WHERE id=c.id),0) DESC," if ranked else ""
-    rows = db.execute("""SELECT c.id,c.name,c.website,c.checked,c.contacts,
+    fields = ("c.id,substr(c.name,1,120) name,json_array_length(c.contacts) contacts"
+              if compact else "c.id,c.name,c.website,c.checked,c.contacts")
+    rows = db.execute("SELECT " + fields + """,
         coalesce(e.state,'new') AS state,coalesce(e.id,0) AS revision,
         coalesce(activity.contacted,0) AS contacted""" + sql +
         " ORDER BY " + order + " c.identity LIMIT ? OFFSET ?", (*args, limit, offset))
-    items = [{**dict(r), "contacts": len(json.loads(r["contacts"]))} for r in rows]
+    items = [dict(r) for r in rows]
+    if not compact:
+        for item in items:
+            item["contacts"] = len(json.loads(item["contacts"]))
     if items:
         ids = [item["id"] for item in items]
         slots = ",".join("?" for _ in ids)
@@ -101,7 +106,12 @@ def listing(db, owner, body):
             item.update(jobs=jobs, applied=applied if owner == 1 else 0)
     if ranked:
         for item in items:
-            item["rating"] = scores.get(item["id"], company_score.empty())
+            rating = scores.get(item["id"], company_score.empty())
+            item["rating"] = ({k: rating[k] for k in ("score", "allowed", "job_id") if k in rating}
+                              if compact else rating)
+    if compact:
+        end = offset + len(items)
+        return dict(total=total, items=items, next_offset=end if end < total else None)
     return dict(total=total, items=items, profiles=[dict(r) for r in db.execute(
         "SELECT id,name FROM review_profiles ORDER BY id")])
 
@@ -123,7 +133,7 @@ def detail(db, owner, company, internships=False):
                 external=[], domains=domains, rating=context["score"], draft=draft)
 
 
-def handle(action, body):
+def handle(action, body, *, compact=False):
     owner, cid = body.get("owner"), body.get("id")
     internships = body.get("internships", False)
     if type(internships) is not bool or type(body.get("ranked", False)) is not bool:
@@ -133,7 +143,7 @@ def handle(action, body):
         if action == "discover":
             return discover(db)
         if action == "list":
-            return listing(db, owner, body)
+            return listing(db, owner, body, compact=compact)
         if type(cid) is not int or not 0 < cid < 2**63:
             raise ValueError("Invalid company")
         company = db.execute("SELECT * FROM outreach_companies WHERE id=?", (cid,)).fetchone()
@@ -167,11 +177,16 @@ def handle(action, body):
                 (owner, cid)
             ).fetchone():
                 raise ValueError("Контакт уже зарегистрирован в этом профиле")
-            db.execute("INSERT INTO outreach_events(owner,company,state,note,created) VALUES(?,?,?,?,?)",
-                       (owner, cid, state, note.strip(), time.time()))
+            event = db.execute("INSERT INTO outreach_events(owner,company,state,note,created) VALUES(?,?,?,?,?)",
+                               (owner, cid, state, note.strip(), time.time()))
+            if compact:
+                return dict(id=cid, state=state, revision=event.lastrowid)
             return detail(db, owner, company, internships)
         if action == "scan":
-            root = company_sites.site(body.get("website"))
+            start = company_sites.public_page(body.get("website"))
+            root = company_sites.site(start)
+            postings = [r[0] for r in db.execute("""SELECT j.url FROM directory_sources s
+                JOIN jobs j ON s.job_id=j.id WHERE s.company=? ORDER BY j.created DESC LIMIT 20""", (cid,))]
         elif action not in ("draft", "analysis", "search-domains"):
             raise ValueError("Unknown directory action")
     if action == "search-domains":
@@ -180,7 +195,7 @@ def handle(action, body):
         return outreach_drafts.prepare(owner, company, body)
     if action == "analysis":
         return outreach_drafts.analyze(owner, company, internships)
-    contacts = company_sites.scan(root)
+    contacts = company_sites.scan(start, postings)
     with core.connect() as db:
         if not db.execute("""UPDATE outreach_companies SET website=?,contacts=?,checked=?
             WHERE id=? AND checked IS ?""", (root, json.dumps(contacts), time.time(), cid, company["checked"])).rowcount:

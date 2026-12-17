@@ -74,6 +74,10 @@ def attach_cv(page, element, path):
             page.remove_listener(event, callback)
 
 
+class OpeningBlocked(ValueError):
+    """Stop before a second opening click if the UI cannot be identified safely."""
+
+
 class PortalBot:
     name = "Generic ATS"
 
@@ -126,6 +130,74 @@ class PortalBot:
 
 class JustJoinBot(PortalBot):
     name = "Just Join IT"
+
+    def prepare(self, page, progress):
+        # The consent widget is injected asynchronously, often after DOMContentLoaded.
+        banner = page.locator("#cookiescript_injected_wrapper")
+        if not banner.is_visible():
+            return super().prepare(page, progress)
+        button = banner.locator("#cookiescript_reject")
+        if not button.count():
+            button = banner.get_by_text(re.compile(r"^(decline all|reject all|odrzuć wszystkie)$", re.I))
+        if button.count() != 1 or not button.is_visible():
+            raise OpeningBlocked("Just Join IT: проверь настройки cookies и нажми «Продолжить».")
+        progress("Just Join IT: отклоняю необязательные cookies")
+        button.click(timeout=2500)
+        banner.wait_for(state="hidden", timeout=3500)
+
+    def ready(self, page):
+        return super().ready(page) or bool(page.evaluate("""() =>
+            [...document.querySelectorAll('input[type=email]')].some(email => {
+                if (!email.getClientRects().length) return false;
+                for(let p=email.parentElement;p && p!==document.body;p=p.parentElement) {
+                    if (p.innerText.includes('You apply for') && p.querySelector('button')) return true;
+                }
+                return false;
+            })"""))
+
+    def opening_control(self, page, progress):
+        from playwright.sync_api import TimeoutError as PlaywrightTimeout
+
+        # Test actionability without clicking. Do not retry an actual click.
+        for _ in range(2):
+            self.prepare(page, progress)
+            if self.ready(page):
+                return None
+            controls = page.get_by_role("button", name=self.open_pattern).or_(
+                page.get_by_role("link", name=self.open_pattern))
+            count = controls.count()
+            for index in range(min(count, 4)):
+                item = controls.nth(index)
+                if not item.is_visible() or not item.is_enabled():
+                    continue
+                try:
+                    item.click(trial=True, timeout=1500)
+                except PlaywrightTimeout:
+                    if page.locator("#cookiescript_injected_wrapper").is_visible():
+                        break
+                    continue
+                if self.ready(page):
+                    return None
+                if item.evaluate("""e=>!!e.closest('form,dialog,[role=dialog],[aria-modal=true]')"""):
+                    raise OpeningBlocked("Just Join IT: кнопка внутри формы. Проверь её вручную.")
+                return item.element_handle(timeout=1500)
+            if not count:
+                page.wait_for_timeout(500)
+        raise OpeningBlocked("Just Join IT: кнопка Apply недоступна. Убери перекрывающее окно или открой анкету вручную.")
+
+    def open(self, page, progress):
+        item = self.opening_control(page, progress)
+        if item is None:
+            return True
+        previous = page.url
+        tabs = set(page.context.pages)
+        progress("Just Join IT: открываю анкету")
+        item.click(timeout=5000)
+        for _ in range(32):
+            if page.is_closed() or set(page.context.pages) - tabs or page.url != previous or self.ready(page):
+                return True
+            page.wait_for_timeout(250)
+        raise OpeningBlocked("Just Join IT: после Apply форма не появилась. Проверь вкладки и открой анкету вручную.")
 
 
 class NoFluffBot(PortalBot):

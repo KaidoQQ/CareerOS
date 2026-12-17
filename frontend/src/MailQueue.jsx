@@ -81,13 +81,13 @@ export default function MailQueue({owner,mail,setMail,epoch,refresh,update}) {
         setPreview({url,id:payload.id});
         return;
       }
-      if (action==="connect") window.open(result.url,"_blank","noopener,noreferrer");
+      if (action==="connect" || action==="enable-replies") window.open(result.url,"_blank","noopener,noreferrer");
       setPreview(null); setSelected([]); refresh(); update();
     } catch(e) {setError(e.message); refresh();}
     finally {setBusy(false);}
   }
   function approve() {
-    if (window.confirm("Отправить через " + mail.address + "?\n" + checked.map(r=>r.recipient+" — "+r.subject+" · "+(r.filename || "без CV")).join("\n")))
+    if (window.confirm("Отправить выбранные письма (" + checked.length + ") через " + mail.address + "?\n" + checked.map(r=>r.recipient+" — "+r.subject+" · "+(r.filename || "без CV")).join("\n")))
       act("approve",{ids:checked.map(r=>r.id),attachments:Object.fromEntries(
         checked.filter(r=>r.digest).map(r=>[r.id,r.digest])),confirmed:true,sender:mail.address});
   }
@@ -98,14 +98,17 @@ export default function MailQueue({owner,mail,setMail,epoch,refresh,update}) {
         <Button disabled={busy} onClick={()=>act("connect",{metadata:true})}>Подключить с проверкой ответов</Button></> :
         <><Button disabled={busy||active} onClick={()=>window.confirm("Удалить подключение в Job Studio?") && act("disconnect")}>Отключить</Button>
         <Button disabled={busy||active} onClick={()=>window.confirm("Отозвать доступ приложения в Google?") && act("revoke")}>Отозвать доступ</Button></>}
+      {mail.address && !mail.metadata && <Button disabled={busy||active}
+        onClick={()=>window.confirm("Google предоставит доступ к метаданным всего ящика. Job Studio запросит заголовки выбранных цепочек без текста писем и вложений. Продолжить?")
+          && act("enable-replies",{confirmed:true})}>Включить проверку ответов</Button>}
       <Button disabled={busy} onClick={()=>{setError(""); refresh();update();}}>Обновить Gmail</Button>
     </div>
     {!mail.address && <p className="muted">После входа в Google вернись сюда и нажми «Обновить Gmail».</p>}
     {notice && <p role="status">{notice}</p>}
-    {!mail.metadata && <p className="muted">Для проверки ответов подключи Gmail с доступом к метаданным. Если почта уже подключена, сначала отключи её.</p>}
+    {!mail.metadata && <p className="muted">Для проверки ответов подключи Gmail с доступом к метаданным. После подтверждения в Google нажми «Обновить Gmail». Действующее подключение сохраняется.</p>}
     {error && <p role="alert">{error}</p>}
     <details open={pending.length>0}><summary>Проверить письма · {pending.length}</summary>
-      <p>Проверь текст и выбранную версию CV. До 5 писем за раз и 10 за 24 часа.</p>
+      <p>Проверь текст и выбранную версию CV. Будут отправлены только выбранные письма.</p>
       {pending.map(r=><article key={r.id}>
         <strong>{r.sender} → {r.recipient}</strong><p>{r.name} · {r.subject}</p>
         <pre>{r.body}</pre>
@@ -123,7 +126,7 @@ export default function MailQueue({owner,mail,setMail,epoch,refresh,update}) {
         <div className="actions"><Button disabled={busy} onClick={()=>act("cancel",{id:r.id})}>Отменить</Button>
         <Button disabled={busy} onClick={()=>window.confirm("Исключить "+r.recipient+" для всех профилей?") && act("suppress",{recipient:r.recipient})}>Исключить адрес</Button></div>
       </article>)}
-      <Button className="primary" icon="send" disabled={busy || !checked.length || checked.length>5} onClick={approve}>Отправить выбранные · {checked.length}</Button>
+      <Button className="primary" icon="send" disabled={busy || !checked.length} onClick={approve}>Отправить выбранные · {checked.length}</Button>
     </details>
     <details open={active}><summary>История отправки · {mail.items.length-pending.length}</summary>
       {mail.items.filter(r=>r.state!=="review").map(r=><p key={r.id}>{r.recipient} · {names[r.state]} {r.result}

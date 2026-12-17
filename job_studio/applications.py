@@ -17,7 +17,7 @@ from .browser.forms import (
     FIELDS, SUCCESS, active_form, choice_id, fill_form, is_success, prepare_embedded_form,
 )
 from .form_answers import answer_for, normal
-from .site_bots import CVUploadError, bot_for, diagnostics
+from .site_bots import CVUploadError, OpeningBlocked, bot_for, diagnostics
 
 CONFIRMATION_SECONDS = 10
 
@@ -327,7 +327,7 @@ class ApplicationRunner:
             page = driver.page
             navigation_ok = True
 
-            from playwright.sync_api import Error as BrowserError
+            from playwright.sync_api import Error as BrowserError, TimeoutError as PlaywrightTimeout
 
             def check_navigation(response):
                 nonlocal navigation_ok
@@ -380,7 +380,12 @@ class ApplicationRunner:
                     self.pause("Sign in in the browser, then press Continue.", page)
                     continue
                 bot = bot_for(page.url)
-                bot.prepare(page, lambda message: self.update("opening", message, page))
+                try:
+                    bot.prepare(page, lambda message: self.update("opening", message, page))
+                except (OpeningBlocked, PlaywrightTimeout) as exc:
+                    self.pause(str(exc) if isinstance(exc, OpeningBlocked) else
+                               f"{bot.name}: окно cookies не закрылось. Проверь страницу.", page)
+                    continue
                 fields = page.locator(
                     "input[type=email]:visible,input[type=file],textarea:visible,[contenteditable=true]:visible"
                 )
@@ -392,17 +397,23 @@ class ApplicationRunner:
                     except Exception:
                         pass
                     if not bot.ready(page):
-                        if not bot.open(
-                            page, lambda message: self.update("opening", message, page)
-                        ):
+                        try:
+                            opened = bot.open(page, lambda message: self.update("opening", message, page))
+                        except (OpeningBlocked, PlaywrightTimeout) as exc:
+                            self.pause(str(exc) if isinstance(exc, OpeningBlocked) else
+                                       f"{bot.name}: превышено время открытия. Проверь форму и вкладки.", page)
+                            opened = True
+                        if not opened:
                             self.pause(
                                 "Не найдена форма отклика. Диагностика элементов доступна через MCP.",
                                 page,
                             )
                             continue
-                        pages = page.context.pages
-                        if pages[-1] != page:
+                        pages = [p for p in page.context.pages if not p.is_closed()]
+                        if pages and pages[-1] != page:
                             page = pages[-1]
+                            page.set_default_timeout(5000)
+                            page.wait_for_load_state("domcontentloaded", timeout=30000)
                         continue
                 self.update(
                     "filling", "Filling confirmed profile data and attaching CV", page

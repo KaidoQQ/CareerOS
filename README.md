@@ -129,7 +129,7 @@ For agents, start with `list_search_profiles` and `search_vacancies(owner)`. To 
 
 Open **Outreach** and select **Собрать из вакансий** to import saved employers. Repeat after new searches or applications. Spacing and case differences are normalized. Employers with identical names initially share a card. Open **Объединить или разделить компании** to group aliases or move a job to its own card. Changes apply across profiles and survive reimport. Undo from the original card. Each profile keeps its history. The primary card supplies contacts and drafts while grouped. Check the linked jobs before using the card. Only the primary profile has historical vacancy application flags. Gmail sends only explicitly approved messages. Reply checks are optional and limited to known threads.
 
-Select the local profile, search by name or status and open a company. Review candidate domains from job descriptions or use the external search link. Confirm the employer site before updating shared contacts. Scans start at the HTTPS root, visit up to five pages, and retain published same-domain role addresses and source links. Dynamic sites and external recruiting domains can return no results. A successful scan replaces the shared results, even if empty.
+Select the local profile, search by name or status and open a company. Review candidate domains from job descriptions or use the external search link. Confirm the employer site before updating shared contacts. You can paste an exact HTTPS job URL. Studio checks that path first, prioritizes known posting paths on the same host and follows relevant links within a five-page budget. It removes query parameters and fragments and keeps published same-domain role addresses with source links. Dynamic sites and external recruiting domains can return no results. A successful scan replaces the shared results, even if empty.
 
 The directory and public contacts are shared. Profile notes and statuses are filtered by owner. The selector is for trusted users of one local installation. Anyone with workspace access can switch profiles. Use separate installations for confidentiality. Local snapshots also contain outreach data.
 
@@ -146,9 +146,9 @@ The company card shows domain evidence from saved postings. Review brand matches
 3. For Gmail, enable Gmail API in your Google Cloud project, configure the OAuth consent screen and add your account as a test user if applicable. Create a [Desktop app OAuth client](https://developers.google.com/identity/protocols/oauth2/native-app). Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET. Restart Studio. The browser callback uses the running Studio loopback port, one-time state and PKCE. Use a secure OS keyring. The requested scopes are openid, email and [gmail.send](https://developers.google.com/workspace/gmail/api/auth/scopes).
 4. Select the correct profile, click **Подключить Gmail**, complete Google consent and click **Обновить Gmail**. Allow the Google tab if the browser blocks it. One Google address can belong to one local profile. Disconnect removes the local refresh token. Revoke additionally requests Google revocation. Protect the entire local session. Anyone with access to the Studio token can operate its API. Use separate installations for untrusted users.
 5. Scan the verified company site, save a signed draft, choose a published recipient and enter a subject. Add the saved version to review. Check the exact sender, recipient and body for each item. Only checked items enter the final confirmation. Optionally choose a PDF up to 2 MiB before staging. Preview or download the queued copy to check its contents. Approval pins the SHA-256 digest. Cancel and stage again to change it. SQLite holds the selected bytes until a terminal state, so protect backups. Check prior correspondence manually.
-6. Send in groups of up to five. Studio limits reservations and attempts to ten per rolling 24 hours per sender or profile. These are local safeguards. Cancellation is available before the send starts. Suppression excludes an address across profiles. Sent means Gmail returned a message ID. It does not prove delivery. If uncertain, inspect Sent manually. Studio never replays an unknown send. After restart pending authorizations revert to review. Reconcile Gmail history as well as application history after restoring a backup.
+6. Choose the exact messages to approve. Studio imposes no daily, batch or review count cap. All pending and uncertain items remain visible alongside the last 50 completed items. Gmail provider limits still apply. Cancellation is available before the send starts. Suppression excludes an address across profiles. Sent means Gmail returned a message ID. It does not prove delivery. If uncertain, inspect Sent manually. Studio never replays an unknown send. After restart pending authorizations revert to review. Reconcile Gmail history as well as application history after restoring a backup.
 
-7. For optional reply checks, select **Подключить с проверкой ответов** during connection. Existing send-only profiles need to disconnect and reconnect for the additional `gmail.metadata` scope. In the sent history, click **Проверить ответы**. Studio requests headers for that Gmail thread only. Header-based classification can miss automated messages or bounces in separate threads. Review uncertain results in Gmail. No background inbox polling.
+7. For optional reply checks, select **Подключить с проверкой ответов** during connection. For an existing send-only account, use **Включить проверку ответов** and then **Обновить Gmail**. Google grants `gmail.metadata` across the mailbox. The existing connection stays in place if confirmation fails or Google returns a different account. In the sent history, click **Проверить ответы**. Studio requests headers for that Gmail thread only. Header-based classification can miss automated messages or bounces in separate threads. Review uncertain results in Gmail. No background inbox polling.
 
 The OS vault is not backed up with SQLite. Drafts, addresses, review decisions and message IDs are local data. The optional integrations are covered by offline tests with simulated responses.
 
@@ -158,7 +158,7 @@ Restart Studio and reconnect MCP after updating. See the [tool contracts and con
 
 Only start a batch when the user has authorized every employer. The primary profile and prepared letters are used. Each submission can send personal data.
 
-1. Call `start_application_batch(ids=["id-a", "id-b"])` with 1–50 distinct saved IDs. Keep the returned `operation`. The first request fixes the order. The same set in any order retrieves the original operation, including after a restart.
+1. Call `start_application_batch(ids=["id-a", "id-b"])` with a nonempty selection of distinct saved IDs. Studio has no application count cap. The local API still enforces a 200,000-byte request size limit. Keep the returned `operation`. The first request fixes the order. The same set in any order retrieves the original operation, including after a restart.
 2. Use `application_batch_status(operation)` for counts and ordered outcomes. Set `details=True` for attempt IDs and messages. Handle questions through the current single-application tools. A blocked position never started. Verify uncertain outcomes separately.
 3. Use `control_application_batch(operation, "pause")` to stop after the current form. Use `"resume"` only for authorized pending positions when `resume_required` is true. Only one batch runs at once. A different selection created while busy stays paused. A restart does not resume automatically. Previously claimed positions are never replayed.
 
@@ -191,6 +191,14 @@ args = ['C:\Projects\job-studio-web\job_studio\mcp_entry.py']
 
 MCP uses stdio and finds the active web server through the local `endpoint.json` file. Both processes must use the same data directory.
 
+If tools are missing after an update, restart Studio and reconnect your MCP client. From the project root, run `python -m job_studio.mcp_client` to check the tools advertised by a fresh copy. This checks discovery only. To exercise the running server from a shell, pipe UTF-8 JSON with your profile ID to one of the 13 Outreach tools. For example, in PowerShell run the following command.
+
+```powershell
+'{"owner":1,"limit":5}' | python -m job_studio.mcp_client outreach_queue_status -
+```
+
+The client opens a fresh stdio session per command. Use a persistent MCP connection for repeated calls. Keep diagnostic output private because it can include a message body or contact details.
+
 ## MCP tool reference
 
 Start with a compact list. Fetch details only for selected IDs. Save the job ID and event cursor so another agent can resume without rereading the entire history.
@@ -219,6 +227,30 @@ Start with a compact list. Fetch details only for selected IDs. Save the job ID 
 | `pending_application_recovery` | List interrupted attempts and those awaiting verification. |
 | `resolve_application` | Record a verified `submitted` or `not_sent` result for a job ID and attempt ID without resubmitting. |
 | `recent_events` | Read up to 50 events after a cursor. Set `wait_seconds` to 0–30 seconds. The default is 0. |
+| `start_application_batch` | Start an explicitly authorized set of individual vacancy IDs. |
+| `application_batch_status` | Check the operation and ordered outcomes. |
+| `control_application_batch` | Pause or resume pending positions. |
+| `manual_stop_ranking` | See which platforms required the most manual steps. |
+
+### Outreach tools
+
+Pass the numeric profile `owner` on every call. Supply `authorized=true` only with the user's permission for the specific external request. Staging a message leaves it in review. Only the Studio interface offers final approval.
+
+| Tool | When to use it |
+|---|---|
+| `discover_companies` | Import employers from saved vacancies locally. |
+| `list_companies` | Check contact history and application flags. Continue with `next_offset` as `offset`. |
+| `score_companies` | Rank locally with the same filters and optional internship preference. |
+| `company_detail` | Inspect an employer's domain evidence, contacts, score reasons, latest draft and activity. |
+| `find_company_contacts` | With permission, scan a verified public site and replace shared contacts. |
+| `analyze_company` | With permission, request AI advice for the selected posting and profile. |
+| `prepare_outreach_draft` | Create or edit a versioned draft. AI mode requires permission. |
+| `record_company_activity` | Record verified activity with the current revision. |
+| `outreach_cv_info` | Read filename, size and digest of profile 1's configured PDF. Other profiles select files in Studio. |
+| `stage_outreach_email` | Queue an exact saved revision for review. Pass `cv_digest` to include that PDF. A changed file is rejected. |
+| `outreach_queue_status` | Read status and next action for up to 50 items. Pass `next_before_id` as `before_id` for older entries. |
+| `outreach_diagnostics` | Inspect a single letter, receipt and reply counts without attachment bytes. |
+| `check_outreach_replies` | With permission, check headers of one known Gmail conversation. Repeated checks deduplicate messages. |
 
 ### Wait for events
 
@@ -319,12 +351,13 @@ python -m tests.browser.ui
 python -m tests.browser.applications
 python -m tests.browser.worker
 python -m benchmarks.m0
+python -m benchmarks.outreach
 python -m benchmarks.list_pages
 ```
 
 The offline workflow check uses a temporary database and a fixed provider. The UI test covers navigation, profile settings, and letter editing. The browser suites exercise local application forms, process cleanup, and recovery after interruptions. M0 runs a synthetic MCP workload with fixed provider responses.
 
-On pushes and pull requests, GitHub Actions runs Python and MCP tests, rebuilds React, checks that the bundle matches the committed version, and runs the browser suites and M0. Open the failed step in the **Actions** tab for details.
+On pushes and pull requests, GitHub Actions runs Python and MCP tests, rebuilds React, checks that the bundle matches the committed version, and runs the browser suites, M0 and the [Outreach JSON size checks](docs/OUTREACH_TASKS.md#c13-measurements). Open the failed step in the **Actions** tab for details.
 
 ## License
 

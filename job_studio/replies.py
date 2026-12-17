@@ -34,7 +34,11 @@ def classify(message, sender):
     return "reply"
 
 
-def check(owner, key):
+def outcomes(db, key):
+    return dict(db.execute("SELECT kind,count(*) FROM mail_replies WHERE queue_id=? GROUP BY kind", (key,)))
+
+
+def check(owner, key, *, include_outcomes=False):
     with mail_accounts.LOCK:
         with core.connect() as db:
             row = db.execute("""SELECT a.*,q.company,r.thread_id,r.message_id
@@ -69,4 +73,7 @@ def check(owner, key):
                 if new and kind == "reply":
                     db.execute("""INSERT INTO outreach_events(owner,company,state,note,created)
                         VALUES(?,?,'replied',?,?)""", (owner, row["company"], f"Gmail · #{key}", time.time()))
-        return {"added": added}
+            result = {"added": added}
+            if include_outcomes:
+                result["outcomes"] = outcomes(db, key)
+            return result
