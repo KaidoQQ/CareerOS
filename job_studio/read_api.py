@@ -1,6 +1,7 @@
 """Small read models shared by the HTTP endpoints used by MCP clients."""
 
 import time
+import threading
 
 from datetime import datetime, timedelta, timezone
 
@@ -105,10 +106,28 @@ def _event_page(after_id, limit):
     return result
 
 
+class SubscriptionLimit(ValueError):
+    pass
+
+
+_waiters = threading.BoundedSemaphore(32)
+
+
 def events(after_id=0, limit=20, wait_seconds=0):
     _limit(limit)
     if after_id < 0 or not 0 <= wait_seconds <= 30:
         raise ValueError("Use after_id >= 0 and wait_seconds 0..30")
+    if not wait_seconds:
+        return _event_page(after_id, limit)
+    if not _waiters.acquire(blocking=False):
+        raise SubscriptionLimit("Too many waiting subscribers. Resume with the same cursor.")
+    try:
+        return _wait_page(after_id, limit, wait_seconds)
+    finally:
+        _waiters.release()
+
+
+def _wait_page(after_id, limit, wait_seconds):
     deadline = time.monotonic() + wait_seconds
     while True:
         with EVENTS_COMMITTED:

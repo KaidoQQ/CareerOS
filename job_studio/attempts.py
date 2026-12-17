@@ -96,6 +96,9 @@ def _import_legacy(db, row):
 
 
 def create_attempt(job_id, owner=1):
+    from .backup import HOLD
+    if (core.DATA / HOLD).exists():
+        raise ValueError("После восстановления сверьте отправленные отклики и снимите блокировку.")
     if type(owner) is not int or owner != 1:
         raise ValueError("Submission is supported only for the primary applicant")
     with core.connect() as db:
@@ -173,6 +176,18 @@ def interrupt_attempt(job_id, attempt_id, reason):
     _notify()
     telemetry.attempt_stage(job_id, attempt_id, state)
     return state
+
+
+def prune_events(days=30):
+    """Trim only old detail rows outside the reconnect window, never outcomes."""
+    if type(days) is not int or days < 1:
+        raise ValueError("Retention must be at least one day")
+    with core.connect() as db:
+        if not _exists(db, "application_events"):
+            return 0
+        return db.execute("""DELETE FROM application_events WHERE created < ? AND id <
+            (SELECT min(id) FROM (SELECT id FROM application_events ORDER BY id DESC LIMIT ?))""",
+            (time.time() - days * 86400, EVENT_WINDOW)).rowcount
 
 
 def recover_interrupted_submissions():

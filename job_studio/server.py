@@ -156,6 +156,8 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     return self.reply({"error": "Not found"}, 404)
                 self.reply(payload)
+            except read_api.SubscriptionLimit as exc:
+                self.reply({"error": str(exc)}, 429)
             except list_pages.StaleCursor as exc:
                 self.reply({"error": str(exc), "code": "stale_cursor"}, 409)
             except filter_review.MissingProfile as exc:
@@ -324,9 +326,15 @@ class Handler(BaseHTTPRequestHandler):
             self.reply({"error": type(exc).__name__ + ": operation failed"}, 500)
 
 
+class StudioServer(ThreadingHTTPServer):
+    request_queue_size = 64
+
+
 def serve():
+    from . import backup
     recover_interrupted_submissions()
-    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    backup.schedule(DATA)
+    server = StudioServer(("127.0.0.1", 0), Handler)
     url = f"http://127.0.0.1:{server.server_port}"
     DATA.mkdir(parents=True, exist_ok=True)
     endpoint = DATA / "endpoint.json"
