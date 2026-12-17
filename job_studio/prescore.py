@@ -1,6 +1,8 @@
 """On-demand Career-Ops advisory. Only the local subprocess sees the profile."""
 
 import json
+import threading
+from functools import lru_cache
 import re
 import subprocess
 from pathlib import Path
@@ -34,7 +36,18 @@ def scored_deferral(job, result):
     return None
 
 
-def read_pdf_text(cv_path):
+_pdf_lock = threading.Lock()
+
+
+def read_pdf_text(cv_path, owner=1):
+    path = Path(cv_path).resolve()
+    with _pdf_lock:
+        meta = path.stat()
+        return _extract(owner, path, meta.st_ino, meta.st_size, meta.st_mtime_ns, meta.st_ctime_ns)
+
+
+@lru_cache(maxsize=12)
+def _extract(owner, cv_path, inode, size, modified, created):
     from pypdf import PdfReader
     if Path(cv_path).suffix.lower() != ".pdf":
         raise ValueError("Unsupported CV type")
@@ -42,7 +55,7 @@ def read_pdf_text(cv_path):
         return "\n".join(page.extract_text() or "" for page in PdfReader(stream).pages[:10])
 
 
-def score_vacancy(job_id, cfg=None, saved_cv=""):
+def score_vacancy(job_id, cfg=None, saved_cv="", *, owner=1, revision=0):
     with core.connect() as db:
         job = db.execute(
             "SELECT title, company, description FROM jobs WHERE id = ?", (job_id,)
@@ -50,16 +63,21 @@ def score_vacancy(job_id, cfg=None, saved_cv=""):
     if job is None:
         raise ValueError("Vacancy not found")
 
-    inputs, notes = scoring_inputs(cfg or core.settings(), cv_path="" if saved_cv else cfg["cv_path"] if cfg else None)
+    inputs, notes = scoring_inputs(cfg or core.settings(), owner=owner, cv_path="" if saved_cv else cfg["cv_path"] if cfg else None)
     if saved_cv:
         inputs["cvText"] = (inputs["cvText"] + "\n" + saved_cv)[:56000]
         notes = [note for note in notes if note != "missing_experience"]
-    result = score_job(job, inputs)
+    result = _advisory(owner, revision, job_id, json.dumps(_vacancy(job)), json.dumps(inputs, sort_keys=True))
     return {"job_id": job_id, "mode": "advisory", "score": result["score"],
             "signals": result["signals"], "notes": notes}
 
 
-def scoring_inputs(cfg, *, enable_gate=False, cv_path=None):
+@lru_cache(maxsize=64)
+def _advisory(owner, revision, job_id, vacancy, inputs):
+    return _score({**json.loads(inputs), **json.loads(vacancy)})
+
+
+def scoring_inputs(cfg, *, enable_gate=False, cv_path=None, owner=1):
     """Read one profile snapshot, including at most one PDF read per bulk run."""
     roles = [role.strip() for role in cfg["prescore_roles"].split(",") if role.strip()]
     profile = {"target_roles": {"primary": roles}}
@@ -74,7 +92,7 @@ def scoring_inputs(cfg, *, enable_gate=False, cv_path=None):
     notes = []
     if cv_path:
         try:
-            extracted = read_pdf_text(cv_path)
+            extracted = read_pdf_text(cv_path, owner)
             if extracted.strip():
                 cv_text += "\n" + extracted[:16000]
             else:

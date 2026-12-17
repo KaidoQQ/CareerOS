@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
-from . import job_history, linkedin, workplace
+from . import operations, job_history, linkedin, workplace
 from .vacancy_identity import canonical, normalize_date
 
 
@@ -26,6 +26,8 @@ def connect(data_dir):
             job_history.install(db)
         if not db.execute("SELECT 1 FROM sqlite_master WHERE name='jobs_profile_date'").fetchone():
             install_search(db)
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE name='clear_operations'").fetchone():
+            operations.install(db)
         with db:
             yield db
     finally:
@@ -184,12 +186,20 @@ def _upsert(db, job):
     return key, cur.rowcount > 0
 
 
-DRAFT_ELIGIBLE = f"status='new' AND draft='' AND {OPEN_DEADLINE}"
+DRAFT_ELIGIBLE = f"""status='new' AND draft='' AND {OPEN_DEADLINE}
+    AND NOT EXISTS (SELECT 1 FROM draft_retry r WHERE r.job_id=jobs.id
+                    AND r.next_attempt_at>CAST(strftime('%s','now') AS INTEGER))"""
+
+
+def _eligible(db):
+    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='applications'").fetchone():
+        return DRAFT_ELIGIBLE + " AND NOT EXISTS (SELECT 1 FROM applications a WHERE a.job_id=jobs.id)"
+    return DRAFT_ELIGIBLE
 
 
 def draft_ids(db, limit):
     rows = db.execute(
-        f"SELECT id FROM jobs WHERE {DRAFT_ELIGIBLE} ORDER BY {NEWEST_ORDER}, id LIMIT ?",
+        f"SELECT id FROM jobs WHERE {_eligible(db)} ORDER BY {NEWEST_ORDER}, id LIMIT ?",
         (limit,),
     )
     return [row[0] for row in rows]
@@ -197,22 +207,25 @@ def draft_ids(db, limit):
 
 def draft_candidate(db, job_id):
     return db.execute(
-        f"SELECT * FROM jobs WHERE id=? AND {DRAFT_ELIGIBLE}", (job_id,)
+        f"SELECT * FROM jobs WHERE id=? AND {_eligible(db)}", (job_id,)
     ).fetchone()
 
 
-def save_generated_draft(db, job_id, draft):
+def save_generated_draft(db, job_id, draft, revision=None):
     # Recheck after the model call so a manual draft or closed job wins the race.
-    db.execute(
-        f"UPDATE jobs SET draft=?,status='draft',error='' WHERE id=? AND {DRAFT_ELIGIBLE}",
-        (draft, job_id),
-    )
+    saved = db.execute(
+        f"""UPDATE jobs SET draft=?,status='draft',error='' WHERE id=? AND {_eligible(db)}
+            AND (? IS NULL OR revision=?)""", (draft, job_id, revision, revision))
+    if saved.rowcount:
+        db.execute("DELETE FROM draft_retry WHERE job_id=?", (job_id,))
+    return saved.rowcount
 
 
 def save_draft_error(db, job_id, message):
-    db.execute(
-        f"UPDATE jobs SET error=? WHERE id=? AND {DRAFT_ELIGIBLE}", (message, job_id)
-    )
+    changed = db.execute(
+        f"UPDATE jobs SET error=? WHERE id=? AND {_eligible(db)}", (message, job_id))
+    if changed.rowcount:
+        db.execute("INSERT OR REPLACE INTO draft_retry VALUES (?,CAST(strftime('%s','now') AS INTEGER)+120)", (job_id,))
 
 
 def needs_details(db, url):

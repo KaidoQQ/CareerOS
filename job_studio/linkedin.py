@@ -6,6 +6,8 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from bs4 import BeautifulSoup
 
+from . import network
+
 SOURCE = "LinkedIn"
 BASE = "https://www.linkedin.com"
 DEFAULT_SEARCH = BASE + "/jobs/search/?keywords=Backend&location=Poland&f_E=1%2C2&f_TPR=r604800&sortBy=DD"
@@ -63,8 +65,7 @@ class PublicRedirect(HTTPRedirectHandler):
 def _page(url):
     request = Request(url, headers={"User-Agent": "JobStudio/1.0", "Accept": "text/html"})
     try:
-        with build_opener(PublicRedirect()).open(request, timeout=20) as response:
-            html = response.read(4_000_001)
+        html = network.get(request, build_opener(PublicRedirect()).open, 4_000_001)
     except HTTPError as exc:
         if exc.code in (401, 403, 429, 999):
             raise ValueError(f"LinkedIn ограничил публичный доступ (HTTP {exc.code}). Попробуй позже.") from exc

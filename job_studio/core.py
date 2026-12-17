@@ -9,6 +9,7 @@ import logging
 import os
 import re
 import threading
+import time
 import tempfile
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlsplit
@@ -173,7 +174,14 @@ def _generate(job, cfg):
     if linkedin.is_linkedin(job.get("url", "")) and not job["description"].strip():
         parsed = linkedin.detail(job["url"])
         put(parsed)
-        job = {**job, **parsed}
+        if job.get("id"):
+            with connect() as db:
+                current = vacancy_store.draft_candidate(db, job["id"])
+            if not current:
+                raise ValueError("Vacancy no longer eligible")
+            job.update(dict(current))
+        else:
+            job = {**job, **parsed}
     prompt = (
         "Write a concise first-person application letter in the language of the vacancy. "
         "Use only facts in PROFILE. Never invent skills, employment, degrees or achievements. "
@@ -186,7 +194,7 @@ def _generate(job, cfg):
         + job["description"][:18000]
     )
     models = [(name, model_name(name)) for name in providers.provider_order(cfg)] if job.get("id") else []
-    return job_history.letter(job, prompt, models, connect=connect,
+    return job_history.letter(job, prompt, models, connect=connect, owner=cfg.get('owner', 1),
                               generate=lambda: complete_prompt(prompt, cfg))
 
 
@@ -249,9 +257,9 @@ class Runner:
                 from .filter_review import matching_jobs
                 ids = [j["id"] for j in matching_jobs(db, search_profile, status="new")]
             else:
-                ids = vacancy_store.draft_ids(db, -1 if inputs is not None else cfg["limit"])
+                ids = vacancy_store.draft_ids(db, -1 if inputs is not None else cfg["limit"] + 3)
         generated = 0
-        deferred = 0
+        deferred = failures = 0
         for job_id in ids:
             if self.stop.is_set() or generated >= cfg["limit"]:
                 break
@@ -275,24 +283,31 @@ class Runner:
             self.log("Drafting: " + job["title"])
             try:
                 draft = generate(job, cfg)
-                generated += 1
+                failures = 0
                 with connect() as db:
-                    vacancy_store.save_generated_draft(db, job_id, draft)
+                    generated += vacancy_store.save_generated_draft(db, job_id, draft, job["revision"])
             except Exception as exc:
                 with connect() as db:
                     vacancy_store.save_draft_error(db, job_id, str(exc))
-                self.log("Generation paused: " + str(exc))
-                break
+                self.state["partial"] = True
+                self.log("Generation deferred: " + type(exc).__name__)
+                failures += 1
+                if failures >= 3 or "cooling down" in str(exc):
+                    break
+                continue
             self.stop.wait(1)
         if deferred:
             self.log(f"Career-Ops: deferred {deferred} bulk letters")
 
     def _collect_feed(self, source, feed, matches, limit, upwork):
         matched = [job for job in feed if matches(job["title"])]
+        available = len(matched)
+        duplicates = 0
         count = 0
         if linkedin.is_linkedin(source["url"]):
             with connect() as db:
                 matched = [j for j in matched if not job_at_url(db, j["url"])]
+            duplicates = available - len(matched)
             # When dates tie, insert the newest result last for discovery ordering.
             matched = list(reversed(matched[:limit]))
         if upwork:
@@ -303,8 +318,11 @@ class Runner:
                     if self.stop.is_set() or len(unique) >= limit:
                         break
                     url = canonical(item["url"])
-                    if urlsplit(url).hostname in ("upwork.com", "www.upwork.com") and not job_at_url(db, url):
-                        unique.setdefault(url, item)
+                    if urlsplit(url).hostname in ("upwork.com", "www.upwork.com"):
+                        if url in unique or job_at_url(db, url):
+                            duplicates += 1
+                        else:
+                            unique[url] = item
             matched = list(unique.values())
         batch = matched[:limit]
         if upwork:
@@ -314,9 +332,12 @@ class Runner:
                 try:
                     count += put(detail(job["url"], job["title"], source["name"], stop=self.stop))
                 except Exception as exc:
+                    self.state["partial"] = self.source_partial = True
                     self.log("Could not read Upwork vacancy: " + type(exc).__name__)
         else:
-            count = sum(added for _, added in put_many(batch, self.stop))
+            writes = put_many(batch, self.stop)
+            count = sum(added for _, added in writes)
+            duplicates += len(writes) - count
         self.log(
             source["name"]
             + ": "
@@ -324,7 +345,10 @@ class Runner:
             + " new jobs from public feed"
         )
 
+        return count, duplicates
+
     def _collect_links(self, source, matches, limit):
+        added = duplicates = 0
         doc = fetch(newest_source_url(source["url"]))
         seen = set()
         for href, title in doc.links:
@@ -341,10 +365,14 @@ class Runner:
                 break
             with connect() as db:
                 if not vacancy_store.needs_details(db, url):
+                    duplicates += 1
                     continue
             try:
-                put(detail(url, title, source["name"]))
+                inserted = put(detail(url, title, source["name"]))
+                added += inserted
+                duplicates += not inserted
             except Exception as exc:
+                self.state["partial"] = self.source_partial = True
                 self.log("Could not read vacancy: " + type(exc).__name__)
             self.stop.wait(0.7)
         self.log(
@@ -359,7 +387,10 @@ class Runner:
             )
         )
 
+        return added, duplicates
+
     def run(self, drafts, search_profile=None):
+        self.state.update(sources=[], partial=False)
         try:
             cfg = settings()
             if search_profile:
@@ -374,32 +405,43 @@ class Runner:
                 if self.stop.is_set():
                     break
                 if not isinstance(source, dict) or not source.get("name") or not source.get("url"):
+                    self.state["partial"] = True
                     self.log("Skipping invalid source")
                     continue
                 if not source.get("enabled", True):
                     continue
+                self.source_partial = False
+                started = time.monotonic()
+                report = dict(name=source["name"], status="failed", added=0, duplicates=0)
                 try:
                     self.log("Collecting " + source["name"])
                     with telemetry.operation("search"):
                         upwork = urlsplit(source["url"]).hostname in ("upwork.com", "www.upwork.com")
                         feed = public_feed(source, stop=self.stop) if upwork else public_feed(source)
                     if feed is not None:
-                        self._collect_feed(source, feed, matches, cfg["limit"], upwork)
-                        continue
-                    self._collect_links(source, matches, cfg["limit"])
+                        counts = self._collect_feed(source, feed, matches, cfg["limit"], upwork)
+                    else:
+                        counts = self._collect_links(source, matches, cfg["limit"])
+                    report.update(status="stopped" if self.stop.is_set() else "partial" if self.source_partial else "done",
+                                  added=counts[0], duplicates=counts[1])
                 except ValueError as exc:
                     self.log(source["name"] + ": " + (str(exc) if linkedin.is_linkedin(source["url"]) else "invalid source data"))
                 except Exception as exc:
                     self.log(
                         source["name"] + ": " + type(exc).__name__ + " — source skipped"
                     )
+                finally:
+                    if report["status"] == "failed":
+                        self.state["partial"] = True
+                    report["duration_ms"] = round((time.monotonic() - started) * 1000)
+                    self.state["sources"] = [*self.state["sources"], report]
             if drafts:
                 if search_profile is None:
                     self.draft_new(cfg)
                 else:
                     self.draft_new(cfg, search_profile=search_profile)
             self.log(
-                "Stopped" if self.stop.is_set() else "Run complete — review your drafts"
+                "Stopped" if self.stop.is_set() else "Частично выполнено" if self.state["partial"] else "Run complete — review your drafts"
             )
         except Exception as exc:
             self.log("Collection failed: " + type(exc).__name__)

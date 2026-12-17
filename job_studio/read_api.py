@@ -150,6 +150,10 @@ def status(run, application, parse_plus):
                     application = {**application, **{k: last[k] for k in ("job_id", "message", "url")}}
         current = attempts.current_for_job(db, last["job_id"]) if last else None
         recovery = attempts.recovery_page(db)
+        generation = [dict(row) for row in db.execute("""
+            SELECT job_id,kind,CASE WHEN stage='generating' AND lease_until<=CAST(strftime('%s','now') AS INTEGER)
+                   THEN 'interrupted' ELSE stage END AS stage
+            FROM ai_operations WHERE stage!='done' ORDER BY updated DESC LIMIT 3""")]
     outcome = last["state"] if last else None
     questions = application.get("questions", []) if application["waiting"] else []
     if application["waiting"]:
@@ -170,9 +174,11 @@ def status(run, application, parse_plus):
         next_action=action,
     )
     return {
-        "run": {"running": run["running"], "message": run["message"][:240]},
+        "run": {"running": run["running"], "message": run["message"][:240],
+                "partial": run.get("partial", False), "sources": run.get("sources", [])[:20]},
         "application": app,
         "recovery": recovery,
+        "generation": generation,
         "parse_plus": {k: parse_plus.get(k) for k in ("running", "message", "job_id")},
         "job_count": total,
         "new_last_24h": fresh,

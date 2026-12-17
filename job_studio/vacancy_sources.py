@@ -7,7 +7,7 @@ from html.parser import HTMLParser
 from urllib.parse import parse_qsl, quote, urlencode, urlsplit, urlunsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 
-from . import linkedin, workplace
+from . import linkedin, workplace, network
 from .vacancy_identity import canonical, normalize_date
 
 
@@ -97,9 +97,8 @@ def fetch(url):
             validate_url(newurl)
             return super().redirect_request(req, fp, code, msg, headers, newurl)
 
-    with build_opener(SafeRedirect()).open(request, timeout=25) as response:
-        validate_url(response.url)
-        return Document(response.read(3_000_000).decode("utf-8", errors="replace"))
+    body = network.get(request, build_opener(SafeRedirect()).open, 3_000_000, validate_url)
+    return Document(body.decode("utf-8", errors="replace"))
 
 
 def postings(value):
@@ -203,8 +202,7 @@ def public_feed(source, *, stop=None):
     request = Request(
         endpoint, headers={"User-Agent": "JobStudio/1.0", "Accept": "application/json"}
     )
-    with urlopen(request, timeout=25) as response:
-        data = json.load(response)
+    data = json.loads(network.get(request, urlopen, 16_000_000))
     jobs = []
     for item in data.get("jobs", []):
         if item.get("isListed") is False:
