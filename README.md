@@ -133,6 +133,12 @@ Select the local profile, search by name or status and open a company. Review ca
 
 The directory and public contacts are shared. Profile notes and statuses are filtered by owner. The selector is for trusted users of one local installation. Anyone with workspace access can switch profiles. Use separate installations for confidentiality. Local snapshots also contain outreach data.
 
+Choose **По соответствию профилю** or **Приоритет стажировкам** to rank employers. The local score uses the strongest unexpired posting per company. Unknown expiry is allowed. Target role terms contribute up to 30 points, shared profile terms 30, level 20, work arrangement 15 and multiple listings 5. Confirmed location or work-mode mismatches score zero. Internship mode removes the junior-level bonus for non-internships. This heuristic does not predict hiring probability.
+
+The company card shows domain evidence from saved postings. Review brand matches, shared domains and expired evidence before scanning. Internationalized hostnames use ASCII IDNA form. Redirects beyond the chosen host and its www variant require separate review. No external search API runs automatically.
+
+**Локальный черновик** builds an English inquiry locally. **Написать с AI** sends profile text and employer context to the configured provider. **Разобрать с AI** also shares posting text for optional advice. Review the result and add your signature. Editing creates a separate revision. The current draft is flagged when its input version changes. Nothing is sent to employers.
+
 Restart Studio and reconnect MCP after updating. See the [tool contracts and contributor tasks](docs/OUTREACH_TASKS.md).
 
 ## Submit an approved selection over MCP

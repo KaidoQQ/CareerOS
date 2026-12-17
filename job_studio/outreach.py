@@ -3,10 +3,12 @@ import json
 import time
 import unicodedata
 
-from . import company_sites, core, filter_review
+from . import company_score, company_sites, core, filter_review, outreach_drafts
 
 STATES = ("new", "saved", "contacted", "replied", "skip")
 SCHEMA = (
+    outreach_drafts.SCHEMA,
+    "CREATE INDEX IF NOT EXISTS outreach_versions ON outreach_drafts(owner,company,revision DESC)",
     """CREATE TABLE IF NOT EXISTS outreach_companies(
         id INTEGER PRIMARY KEY, name TEXT NOT NULL, identity TEXT NOT NULL UNIQUE,
         website TEXT NOT NULL DEFAULT '', contacts TEXT NOT NULL DEFAULT '[]', checked REAL)""",
@@ -66,32 +68,47 @@ def listing(db, owner, body):
         WHERE instr(c.identity,?) AND (?='' OR coalesce(e.state,'new')=?)"""
     args = (owner, normalize(query), state, state)
     total = db.execute("SELECT count(*)" + sql, args).fetchone()[0]
+    ranked = body.get("ranked", False)
+    scores = company_score.rank(db, filter_review._profile(db, owner), body.get("internships", False)) if ranked else {}
+    if ranked:
+        db.execute("CREATE TEMP TABLE rating(id INTEGER PRIMARY KEY, score INTEGER)")
+        db.executemany("INSERT INTO rating VALUES(?,?)", ((k, v["score"]) for k,v in scores.items()))
+    order = "coalesce((SELECT score FROM rating WHERE id=c.id),0) DESC," if ranked else ""
     rows = db.execute("""SELECT c.id,c.name,c.website,c.checked,c.contacts,
         coalesce(e.state,'new') AS state,coalesce(e.id,0) AS revision,
         (SELECT count(*) FROM outreach_sources WHERE company=c.id) AS jobs,
         (SELECT count(*) FROM outreach_sources WHERE company=c.id AND applied AND ?=1) AS applied,
         EXISTS(SELECT 1 FROM outreach_events WHERE company=c.id AND owner=?
             AND state IN ('contacted','replied')) AS contacted""" + sql +
-        " ORDER BY c.identity LIMIT ? OFFSET ?", (owner, owner, *args, limit, offset))
+        " ORDER BY " + order + " c.identity LIMIT ? OFFSET ?", (owner, owner, *args, limit, offset))
     items = [{**dict(r), "contacts": len(json.loads(r["contacts"]))} for r in rows]
+    if ranked:
+        for item in items:
+            item["rating"] = scores.get(item["id"], company_score.empty())
     return dict(total=total, items=items, profiles=[dict(r) for r in db.execute(
         "SELECT id,name FROM review_profiles ORDER BY id")])
 
 
-def detail(db, owner, company):
+def detail(db, owner, company, internships=False):
     cid = company["id"]
     events = [dict(r) for r in db.execute("""SELECT id,state,note,created FROM outreach_events
         WHERE owner=? AND company=? ORDER BY id DESC LIMIT 50""", (owner, cid))]
-    sites = [r[0] for r in db.execute("""SELECT DISTINCT candidate FROM outreach_sources
-        WHERE company=? AND candidate IS NOT NULL LIMIT 8""", (cid,))]
+    domains = company_score.domains(db, company)
+    sites = [item["url"] for item in domains]
+    context, version = outreach_drafts.inputs(db, owner, company, internships)
+    draft = outreach_drafts.latest(db, owner, cid, version)
     jobs = [dict(r) for r in db.execute("""SELECT j.id,j.title,j.source FROM outreach_sources s
         JOIN jobs j ON s.job_id=j.id WHERE s.company=? ORDER BY j.created DESC LIMIT 10""", (cid,))]
     return dict(id=cid, name=company["name"], website=company["website"], checked=company["checked"],
-                contacts=json.loads(company["contacts"]), candidates=sites, events=events, jobs=jobs)
+                contacts=json.loads(company["contacts"]), candidates=sites, events=events, jobs=jobs,
+                domains=domains, rating=context["score"], draft=draft)
 
 
 def handle(action, body):
     owner, cid = body.get("owner"), body.get("id")
+    internships = body.get("internships", False)
+    if type(internships) is not bool or type(body.get("ranked", False)) is not bool:
+        raise ValueError("Invalid ranking options")
     with core.connect() as db:
         install(db, owner)
         if action == "discover":
@@ -104,7 +121,7 @@ def handle(action, body):
         if not company:
             raise ValueError("Unknown company")
         if action == "detail":
-            return detail(db, owner, company)
+            return detail(db, owner, company, internships)
         if action == "record":
             state, note = body.get("state"), body.get("note", "")
             if state not in STATES or not isinstance(note, str) or len(note) > 2000:
@@ -121,10 +138,15 @@ def handle(action, body):
                 raise ValueError("Контакт уже зарегистрирован в этом профиле")
             db.execute("INSERT INTO outreach_events(owner,company,state,note,created) VALUES(?,?,?,?,?)",
                        (owner, cid, state, note.strip(), time.time()))
-            return detail(db, owner, company)
-        if action != "scan":
+            return detail(db, owner, company, internships)
+        if action == "scan":
+            root = company_sites.site(body.get("website"))
+        elif action not in ("draft", "analysis"):
             raise ValueError("Unknown directory action")
-        root = company_sites.site(body.get("website"))
+    if action == "draft":
+        return outreach_drafts.prepare(owner, company, body)
+    if action == "analysis":
+        return outreach_drafts.analyze(owner, company, internships)
     contacts = company_sites.scan(root)
     with core.connect() as db:
         if not db.execute("""UPDATE outreach_companies SET website=?,contacts=?,checked=?

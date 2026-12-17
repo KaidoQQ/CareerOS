@@ -47,6 +47,14 @@ def run_session(core, data):
             page.locator(".company-detail select").select_option("saved")
             page.get_by_text("Записать в историю", exact=True).click()
             expect(page.locator(".company-detail article")).to_contain_text("Test note")
+            page.get_by_label("Порядок компаний").select_option("intern")
+            page.locator(".company-row").filter(has_text="/100").first.click()
+            page.get_by_text("Локальный черновик", exact=True).click()
+            draft = page.get_by_label("Текст черновика")
+            expect(draft).to_be_visible(timeout=8000)
+            draft.fill("Reviewed message")
+            page.get_by_text("Сохранить версию", exact=True).click()
+            expect(page.locator(".draft-box small")).to_contain_text("edit")
             page.set_viewport_size({"width": 390, "height": 844})
             assert page.locator(".outreach").evaluate("e => e.scrollWidth <= e.clientWidth+1")
             picker = page.get_by_label("Профиль Outreach")
@@ -57,6 +65,7 @@ def run_session(core, data):
             page.locator(".company-row").first.click()
             expect(page.locator(".company-detail textarea")).to_be_visible()
             expect(page.locator(".company-detail article")).to_have_count(0)
+            expect(draft).to_have_count(0)
             assert not errors, errors
             browser.close()
     finally:

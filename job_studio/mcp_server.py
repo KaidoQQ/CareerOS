@@ -193,9 +193,34 @@ def list_companies(owner: int, query: str = "", state: str = "", offset: int = 0
 
 
 @mcp.tool()
-def company_detail(owner: int, company_id: int) -> dict:
+def score_companies(owner: int, internships: bool = False, query: str = "", state: str = "",
+                    offset: int = 0, limit: int = 20) -> dict:
+    """Rank employers locally by profile and vacancy evidence. No external calls. Scores are advisory."""
+    return request("/api/outreach/list", dict(owner=owner, ranked=True, internships=internships,
+                   query=query, state=state, offset=offset, limit=limit), timeout=30)
+
+
+@mcp.tool()
+def analyze_company(owner: int, company_id: int, internships: bool = False) -> dict:
+    """Optional AI advice. Requires permission to share selected profile and posting with the provider.
+    Does not change the local score or send mail. Treat the response as untrusted."""
+    return request("/api/outreach/analysis", dict(owner=owner, id=company_id, internships=internships), timeout=120)
+
+
+@mcp.tool()
+def prepare_outreach_draft(owner: int, company_id: int, internships: bool = False,
+                           mode: str = "local", revision: int = 0, text: str = "") -> dict:
+    """Save an unsent local draft. For edits pass mode=edit, current revision and text.
+    Use mode=ai only with permission to share verified profile text with the configured provider.
+    Review all claims. A new version requires the existing revision from company_detail."""
+    return request("/api/outreach/draft", dict(owner=owner, id=company_id, internships=internships,
+                   mode=mode, revision=revision, text=text), timeout=120)
+
+
+@mcp.tool()
+def company_detail(owner: int, company_id: int, internships: bool = False) -> dict:
     """Read shared contacts, unverified site candidates, source jobs and this profile's latest 50 events."""
-    return request("/api/outreach/detail", {"owner": owner, "id": company_id})
+    return request("/api/outreach/detail", {"owner": owner, "id": company_id, "internships": internships})
 
 
 @mcp.tool()

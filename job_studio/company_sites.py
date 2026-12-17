@@ -28,21 +28,26 @@ def site(value):
 
 
 def candidates(description, job_url=""):
+    for domain, _ in signals(description, job_url):
+        yield domain
+
+
+def signals(description, job_url=""):
     # A branded careers hostname is a lead only. Never fetch during import.
     try:
         job_host = urlsplit(site(job_url)).hostname
         if job_host.startswith(("jobs.", "careers.", "kariera.")):
-            yield "https://" + job_host.split(".", 1)[1]
+            yield site("https://" + job_host.split(".", 1)[1]), "careers"
     except ValueError:
         pass
     for email in MAILBOX.finditer(description or ""):
         try:
-            yield site("https://" + email[1])
+            yield site("https://" + email[1]), "mailbox"
         except ValueError:
             continue
     for match in re.finditer(r'https://[^\s<>"\']+', description or ""):
         try:
-            yield site(match.group().rstrip(".,);]"))
+            yield site(match.group().rstrip(".,);]")), "link"
         except ValueError:
             continue
 
@@ -95,6 +100,8 @@ def scan(root):
             visited.append(url)
             html, redirect = fetch(url, deadline)
             if redirect:
+                if urlsplit(site(redirect)).hostname.removeprefix("www.") != domain:
+                    raise ValueError("External redirect requires review")
                 queue.insert(0, redirect)
                 continue
             soup = BeautifulSoup(html, "html.parser")
