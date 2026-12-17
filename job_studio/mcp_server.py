@@ -224,12 +224,6 @@ def company_detail(owner: int, company_id: int, internships: bool = False) -> di
 
 
 @mcp.tool()
-def search_company_domains(owner: int, company_id: int) -> dict:
-    """Opt-in Brave search using only the company name. Results are unverified. May consume API quota."""
-    return request("/api/outreach/search-domains", {"owner": owner, "id": company_id}, timeout=25)
-
-
-@mcp.tool()
 def outreach_queue_status(owner: int) -> dict:
     """Read the selected profile's Gmail queue. Unknown sends must be checked manually."""
     return request("/api/mail/status", {"owner": owner})

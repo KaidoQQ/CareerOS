@@ -1,56 +1,53 @@
-"""Explicit, company-only Brave web searches. Results are unverified leads."""
+"""Explicit, company-only web searches. Results are unverified leads."""
+import base64
+from urllib.parse import parse_qs
+
+from bs4 import BeautifulSoup
 import re
-import time
 from urllib.parse import urlsplit
 
 import httpx
 
 from . import company_sites, core
 
-SCHEMA = """CREATE TABLE IF NOT EXISTS external_domains(
-    company INTEGER, website TEXT, source TEXT, searched REAL, PRIMARY KEY(company, website))"""
+
+def _bing(name):
+    response = httpx.get("https://www.bing.com/search",
+                         params={"q": f'"{name}" official careers'}, timeout=12)
+    if response.status_code != 200:
+        raise ValueError(f"Bing HTTP {response.status_code}. Попробуй ручной поиск.")
+    page = BeautifulSoup(response.content, "html.parser")
+    links = page.select("li.b_algo h2 a[href]", limit=10)
+    if not links:
+        raise ValueError("Bing не вернул доступных ссылок. Попробуй ручной поиск.")
+    for link in links:
+        url = link["href"]
+        try:
+            parsed = urlsplit(url)
+            if parsed.hostname in ("www.bing.com", "bing.com"):
+                token = parse_qs(parsed.query).get("u", [""])[0]
+                if parsed.path != "/ck/a" or not token.startswith("a1"):
+                    continue
+                url = base64.urlsafe_b64decode(token[2:] + "===").decode()
+            brand = re.sub(r"[\W_]", "", name.casefold())
+            title = link.get_text(" ", strip=True)
+            evidence = title + " " + (urlsplit(url).hostname or "")
+            if len(brand) < 3 or brand in re.sub(r"[\W_]", "", evidence.casefold()):
+                yield url
+        except ValueError:
+            continue
 
 
-REVIEW = """CREATE TABLE IF NOT EXISTS domain_reviews(
-    company INTEGER, website TEXT, accepted INTEGER, PRIMARY KEY(company, website))"""
-RUNS = "CREATE TABLE IF NOT EXISTS domain_queries(company INTEGER PRIMARY KEY, searched REAL)"
-
-
-def review(db, cid, body):
-    website, decision = body.get("website"), body.get("accepted")
-    if type(decision) is not bool or not isinstance(website, str):
-        raise ValueError("Invalid decision")
-    db.execute("BEGIN IMMEDIATE")
-    if not db.execute("SELECT 1 FROM external_domains WHERE company=? AND website=?", (cid, website)).fetchone():
-        raise ValueError("Unknown candidate")
-    db.execute("INSERT OR REPLACE INTO domain_reviews VALUES(?,?,?)", (cid, website, decision))
-    return metrics(db)
-
-
-def metrics(db):
-    return dict(db.execute("""SELECT
-        (SELECT count(*) FROM domain_queries) searched,
-        (SELECT count(DISTINCT company) FROM external_domains) found,
-        (SELECT count(DISTINCT company) FROM domain_reviews WHERE accepted=1) verified,
-        count(*) reviewed, count(*) FILTER(WHERE accepted=0) rejected FROM domain_reviews""").fetchone())
-
-
-def search(company):
+def search(company, provider="brave"):
     name = " ".join(company["name"].split())
     if not name or len(name) > 140 or re.search(r"@|://", name):
         raise ValueError("Проверь название компании перед поиском.")
-    key = core.get_key("BRAVE_SEARCH_API_KEY")
-    if not key:
-        raise ValueError("Укажи BRAVE_SEARCH_API_KEY в .env")
-    response = httpx.get("https://api.search.brave.com/res/v1/web/search",
-                         headers={"X-Subscription-Token": key, "Accept": "application/json"},
-                         params={"q": name + " official careers", "count": 10}, timeout=12)
-    if response.status_code != 200:
-        raise ValueError(f"Brave Search HTTP {response.status_code}")
+    if provider not in ("bing", "brave"):
+        raise ValueError("Unknown search provider")
+    urls = _bing(name) if provider == "bing" else _brave(name)
     results = {}
-    for item in response.json().get("web", {}).get("results", [])[:10]:
+    for url in urls:
         try:
-            url = item.get("url", "")
             root = company_sites.site(url)
             host = urlsplit(root).hostname
             path = urlsplit(url).path
@@ -59,14 +56,20 @@ def search(company):
             results.setdefault(host.removeprefix("www."), (root, root + path))
         except ValueError:
             continue
-    with core.connect() as db:
-        db.execute("INSERT OR REPLACE INTO domain_queries VALUES(?,?)", (company["id"], time.time()))
-        db.execute("DELETE FROM external_domains WHERE company=?", (company["id"],))
-        db.executemany("INSERT INTO external_domains VALUES(?,?,?,?)",
-                       [(company["id"], root, source, time.time()) for root, source in results.values()])
-        return read(db, company["id"])
+    brand = re.sub("[^a-z0-9]", "", name.lower())
+    return [dict(website=root, source=source,
+                 match=len(brand) >= 3 and brand in host.replace("-", "").split("."))
+            for host, (root, source) in results.items()]
 
 
-def read(db, cid):
-    return [dict(r) for r in db.execute("""SELECT website,source,searched,accepted FROM external_domains e
-        LEFT JOIN domain_reviews USING(company,website) WHERE company=? ORDER BY e.rowid""", (cid,))]
+def _brave(name):
+    key = core.get_key("BRAVE_SEARCH_API_KEY")
+    if not key:
+        raise ValueError("Укажи BRAVE_SEARCH_API_KEY в .env")
+    response = httpx.get("https://api.search.brave.com/res/v1/web/search",
+                         headers={"X-Subscription-Token": key, "Accept": "application/json"},
+                         params={"q": name + " official careers", "count": 10}, timeout=12)
+    if response.status_code != 200:
+        raise ValueError(f"Brave Search HTTP {response.status_code}")
+    for item in response.json().get("web", {}).get("results", [])[:10]:
+        yield item.get("url", "")
