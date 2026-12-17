@@ -66,6 +66,7 @@ def run_session(core, data):
             expect(page.locator(".company-detail textarea")).to_be_visible()
             expect(page.locator(".company-detail article")).to_have_count(0)
             expect(draft).to_have_count(0)
+            check_mail_review(page)
             assert not errors, errors
             browser.close()
     finally:
@@ -77,6 +78,31 @@ def run_session(core, data):
             process.wait()
         finally:
             process.stdout.close()
+
+
+def check_mail_review(page):
+    approved = []
+    def fixture(route):
+        if route.request.url.endswith("/approve"):
+            approved.append(route.request.post_data_json)
+            return route.fulfill(json={"ok": True})
+        assert route.request.url.endswith("/status")
+        return route.fulfill(json={"address": "user@example.org", "items": [] if approved else [
+            dict(id=42, name="Example", sender="user@example.org", recipient="jobs@example.org",
+                 state="review", subject="Internship", body="Test only")]})
+    page.route("**/api/mail/*", fixture)
+    page.get_by_text("Обновить Gmail", exact=True).click()
+    send = page.locator(".mail-queue .primary")
+    expect(page.locator(".mail-queue pre")).to_have_text("Test only")
+    expect(send).to_be_disabled()
+    page.locator(".mail-queue input").check()
+    page.once("dialog", lambda dialog: dialog.dismiss())
+    send.click()
+    assert not approved
+    page.once("dialog", lambda dialog: dialog.accept())
+    send.click()
+    expect(page.locator(".mail-queue pre")).to_have_count(0)
+    assert len(approved) == 1 and approved[0]["ids"] == [42] and approved[0]["confirmed"] is True
 
 
 def check_workspace(page, url, token, core):

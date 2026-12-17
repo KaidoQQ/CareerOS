@@ -3,11 +3,11 @@ import json
 import time
 import unicodedata
 
-from . import company_score, company_sites, core, filter_review, outreach_drafts
+from . import delivery, domain_search, company_score, company_sites, core, filter_review, outreach_drafts
 
 STATES = ("new", "saved", "contacted", "replied", "skip")
 SCHEMA = (
-    outreach_drafts.SCHEMA,
+    *delivery.SCHEMA, domain_search.SCHEMA, domain_search.REVIEW, domain_search.RUNS, outreach_drafts.SCHEMA,
     "CREATE INDEX IF NOT EXISTS outreach_versions ON outreach_drafts(owner,company,revision DESC)",
     """CREATE TABLE IF NOT EXISTS outreach_companies(
         id INTEGER PRIMARY KEY, name TEXT NOT NULL, identity TEXT NOT NULL UNIQUE,
@@ -101,7 +101,7 @@ def detail(db, owner, company, internships=False):
         JOIN jobs j ON s.job_id=j.id WHERE s.company=? ORDER BY j.created DESC LIMIT 10""", (cid,))]
     return dict(id=cid, name=company["name"], website=company["website"], checked=company["checked"],
                 contacts=json.loads(company["contacts"]), candidates=sites, events=events, jobs=jobs,
-                domains=domains, rating=context["score"], draft=draft)
+                domain_metrics=domain_search.metrics(db), external=domain_search.read(db, cid), domains=domains, rating=context["score"], draft=draft)
 
 
 def handle(action, body):
@@ -120,6 +120,8 @@ def handle(action, body):
         company = db.execute("SELECT * FROM outreach_companies WHERE id=?", (cid,)).fetchone()
         if not company:
             raise ValueError("Unknown company")
+        if action == "review-domain":
+            return domain_search.review(db, cid, body)
         if action == "detail":
             return detail(db, owner, company, internships)
         if action == "record":
@@ -141,8 +143,10 @@ def handle(action, body):
             return detail(db, owner, company, internships)
         if action == "scan":
             root = company_sites.site(body.get("website"))
-        elif action not in ("draft", "analysis"):
+        elif action not in ("draft", "analysis", "search-domains"):
             raise ValueError("Unknown directory action")
+    if action == "search-domains":
+        return {"external": domain_search.search(company)}
     if action == "draft":
         return outreach_drafts.prepare(owner, company, body)
     if action == "analysis":

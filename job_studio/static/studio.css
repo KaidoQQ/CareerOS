@@ -804,3 +804,9 @@ aside nav { display: contents; }
 .company-detail .draft-box textarea { min-height:240px; line-height:1.55 }
 .domain-option { border-left:2px solid #8572b8; padding-left:12px }
 @media(max-width:600px) { .company-row { flex-wrap:wrap } }
+
+.mail-queue { display:grid; gap:14px; grid-template-columns:minmax(0,1fr); overflow-wrap:anywhere }
+.mail-queue summary { cursor:pointer; padding:8px 0 }
+.mail-queue article { padding:18px; border:1px solid var(--line); border-radius:14px; margin:12px 0 }
+.mail-queue pre { white-space:pre-wrap; max-height:none; font:inherit; line-height:1.55; user-select:text }
+.mail-queue input[type=checkbox] { width:20px; height:20px; vertical-align:middle }
