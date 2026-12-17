@@ -160,3 +160,42 @@ class OutreachTests(unittest.TestCase):
         with patch.object(company_sites, "scan", return_value=[]):
             mcp_server.find_company_contacts(1, self.cid, "https://acme.example")
         self.assertEqual(mcp_server.company_detail(1, self.cid)["events"][0]["state"], "saved")
+
+    def test_merge_and_inverse(self):
+        filter_review.save_profile(1, {"name":"Second"}, create=True)
+        other = self.call("list")["items"][1]
+        args = dict(id=self.cid, other=other["id"], name=other["name"], confirmed=True)
+        self.call("record", 2, id=other["id"], revision=0, state="contacted", note="private")
+        self.call("identity", operation="merge", **args)
+        self.assertEqual(self.call("discover")["total"],1)
+        self.assertEqual(self.call("list", query="Labs")["items"][0]["jobs"],3)
+        self.assertEqual(self.call("detail", id=self.cid)["events"],[])
+        self.assertEqual(self.call("detail",2,id=self.cid)["events"][0]["note"],"private")
+        with self.assertRaises(ValueError):
+            self.call("identity", operation="merge", **args)
+        self.call("identity", operation="unmerge", **args)
+        self.assertEqual(self.call("detail",2,id=self.cid)["events"],[])
+        self.assertEqual(self.call("detail",2,id=other["id"])["events"][0]["note"],"private")
+        self.assertEqual(self.call("list")["total"],2)
+
+    def test_split_survives_import(self):
+        job = self.call("sources",id=self.cid)["items"][0]["id"]
+        args = dict(id=self.cid,job=job,confirmed=True)
+        result = self.call("identity",operation="split",name="Acme Lab",**args)
+        self.assertEqual(self.call("discover")["total"],3)
+        self.assertEqual(len(self.call("detail",id=self.cid)["jobs"]),1)
+        self.assertEqual(self.call("detail",id=result["other"])["jobs"][0]["id"],job)
+        self.call("record",id=result["other"],state="saved",revision=0,note="retained")
+        self.call("identity",operation="restore",**args)
+        self.assertEqual(self.call("discover")["total"],2)
+        detail = self.call("detail",id=self.cid)
+        self.assertEqual(len(detail["jobs"]),2)
+        self.assertEqual(detail["events"][0]["note"],"retained")
+
+    def test_reuse_directory_connection_across_profiles(self):
+        filter_review.save_profile(1, {"name":"Second"}, create=True)
+        self.call("record",id=self.cid,state="saved",revision=0)
+        with core.connect() as db:
+            for owner, expected in ((1,1),(2,0),(1,1)):
+                page = outreach.listing(db,owner,dict(ranked=True,state="saved"))
+                self.assertEqual(page["total"],expected)

@@ -192,3 +192,105 @@ class DeliveryTests(unittest.TestCase):
         self.get.return_value.status_code = 429
         with self.assertRaisesRegex(ValueError, "429"):
             outreach.handle("search-domains", {"owner":1, "id":1, "provider":"bing"})
+
+    def stage_pdf(self):
+        import io
+        from pypdf import PdfWriter
+        out = io.BytesIO()
+        pdf = PdfWriter()
+        pdf.add_blank_page(width=400, height=600)
+        pdf.write(out)
+        data = base64.b64encode(out.getvalue()).decode()
+        self.call("stage", cv={"name":"Test CV.pdf", "data":data}, **self.row)
+        item = self.call("status")["items"][0]
+        self.assertNotIn(data, json.dumps(item))
+        self.assertEqual(self.call("preview", id=1, digest=item["digest"])["data"], data)
+        return item["digest"], out.getvalue()
+
+    def test_cv_pinned_and_sent(self):
+        digest, raw = self.stage_pdf()
+        filter_review.save_profile(1, {"name":"Second"}, create=True)
+        with self.assertRaises(ValueError):
+            self.call("preview", 2, id=1, digest=digest)
+        with self.assertRaises(ValueError):
+            self.call("approve", ids=[1], sender=self.sender, confirmed=True)
+        with patch.object(delivery.threading, "Thread"):
+            self.call("approve", ids=[1], sender=self.sender, confirmed=True, attachments={"1":digest})
+        self.post.side_effect = None
+        self.post.return_value = Mock(status_code=200, json=lambda: {"id":"sent"})
+        with patch.object(mail_accounts, "access", return_value="token"):
+            delivery.deliver_one()
+        mail = BytesParser(policy=policy.default).parsebytes(
+            base64.urlsafe_b64decode(self.post.call_args.kwargs["json"]["raw"]))
+        part, = mail.iter_attachments()
+        self.assertEqual(part.get_filename(), "Test CV.pdf")
+        self.assertEqual(part.get_payload(decode=True), raw)
+        with core.connect() as db:
+            self.assertIsNone(db.execute("SELECT content FROM mail_cv").fetchone()[0])
+
+    def test_cv_changed_after_approval(self):
+        for name in ("bad.pdf", "../file.pdf"):
+            with self.assertRaises(ValueError):
+                self.call("stage", cv={"name":name, "data":"AAAA"}, **self.row)
+        digest, _ = self.stage_pdf()
+        with patch.object(delivery.threading, "Thread"):
+            self.call("approve", ids=[1], sender=self.sender, confirmed=True, attachments={"1":digest})
+        with core.connect() as db:
+            db.execute("UPDATE mail_cv SET content=x'00'")
+        with patch.object(mail_accounts, "access", return_value="token"):
+            delivery.deliver_one()
+        self.post.assert_not_called()
+        self.assertEqual(self.state(),"blocked")
+
+    def test_optional_metadata_scope(self):
+        self.call("disconnect")
+        with patch.object(mail_accounts, "client", return_value={"client_id":"test"}):
+            params = parse_qs(urlsplit(self.call("connect", metadata=True)["url"]).query)
+        self.assertIn(mail_accounts.METADATA, params["scope"][0].split())
+        self.assertNotIn("gmail.readonly",params["scope"][0])
+
+    def test_reply_sync(self):
+        self.queue()
+        with core.connect() as db:
+            db.execute("UPDATE mail_queue SET state='sent'")
+            db.execute("INSERT INTO gmail_receipts VALUES(1,'out','thread',0)")
+        with self.assertRaises(ValueError):
+            self.call("replies", id=1)
+        with core.connect() as db:
+            db.execute("INSERT INTO gmail_metadata_access VALUES('key')")
+        filter_review.save_profile(1, {"name":"Second"}, create=True)
+        with self.assertRaises(ValueError):
+            self.call("replies", 2, id=1)
+        self.get.assert_not_called()
+
+        def msg(mid, sender, *headers):
+            return {"id":mid,"payload":{"headers":[{"name":"From","value":sender}, *headers]}}
+        messages = [msg("old",self.recipient),msg("out",self.sender),msg("self",self.sender),
+                    msg("auto",self.recipient,{"name":"Auto-Submitted","value":"auto-replied"}),
+                    msg("dsn","mailer-daemon@example.com")]
+        thread = {"id":"wrong", "messages":messages}
+        self.get.side_effect = None
+        self.get.return_value = Mock(status_code=200,json=lambda:thread)
+        with patch.object(mail_accounts, "access", return_value="token"):
+            with self.assertRaises(ValueError):
+                self.call("replies",id=1)
+            thread["id"] = "thread"
+            self.assertEqual(self.call("replies",id=1)["added"],2)
+            self.assertEqual(outreach.handle("list",{"owner":1})["items"][0]["state"],"new")
+            messages.append(msg("human","Recruiter <hr@example.org>"))
+            self.assertEqual(self.call("replies",id=1)["added"],1)
+            self.assertEqual(self.call("replies",id=1)["added"],0)
+        self.assertEqual(self.get.call_args.kwargs["params"]["format"],"metadata")
+        self.assertEqual(set(self.call("status")["items"][0]["outcomes"].split(",")),{"auto","bounce","reply"})
+        self.assertEqual(len(outreach.handle("detail",{"owner":1,"id":1})["events"]),1)
+        self.assertEqual(outreach.handle("detail",{"owner":2,"id":1})["events"],[])
+
+    def test_identity_change_rolls_back_during_review(self):
+        self.call("stage", **self.row)
+        with core.connect() as db:
+            db.execute("INSERT INTO outreach_companies(name,identity) VALUES('Acme Ltd','acme ltd')")
+        with self.assertRaises(ValueError):
+            outreach.handle("identity", dict(owner=1,id=2,other=1,name="Acme",
+                                             operation="merge",confirmed=True))
+        self.assertEqual(outreach.handle("list",{"owner":1})["total"],2)
+        self.assertEqual(self.state(),"review")

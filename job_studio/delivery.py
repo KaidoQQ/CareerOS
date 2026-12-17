@@ -9,19 +9,23 @@ from email.policy import SMTP
 
 import httpx
 
-from . import backup, company_sites, core, mail_accounts, outreach_drafts
+from . import backup, company_sites, core, mail_accounts, mail_cv, outreach_drafts, replies
 
 DAILY = 10
 BATCH = 5
 WORKER = threading.Lock()
 SCHEMA = (
-    mail_accounts.SCHEMA,
+    mail_accounts.SCHEMA, mail_cv.SCHEMA, *replies.SCHEMA,
     """CREATE TABLE IF NOT EXISTS gmail_receipts(
         queue_id INTEGER PRIMARY KEY, message_id TEXT NOT NULL, thread_id TEXT, received REAL NOT NULL)""",
     """CREATE TABLE IF NOT EXISTS mail_queue(
         id INTEGER PRIMARY KEY AUTOINCREMENT, owner INTEGER, company INTEGER, revision INTEGER,
         sender TEXT, recipient TEXT, subject TEXT, state TEXT, created REAL, attempted REAL,
         result TEXT DEFAULT '')""",
+    "CREATE TABLE IF NOT EXISTS approved_cv(queue_id INTEGER PRIMARY KEY,digest TEXT NOT NULL)",
+    """CREATE TRIGGER IF NOT EXISTS mail_cv_cleanup AFTER UPDATE OF state ON mail_queue
+        WHEN NEW.state IN ('sent','unknown','cancelled','blocked')
+        BEGIN UPDATE mail_cv SET content=NULL WHERE queue_id=NEW.id; END""",
     """CREATE UNIQUE INDEX IF NOT EXISTS mail_once_company ON mail_queue(owner,company)
         WHERE state NOT IN ('cancelled','blocked')""",
     """CREATE UNIQUE INDEX IF NOT EXISTS mail_once_recipient ON mail_queue(owner,recipient)
@@ -44,6 +48,12 @@ def account(db, owner):
 def eligible(db, owner, cid, email, revision, sender):
     if (core.DATA / backup.HOLD).exists():
         raise ValueError("После восстановления проверь историю отправок.")
+    if db.execute("SELECT 1 FROM company_alias WHERE alias=?", (cid,)).fetchone():
+        raise ValueError("Компания объединена")
+    if db.execute("""SELECT 1 FROM company_alias a JOIN mail_queue q ON q.company=a.alias
+        WHERE a.target=? AND q.owner=? AND q.state NOT IN ('cancelled','blocked')""",
+        (cid, owner)).fetchone():
+        raise ValueError("Уже есть письмо связанной компании")
     user = account(db, owner)
     if not user or user["address"] != sender:
         raise ValueError("Проверь подключённый Gmail")
@@ -53,12 +63,12 @@ def eligible(db, owner, cid, email, revision, sender):
         raise ValueError("Выбери актуальный адрес из карточки компании")
     if db.execute("SELECT 1 FROM mail_suppression WHERE recipient=?", (email,)).fetchone():
         raise ValueError("Адрес исключён из рассылки")
-    if owner == 1 and db.execute("""SELECT 1 FROM outreach_sources s LEFT JOIN jobs j ON s.job_id=j.id
+    if owner == 1 and db.execute("""SELECT 1 FROM directory_sources s LEFT JOIN jobs j ON s.job_id=j.id
             WHERE s.company=? AND (s.applied=1 OR j.status='applied')""", (cid,)).fetchone():
         raise ValueError("Уже есть отклик на вакансию этой компании")
-    if db.execute("""SELECT 1 FROM outreach_events WHERE owner=? AND company=?
+    if db.execute("""SELECT 1 FROM directory_events WHERE owner=? AND company=?
         AND (state IN ('contacted','replied') OR (state='skip' AND id=(
-        SELECT max(id) FROM outreach_events WHERE owner=? AND company=?)))""",
+        SELECT max(id) FROM directory_events WHERE owner=? AND company=?)))""",
         (owner, cid, owner, cid)).fetchone():
         raise ValueError("Проверь историю контактов и пропусков")
     row = db.execute("""SELECT * FROM outreach_drafts WHERE owner=? AND company=?
@@ -82,8 +92,9 @@ def stage(db, owner, value):
         raise ValueError("Письмо этому работодателю или получателю уже есть в очереди или истории")
     if db.execute("SELECT count(*) FROM mail_queue WHERE owner=? AND state='review'", (owner,)).fetchone()[0] >= 10:
         raise ValueError("Сначала проверь подготовленные письма")
-    db.execute("""INSERT INTO mail_queue(owner,company,revision,sender,recipient,subject,state,created)
-        VALUES(?,?,?,?,?,?,'review',?)""", (owner,cid,revision,value["sender"],email,subject.strip(),time.time()))
+    key = db.execute("""INSERT INTO mail_queue(owner,company,revision,sender,recipient,subject,state,created)
+        VALUES(?,?,?,?,?,?,'review',?)""", (owner,cid,revision,value["sender"],email,subject.strip(),time.time())).lastrowid
+    mail_cv.stage(db, key, value.get("cv"))
 
 
 def check_limit(db, owner, sender, count):
@@ -96,6 +107,9 @@ def check_limit(db, owner, sender, count):
 
 def approve(db, owner, value):
     ids = value["ids"]
+    attachments = value.get("attachments", {})
+    if not isinstance(attachments, dict) or any(not isinstance(v, str) for v in attachments.values()):
+        raise ValueError("Invalid attachment confirmation")
     if (value.get("confirmed") is not True or not isinstance(ids, list) or not 1 <= len(ids) <= BATCH
             or any(type(i) is not int for i in ids) or len(set(ids)) != len(ids)):
         raise ValueError("Подтверди от 1 до 5 разных писем")
@@ -107,13 +121,18 @@ def approve(db, owner, value):
         if not row or row["sender"] != value["sender"]:
             raise ValueError("Обнови очередь и проверь получателей")
         eligible(db, owner, row["company"], row["recipient"], row["revision"], row["sender"])
+        cv = mail_cv.read(db, key, attachments.get(str(key), ""))
+        if cv:
+            db.execute("INSERT OR REPLACE INTO approved_cv VALUES(?,?)", (key, cv["digest"]))
         db.execute("UPDATE mail_queue SET state='queued' WHERE id=?", (key,))
 
 
-def message(row, body):
+def message(row, body, cv=None):
     msg = EmailMessage(policy=SMTP)
     msg["From"], msg["To"], msg["Subject"] = row["sender"], row["recipient"], row["subject"]
     msg.set_content(body)
+    if cv:
+        msg.add_attachment(cv["content"], maintype="application", subtype="pdf", filename=cv["filename"])
     return base64.urlsafe_b64encode(msg.as_bytes()).decode()
 
 
@@ -132,11 +151,12 @@ def deliver_one():
                 if not db.execute("SELECT 1 FROM mail_queue WHERE id=? AND state='queued'", (key,)).fetchone():
                     return True
                 _, body = eligible(db, row["owner"], row["company"], row["recipient"], row["revision"], row["sender"])
-                raw = message(row, body)
+                approved = db.execute("SELECT digest FROM approved_cv WHERE queue_id=?", (key,)).fetchone()
+                raw = message(row, body, mail_cv.read(db, key, approved[0] if approved else ""))
                 db.execute("UPDATE mail_queue SET state='sending',attempted=? WHERE id=?", (time.time(), key))
         except Exception:
             with core.connect() as db:
-                db.execute("""UPDATE mail_queue SET state='blocked',result='Check account, suppression and draft'
+                db.execute("""UPDATE mail_queue SET state='blocked',result='Check account, suppression, CV and draft'
                     WHERE id=? AND state='queued'""", (key,))
             return True
 
@@ -176,12 +196,20 @@ def drain():
 
 def status(db, owner):
     user = account(db, owner)
-    rows = db.execute("""SELECT q.id,q.recipient,q.sender,q.subject,q.state,q.result,c.name,
+    rows = db.execute("""SELECT q.id,q.recipient,q.sender,q.subject,q.state,q.result,c.name,cv.filename,cv.digest,cv.size,
+        r.thread_id IS NOT NULL AS has_thread,
+        (SELECT group_concat(DISTINCT kind) FROM mail_replies WHERE queue_id=q.id) AS outcomes,
         CASE WHEN q.state='review' THEN d.body END AS body
-        FROM mail_queue q JOIN outreach_drafts d ON q.revision=d.revision AND q.owner=d.owner
+        FROM mail_queue q LEFT JOIN gmail_receipts r ON r.queue_id=q.id LEFT JOIN mail_cv cv ON cv.queue_id=q.id
+        JOIN outreach_drafts d ON q.revision=d.revision AND q.owner=d.owner AND q.company=d.company
         JOIN outreach_companies c ON q.company=c.id WHERE q.owner=?
         ORDER BY q.state IN ('review','queued','sending','unknown') DESC,q.id DESC LIMIT 50""", (owner,))
-    return dict(address=user["address"] if user else "", items=[dict(r) for r in rows])
+    metadata = bool(user and db.execute("SELECT 1 FROM gmail_metadata_access WHERE vault=?",
+                                        (user["vault"],)).fetchone())
+    result = dict(address=user["address"] if user else "", items=[dict(r) for r in rows])
+    if metadata:
+        result["metadata"] = True
+    return result
 
 
 def handle(action, value, port):
@@ -192,7 +220,17 @@ def handle(action, value, port):
         if action == "connect":
             if account(db, owner):
                 raise ValueError("Сначала отключи Gmail")
-            return mail_accounts.begin(owner, port)
+            return mail_accounts.begin(owner, port, value.get("metadata") is True)
+        if action == "replies":
+            return replies.check(owner, value["id"])
+        if action == "preview":
+            if not db.execute("SELECT 1 FROM mail_queue WHERE id=? AND owner=? AND state='review'",
+                              (value["id"], owner)).fetchone():
+                raise ValueError("Нет доступа к вложению")
+            cv = mail_cv.read(db, value["id"], value["digest"])
+            if not cv:
+                raise ValueError("Нет вложения")
+            return {"data": base64.b64encode(cv["content"]).decode()}
         if action == "status":
             return status(db, owner)
         if action in ("disconnect", "revoke"):
