@@ -23,11 +23,11 @@ def _job(db, job_id):
     return dict(row)
 
 
-def _seed(cfg):
+def _seed(cfg, owner):
     path = Path(cfg["cv_path"])
     if path.is_file() and path.suffix.casefold() == ".pdf":
         try:
-            text = prescore.read_pdf_text(path).strip()
+            text = prescore.read_pdf_text(path, owner).strip()
             if text:
                 return text[:40000], "pdf"
         except Exception:
@@ -48,7 +48,7 @@ def read(owner=1, job_id=""):
             base = db.execute("SELECT body FROM resumes WHERE owner=? AND job_id=''", (owner,)).fetchone()
             if base:
                 return {"revision": 0, "text": base["body"], "source": "base"}
-    text, source = _seed(cfg)
+    text, source = _seed(cfg, owner)
     return {"revision": 0, "text": text, "source": source}
 
 
@@ -76,8 +76,9 @@ def advisory(owner, job_id):
     cfg = filter_review.profile(owner)
     with core.connect() as db:
         _setup(db)
-        row = db.execute("SELECT body FROM resumes WHERE owner=? AND job_id=''", (owner,)).fetchone()
-    return prescore.score_vacancy(job_id, cfg, saved_cv=row["body"] if row else "")
+        row = db.execute("SELECT body,revision FROM resumes WHERE owner=? AND job_id=''", (owner,)).fetchone()
+    return prescore.score_vacancy(job_id, cfg, saved_cv=row["body"] if row else "",
+                                  owner=owner, revision=row["revision"] if row else 0)
 
 
 def guidance(owner, job_id):

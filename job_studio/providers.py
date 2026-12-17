@@ -1,5 +1,8 @@
 """AI provider order, transports and error sanitization."""
 import json
+import time
+
+from . import network
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -14,8 +17,17 @@ def provider_order(cfg):
 
 
 def complete_prompt(prompt, cfg, *, get_key, model_name):
+    end = time.monotonic() + 75
     errors = []
     for provider in provider_order(cfg):
+        key_id = "provider:" + provider
+        if network.remaining(key_id):
+            errors.append(provider + ": cooling down")
+            continue
+        if end <= time.monotonic():
+            errors.append("AI budget exhausted")
+            break
+        deadline = min(end, time.monotonic() + (40 if cfg.get("fallback") else 75))
         try:
             if provider == "infercom":
                 key = get_key("INFERCOM_API_KEY")
@@ -34,23 +46,30 @@ def complete_prompt(prompt, cfg, *, get_key, model_name):
                         "Content-Type": "application/json",
                     },
                 )
-                with urlopen(request, timeout=75) as response:
-                    text = json.load(response)["choices"][0]["message"]["content"]
+                with urlopen(request, timeout=max(.1, min(10, deadline-time.monotonic()))) as response:
+                    text = json.loads(network.read(response, deadline, 4_000_000))["choices"][0]["message"]["content"]
             else:
                 from google import genai
 
                 key = get_key("GEMINI_API")
                 if not key:
                     raise ValueError("Gemini key missing")
-                client = genai.Client(api_key=key)
-                text = client.models.generate_content(
-                    model=model_name("gemini"),
-                    contents=prompt,
-                ).text
+                from google.genai import types
+                options = types.HttpOptions(
+                    timeout=max(1, int((deadline - time.monotonic()) * 1000)),
+                    retry_options=types.HttpRetryOptions(attempts=1),
+                )
+                with genai.Client(api_key=key, http_options=options) as client:
+                    text = client.models.generate_content(
+                        model=model_name("gemini"),
+                        contents=prompt,
+                    ).text
             if not text or not text.strip():
                 raise ValueError("Empty AI response")
             return text.strip()
         except Exception as exc:
+            if isinstance(exc, OSError) or getattr(exc, "code", None) in (429, 502, 503, 504):
+                network.pause(key_id, max(30, network.retry_after(exc)))
             # Never persist raw request/response errors, which may contain credentials.
             errors.append(
                 provider

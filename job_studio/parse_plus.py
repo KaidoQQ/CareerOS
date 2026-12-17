@@ -69,18 +69,28 @@ class ParsePlus:
                 self.log("Этот отклик уже отмечен отправленным. Повторно не отправляю.")
                 return
             with core.connect() as db:
-                if not db.execute(f"SELECT 1 FROM jobs WHERE id=? AND {core.OPEN_DEADLINE}", (job["id"],)).fetchone():
+                current = db.execute(f"SELECT * FROM jobs WHERE id=? AND {core.OPEN_DEADLINE}", (job["id"],)).fetchone()
+                if not current:
                     self.log("Срок подачи истёк. Подготовка отклика завершена.")
                     return
+                job = dict(current)
+            if job["status"] in ("applied", "archived"):
+                self.log("Вакансия в архиве.")
+                return
             if not (job["draft"] or "").strip():
-                self.log("Готовлю письмо через выбранного AI-провайдера")
-                draft = core.generate(job, core.settings())
                 with core.connect() as db:
-                    saved = db.execute(
-                        f"UPDATE jobs SET draft=?,status='draft',error='' WHERE id=? AND draft='' AND {core.OPEN_DEADLINE}",
-                        (draft, job["id"]),
-                    )
-                    if not saved.rowcount:
+                    if not core.vacancy_store.draft_candidate(db, job["id"]):
+                        self.log("Уже обработано или генерация временно отложена.")
+                        return
+                self.log("Готовлю письмо через выбранного AI-провайдера")
+                try:
+                    draft = core.generate(job, core.settings())
+                except Exception as exc:
+                    with core.connect() as db:
+                        core.vacancy_store.save_draft_error(db, job["id"], type(exc).__name__)
+                    raise
+                with core.connect() as db:
+                    if not core.vacancy_store.save_generated_draft(db, job["id"], draft, job["revision"]):
                         self.log("Карточка изменилась или срок подачи истёк.")
                         return
             else:

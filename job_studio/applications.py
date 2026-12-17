@@ -182,11 +182,12 @@ class ApplicationRunner:
             self.manual_done.set()
             self.resume.set()
 
-    @staticmethod
-    def suggest_questions(pending):
+    def suggest_questions(self, pending):
         from .questions import profile_facts, suggest
         cfg = core.settings()
-        return suggest(pending, profile_facts(cfg, applicant()), cfg)
+        owner = self.state.get("owner", 1)
+        cfg.update(owner=owner, job_id=self.state.get("job_id"))
+        return suggest(pending, profile_facts(cfg, applicant(), owner), cfg)
 
     def prepare_questions(self, missing, page, pending_choices=()):
         fields = page.evaluate(FIELDS)
@@ -210,7 +211,7 @@ class ApplicationRunner:
         pending = [
             q
             for q in questions
-            if q["id"] not in self.question_cache and q["kind"] not in ("manual", "file", "radio", "checkbox", "combobox")
+            if q["kind"] not in ("manual", "file", "radio", "checkbox", "combobox")
         ]
         if pending:
             self.update(

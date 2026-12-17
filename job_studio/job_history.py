@@ -1,7 +1,7 @@
 """Local salary observations and one replaceable generated letter per vacancy."""
-import hashlib
-import json
 import re
+
+from . import operations
 
 
 def install(db):
@@ -68,22 +68,30 @@ def observe(db, key, job):
         db.execute("UPDATE job_salary SET checked_at=datetime('now') WHERE job_id=?", (key,))
 
 
-def letter(job, prompt, models, *, connect, generate):
+def letter(job, prompt, models, *, connect, generate, owner=1):
     """Reuse a matching letter, without keeping SQLite open during generation."""
     key = job.get("id")
     if not key:
         return generate()
-    fingerprint = hashlib.sha256(json.dumps([prompt, models]).encode()).hexdigest()
     with connect() as db:
+        salary = db.execute("SELECT amount FROM job_salary WHERE job_id=?", (key,)).fetchone()
+    fingerprint = operations.digest("letter-v2", owner, key, prompt, models, salary[0] if salary else "",
+                                    [job.get(k) for k in ("company","location","work_mode","url")])
+    revision = None
+
+    def lookup(db):
+        nonlocal revision
         row = db.execute("""SELECT j.revision,c.letter FROM jobs j LEFT JOIN letter_cache c
             ON c.job_id=j.id AND c.fingerprint=? WHERE j.id=? AND j.title=? AND j.description=?""",
                          (fingerprint, key, job["title"], job["description"])).fetchone()
-    if row and row["letter"]:
-        return row["letter"]
-    result = generate()
-    if row and result and result.strip():
-        with connect() as db:
+        if row:
+            revision = row["revision"]
+            return row["letter"]
+
+    def publish(db, result):
+        if revision is not None and result and result.strip():
             db.execute("""INSERT OR REPLACE INTO letter_cache
                 SELECT id,?,? FROM jobs WHERE id=? AND revision=?""",
-                       (fingerprint, result, key, row["revision"]))
-    return result
+                       (fingerprint, result, key, revision))
+
+    return operations.run(connect, "letter", key, fingerprint, generate, lookup=lookup, publish=publish)

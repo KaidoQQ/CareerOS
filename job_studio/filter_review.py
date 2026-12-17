@@ -185,7 +185,7 @@ def _build_batch(owner, next_after):
                 job["description"] = db.execute("SELECT description FROM jobs WHERE id=?", (job["id"],)).fetchone()[0]
         if not candidates:
             raise ValueError("Нет новых вакансий по этим настройкам. Измените условия или соберите вакансии в настройках источников.")
-    inputs, notes = prescore.scoring_inputs(cfg, enable_gate=True, cv_path=cfg["cv_path"])
+    inputs, notes = prescore.scoring_inputs(cfg, enable_gate=True, owner=owner, cv_path=cfg["cv_path"])
     if notes:
         raise ValueError("Для сравнения проверьте целевые должности, опыт и доступность CV в настройках профиля.")
     items = []
