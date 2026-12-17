@@ -145,7 +145,7 @@ def choice_id(field):
     return hashlib.sha256(field["choiceId"].encode()).hexdigest()[:32]
 
 
-def fill_form(page, person, draft, on_progress=None, *, choices=(), pending=None):
+def fill_form(page, person, draft, on_progress=None, *, choices=(), pending=None, portal=None):
     progress = on_progress or (lambda message: None)
     missing = []
     marked = page.locator("[data-job-studio-scope]")
@@ -211,6 +211,8 @@ def fill_form(page, person, draft, on_progress=None, *, choices=(), pending=None
         ):
             continue
         answer = answer_for(field, person, draft, confirmed=confirmed)
+        if portal is not None:
+            answer = portal.resolve_field(field, person, answer)
         if normal(field["label"]) == "name" and not has_surname and "name" not in confirmed:
             answer = (person["first_name"] + " " + person["last_name"]).strip()
         if answer is not None and str(answer).strip():

@@ -271,5 +271,41 @@ class ApplicationBrowserTests(unittest.TestCase):
         self.assertEqual(self.posts, 1)
 
 
+class RecruiterFixtures(unittest.TestCase):
+    def test_confirmed_answers_and_changed_question(self):
+        from job_studio import site_bots
+        from job_studio.browser.forms import fill_form
+        with sync_playwright() as pw:
+            browser = launch_browser(pw)
+            page = browser.new_page()
+            page.set_default_timeout(1000)
+            from unittest.mock import Mock
+            from job_studio import mcp_server
+            person = {"notice": "1 month", "country": "Poland"}
+
+            def exercise(portal):
+                transport = Mock(return_value={"ok": True})
+                missing = fill_form(page, person, "", portal=portal)
+                if missing:
+                    with patch.object(mcp_server, "request", transport):
+                        mcp_server.answer_questions("fixture", {"choice": option})
+                    page.locator("select").select_option(label=option)
+                self.assertEqual(page.locator("select").input_value(), option)
+                return transport.call_count
+
+            for label, option in [("Kraj", "Polska"), ("Od kiedy możesz rozpocząć pracę?", "Za miesiąc")]:
+                with self.subTest(label=label):
+                    html = f'<meta charset=utf-8><label for=q>{label} *</label><select id=q required><option value=""></option><option>{option}</option></select>'
+                    page.route("**/*", lambda route: route.fulfill(content_type="text/html", body=html))
+                    page.goto("https://form.erecruiter.pl/fixture")
+                    self.assertEqual(exercise(site_bots.PortalBot()), 1)
+                    page.locator("select").select_option(value="")
+                    self.assertEqual(exercise(site_bots.bot_for(page.url)), 0)
+                    page.unroute("**/*")
+            page.set_content('<label>Available on weekends? *<input required></label>')
+            self.assertIn("Available on weekends?", fill_form(page, person, "", portal=site_bots.bot_for(page.url))[0])
+            browser.close()
+
+
 if __name__ == "__main__":
     unittest.main()

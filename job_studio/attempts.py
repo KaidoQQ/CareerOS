@@ -95,7 +95,7 @@ def _import_legacy(db, row):
     _project(db, row["job_id"], state, message, url, now)
 
 
-def create_attempt(job_id, owner=1):
+def create_attempt(job_id, owner=1, *, operation=None):
     from .backup import HOLD
     if (core.DATA / HOLD).exists():
         raise ValueError("После восстановления сверьте отправленные отклики и снимите блокировку.")
@@ -121,6 +121,12 @@ def create_attempt(job_id, owner=1):
             raise ValueError("Generate or write a letter first")
         now = time.time()
         aid = _insert(db, job_id, owner, WORKER_ID, "starting", "Opening application", job["url"] or "", now)
+        if operation is not None:
+            claimed = db.execute("""UPDATE submission_queue SET attempt_id=?
+                WHERE operation=? AND job_id=? AND attempt_id IS NULL AND error IS NULL""",
+                (aid, operation, job_id))
+            if claimed.rowcount != 1:
+                raise ValueError("Position already processed")
         _project(db, job_id, "starting", "Opening application", job["url"] or "", now)
     telemetry.attempt_stage(job_id, aid, "starting")
     return {**dict(job), "attempt_id": aid, "owner": owner}
