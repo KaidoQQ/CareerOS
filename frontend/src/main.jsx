@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { defaults, useWorkspace } from "./useWorkspace";
+import Outreach from "./Outreach";
 import Inbox from "./Inbox";
 import FilterReview from "./FilterReview";
 import Settings from "./Settings";
@@ -13,6 +14,7 @@ import { post, useStudio } from "./studio";
 
 const pages = [
   ["inbox", "briefcase", "Вакансии"],
+  ["outreach", "send", "Outreach"],
   ["parseplus", "plus", "Parse plus"],
   ["settings", "settings", "Настройки"],
   ["activity", "activity", "Активность"],
@@ -137,6 +139,7 @@ function App() {
         {state && (
           <>
             <Application app={state.application} owner={owner} open={open} {...{ act, busy }} />
+            {page === "outreach" && <Outreach key={owner} owner={owner} switchProfile={id => profileAction("state", { owner: id })} open={open} />}
             {page === "inbox" && <div className="panel search-profile">
               <ReviewSettings key={owner} data={state.search} busy={busy} action={profileAction} />
               <Button icon="file" onClick={() => setCvJob("")}>Моё CV</Button>

@@ -125,6 +125,16 @@ Review requires verified experience and target roles. SQLite stores each batch, 
 
 For agents, start with `list_search_profiles` and `search_vacancies(owner)`. To refresh sources, pass `refresh=true`, wait for collection to finish using `studio_status`, and fetch a page of results. For stable pagination, pass the returned `next_cursor` as `cursor` to the next `search_vacancies` call. Keep the same profile. Restart from the first page after changing search settings. Use `cv_guidance` for the score, reasons, and a requirements excerpt. When the applicant requests an edit, read `get_cv`, use verified facts, and call `save_cv` with the current revision and job ID. `export_cv` returns the saved DOCX path. An empty job ID selects the base CV.
 
+## Outreach
+
+Open **Outreach** and select **Собрать из вакансий** to import saved employers. Repeat after new searches or applications. Spacing and case differences are normalized. Employers with identical names share a card. Check the linked jobs before using the card. Only the primary profile has historical vacancy application flags. There is no mailbox import or email delivery in this release.
+
+Select the local profile, search by name or status and open a company. Review candidate domains from job descriptions or use the external search link. Confirm the employer site before updating shared contacts. Scans start at the HTTPS root, visit up to five pages, and retain published same-domain role addresses and source links. Dynamic sites and external recruiting domains can return no results. A successful scan replaces the shared results, even if empty.
+
+The directory and public contacts are shared. Profile notes and statuses are filtered by owner. The selector is for trusted users of one local installation. Anyone with workspace access can switch profiles. Use separate installations for confidentiality. Local snapshots also contain outreach data.
+
+Restart Studio and reconnect MCP after updating. See the [tool contracts and contributor tasks](docs/OUTREACH_TASKS.md).
+
 ## Submit an approved selection over MCP
 
 Only start a batch when the user has authorized every employer. The primary profile and prepared letters are used. Each submission can send personal data.

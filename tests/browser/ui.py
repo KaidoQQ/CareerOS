@@ -40,6 +40,23 @@ def run_session(core, data):
             token = json.loads(Path(data, "endpoint.json").read_text())["token"]
             check_workspace(page, url, token, core)
             check_pagination(page, url, core)
+            page.locator('[data-page="outreach"]').click()
+            page.get_by_text("Собрать из вакансий", exact=True).click()
+            page.locator(".company-row").first.click()
+            page.locator(".company-detail textarea").fill("Test note")
+            page.locator(".company-detail select").select_option("saved")
+            page.get_by_text("Записать в историю", exact=True).click()
+            expect(page.locator(".company-detail article")).to_contain_text("Test note")
+            page.set_viewport_size({"width": 390, "height": 844})
+            assert page.locator(".outreach").evaluate("e => e.scrollWidth <= e.clientWidth+1")
+            picker = page.get_by_label("Профиль Outreach")
+            other = picker.evaluate("s => [...s.options].find(o => !o.selected).value")
+            picker.select_option(other)
+            expect(picker).to_have_value(other)
+            expect(page.locator(".company-detail")).to_have_count(0)
+            page.locator(".company-row").first.click()
+            expect(page.locator(".company-detail textarea")).to_be_visible()
+            expect(page.locator(".company-detail article")).to_have_count(0)
             assert not errors, errors
             browser.close()
     finally:
