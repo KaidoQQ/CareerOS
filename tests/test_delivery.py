@@ -169,9 +169,26 @@ class DeliveryTests(unittest.TestCase):
             result = outreach.handle("search-domains",{"owner":1,"id":1})
         self.assertEqual(self.get.call_args.kwargs["params"]["q"], "Acme official careers")
         self.assertEqual(len(result["external"]),1)
-        review = dict(owner=1,id=1,website="https://acme.example",accepted=False)
-        self.assertEqual(outreach.handle("review-domain",review)["rejected"],1)
-        review["accepted"] = True
-        metrics = outreach.handle("review-domain",review)
-        self.assertEqual(metrics,dict(found=1,verified=1,searched=1,reviewed=1,rejected=0))
+        self.assertEqual(outreach.handle("detail",{"owner":1,"id":1})["external"], [])
+        with core.connect() as db:
+            self.assertFalse(db.execute("SELECT 1 FROM sqlite_master WHERE name IN ('external_domains','domain_reviews','domain_queries')").fetchone())
+            self.assertNotIn("acme.example/jobs", "\n".join(db.iterdump()))
         self.assertEqual(result["external"][0]["source"],"https://acme.example/jobs")
+
+    def test_bing_no_key(self):
+        import base64
+        token = base64.urlsafe_b64encode(b"https://acme.example/jobs?track=yes").decode()
+        self.get.side_effect = None
+        self.get.return_value = Mock(status_code=200, content=f"""
+            <li class="b_algo"><h2>
+            <a href="https://www.bing.com/ck/a?u=a1{token}">Acme</a>
+            <a href="https://other.example/">Other</a>
+            <a href="https://linkedin.com/">Acme</a>
+            </h2></li>""".encode())
+        with patch.object(core, "get_key", side_effect=AssertionError):
+            result = outreach.handle("search-domains", {"owner":1, "id":1, "provider":"bing"})
+        self.assertEqual(result["external"], [{"website":"https://acme.example",
+                         "source":"https://acme.example/jobs", "match":True}])
+        self.get.return_value.status_code = 429
+        with self.assertRaisesRegex(ValueError, "429"):
+            outreach.handle("search-domains", {"owner":1, "id":1, "provider":"bing"})

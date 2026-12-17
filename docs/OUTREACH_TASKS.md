@@ -20,9 +20,9 @@ Use one issue and one branch per task. Claim an issue before coding, link the PR
 
 ### Domain and delivery contracts
 
-- POST /api/outreach/search-domains with owner and id only after opt-in. The external query contains the employer name and fixed search terms. Confirm or reject each candidate with /api/outreach/review-domain. Coverage counts companies with results among searched companies. Rejected divided by reviewed measures the share of reviewed aliases users rejected. No production effectiveness claims from fixtures.
+- POST /api/outreach/search-domains with owner, id and provider (`bing` for public HTML or `brave` for the optional API, the legacy default) only after a click. Never switch providers on failure. The external query contains the employer name and fixed search terms. Keep links in transient React state only. Never persist search results, return them through MCP or copy them into company records automatically.
 - POST /api/mail/connect returns the Google URL. The loopback callback consumes a short-lived PKCE state. Store refresh tokens only in the system vault. /disconnect deletes local access and /revoke also requests revocation. Never log the callback URL.
-- MCP search_company_domains, stage_outreach_email and outreach_queue_status expose discovery, review staging and status. No MCP send tool. The trusted local UI posts /api/mail/approve with owner, sender, confirmed=true and selected immutable queue IDs. Protect the local Studio token like a mailbox credential. Profiles are not an authentication boundary.
+- MCP stage_outreach_email and outreach_queue_status expose review staging and queue status. No MCP send tool. The trusted local UI posts /api/mail/approve with owner, sender, confirmed=true and selected immutable queue IDs. Protect the local Studio token like a mailbox credential. Profiles are not an authentication boundary.
 - Never retry an unknown send. Restart changes queued items back to review and in-flight items to unknown. Review history in Gmail before reconciliation. Test with python -m unittest tests.test_delivery and python -m tests.browser.ui. Mock HTTP, keyring and Gmail. Never use real accounts in CI.
 
 ## Pick a task
@@ -33,7 +33,7 @@ C3.1, C10 and C12 can proceed independently. Replace “open” with your GitHub
 |---|---|---|---|---|
 | C4.1 Domain evidence | done | C4 | company_sites.py, tests | Rank multiple candidate domains with evidence and source job ID. Handle redirects, IDNs, same names, and stale links. No automatic trust. |
 | C6 Company scoring | done | C2 | company_score.py | Deterministic 0–100 per profile with reasons, missing facts, internship preferences and reproducible fixtures. Keep AI optional. |
-| C4.2 External domain discovery | done (fixtures) | C4.1 | domain_search.py | Opt-in search provider for missing domains. Never include profile data. Track source and review aliases, measure coverage and false positives. |
+| C4.2 External domain discovery | done | C4.1 | domain_search.py, Outreach.jsx | Bing without credentials and optional Brave. Deduplicate HTTPS sites, flag brand matches and keep results in the current card. Use manual search on throttling or markup changes. |
 | C12 Import adapters | open | C2 | new company_sources/ | Start with CSV preview and reversible source links. Reimport twice without duplicate rows. Reject malformed or oversized inputs. |
 | C3.1 Identity reconciliation | open | C3 | outreach.py, UI | Split namesakes and merge aliases reversibly. Preserve all source links and each profile's event history. |
 | C7 Drafts | done | C6 | outreach_drafts.py | Draft per profile and employer using verified facts. Include evidence and version key. Editing one profile must not invalidate another. No sending. |
@@ -48,3 +48,9 @@ C3.1, C10 and C12 can proceed independently. Replace “open” with your GitHub
 ## Definition of done
 
 Document limitations in the PR. Test the previous client, input validation, concurrency and rollback. Never enable live delivery as a side effect of import, scoring or generating a draft.
+
+### C4.2 follow-up checks
+
+- [x] Test Bing redirects, irrelevant hits, blocked job boards, HTTP 429 and Brave data minimization with offline fixtures.
+- [x] Smoke-test Bing manually. CloudFerro and Revolut returned matching domains. N-iX returned no usable match.
+- [ ] Measure coverage and false positives on a synthetic corpus including short names, aliases and legal suffixes. Keep live search responses out of fixtures and logs.

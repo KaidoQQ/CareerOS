@@ -41,6 +41,7 @@ function Draft({ data, owner, internships, update }) {
 }
 
 function Company({ data, owner, update, open, internships, sender, refresh }) {
+  const [results,setResults] = useState(null);
   const [advice, setAdvice] = useState("");
   const [site, setSite] = useState(data.website);
   const [status, setStatus] = useState(data.events[0]?.state || "new");
@@ -51,7 +52,9 @@ function Company({ data, owner, update, open, internships, sender, refresh }) {
     setBusy(true);
     setError("");
     try {
+      if (action === "search-domains") setResults(null);
       const result = await post("outreach/" + action, { owner, id: data.id, internships, ...payload });
+      if (action === "search-domains") {setResults(result.external); return;}
       if (action === "analysis") {setAdvice(result.advice); return;}
       if (action === "record") setNote("");
       update();
@@ -84,17 +87,13 @@ function Company({ data, owner, update, open, internships, sender, refresh }) {
           {{careers:"Карьерный сайт",mailbox:"Почта",link:"Ссылка"}[e.kind]} · {e.job_id.slice(0,8)}{e.expired && " · Истекла"}
         </Button>)}
       </div>)}</>}
+    <Button disabled={busy} onClick={()=>save("search-domains",{provider:"bing"})}>Искать по названию через Bing · без ключа</Button>
     <Button disabled={busy} onClick={()=>window.confirm("Найти сайты через Brave Search по названию «"+data.name+"»? Запрос расходует квоту API.") && save("search-domains",{})}>Искать сайты через Brave</Button>
-    {data.external?.length>0 && <p className="muted">Результаты Brave. Проверь источник перед выбором сайта.</p>}
-    {data.external?.map(item=><div key={item.website} className="domain-option">
-      <Button disabled={item.accepted===0} onClick={()=>setSite(item.website)}>{item.website}</Button>
-      <div className="actions">
-        <Button disabled={busy || item.accepted===1} onClick={()=>save("review-domain",{website:item.website,accepted:true})}>{item.accepted===1?"Подтверждён":"Подтвердить"}</Button>
-        <Button disabled={busy || item.accepted===0} onClick={()=>save("review-domain",{website:item.website,accepted:false})}>{item.accepted===0?"Отклонён":"Чужой сайт"}</Button>
-      </div>
-      <a target="_blank" rel="noreferrer" href={item.source}>Источник ↗</a>
-    </div>)}
-    {data.domain_metrics?.searched>0 && <small>Brave по каталогу · Компаний с результатами {data.domain_metrics.found} из {data.domain_metrics.searched} · Подтверждено компаний {data.domain_metrics.verified} · Отклонено сайтов {data.domain_metrics.rejected} из {data.domain_metrics.reviewed} проверенных</small>}
+    {results !== null && <div>
+      <p className="muted">Найдено {results.length}. Ссылки видны только в этой карточке. Проверь сайт самостоятельно перед вводом адреса.</p>
+      {results.map(item=><p key={item.website}><a target="_blank" rel="noreferrer" href={item.source}>{item.website} ↗</a> · {item.match ? "Название совпадает с доменом" : "Проверь принадлежность сайта"}</p>)}
+      <Button onClick={()=>setResults(null)}>Закрыть результаты</Button>
+    </div>}
     <p className="muted">Обновление заменит адреса во всех профилях.</p>
     <Field label="Сайт работодателя"><input placeholder="https://example.com" value={site} onChange={e => setSite(e.target.value)} /></Field>
     <Button disabled={busy || !site.trim()} icon="globe" onClick={() => save("scan", {website:site})}>Обновить контакты</Button>
