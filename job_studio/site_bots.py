@@ -76,6 +76,10 @@ def attach_cv(page, element, path):
 
 class PortalBot:
     name = "Generic ATS"
+
+    def resolve_field(self, field, person, answer):
+        return answer
+
     open_pattern = re.compile(
         r"^(apply|apply now|apply for this job|apply for this position|aplikuj|aplikuj teraz)$",
         re.I,
@@ -196,6 +200,22 @@ class RecruitifyBot(PortalBot):
 
 class ERecruiterBot(PortalBot):
     name = "eRecruiter"
+
+    def resolve_field(self, field, person, answer):
+        """Use only confirmed facts and a unique option on the current form."""
+        from .form_answers import normal
+        label = normal(field["label"])
+        if label == "od kiedy możesz rozpocząć pracę?" and not answer:
+            answer = person.get("notice")
+        if field["type"] not in ("portal-select", "select-one") or not answer:
+            return answer
+        aliases = {normal(answer)}
+        if label == "kraj" and aliases & {"poland", "polska"}:
+            aliases.update(("poland", "polska"))
+        if label == "od kiedy możesz rozpocząć pracę?" and aliases & {"1 month", "1 miesiąc", "1 miesiac"}:
+            aliases.update(("1 month", "1 miesiąc", "1 miesiac", "za miesiąc"))
+        matches = [option for option in field["options"] if normal(option) in aliases]
+        return matches[0] if len(matches) == 1 else None
 
     def prepare_form(self, page, person, progress):
         files = page.locator("input[type=file]")

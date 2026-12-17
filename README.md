@@ -125,6 +125,16 @@ Review requires verified experience and target roles. SQLite stores each batch, 
 
 For agents, start with `list_search_profiles` and `search_vacancies(owner)`. To refresh sources, pass `refresh=true`, wait for collection to finish using `studio_status`, and fetch a page of results. For stable pagination, pass the returned `next_cursor` as `cursor` to the next `search_vacancies` call. Keep the same profile. Restart from the first page after changing search settings. Use `cv_guidance` for the score, reasons, and a requirements excerpt. When the applicant requests an edit, read `get_cv`, use verified facts, and call `save_cv` with the current revision and job ID. `export_cv` returns the saved DOCX path. An empty job ID selects the base CV.
 
+## Submit an approved selection over MCP
+
+Only start a batch when the user has authorized every employer. The primary profile and prepared letters are used. Each submission can send personal data.
+
+1. Call `start_application_batch(ids=["id-a", "id-b"])` with 1–50 distinct saved IDs. Keep the returned `operation`. The first request fixes the order. The same set in any order retrieves the original operation, including after a restart.
+2. Use `application_batch_status(operation)` for counts and ordered outcomes. Set `details=True` for attempt IDs and messages. Handle questions through the current single-application tools. A blocked position never started. Verify uncertain outcomes separately.
+3. Use `control_application_batch(operation, "pause")` to stop after the current form. Use `"resume"` only for authorized pending positions when `resume_required` is true. Only one batch runs at once. A different selection created while busy stays paused. A restart does not resume automatically. Previously claimed positions are never replayed.
+
+`manual_stop_ranking()` counts retained manual interventions by platform. Repeated stops on one application count separately. The response omits answers and URL paths. The eRecruiter adapter uses verified country and availability only when a dropdown has a unique matching option.
+
 ## Apply for a job
 
 1. Open the saved job and review the original listing and letter. Edit, save, or copy the draft. Letter generation uses the facts in your profile.

@@ -159,6 +159,33 @@ def save_letter(job_id: str, letter: str, revision: int = -1) -> dict:
 
 
 @mcp.tool()
+def start_application_batch(ids: list[str]) -> dict:
+    """May submit CV to each employer. Only explicitly authorized IDs with prepared letters.
+    Same set returns the existing operation. Inspect with application_batch_status."""
+    return request("/api/submissions/start", {"ids": ids})
+
+
+@mcp.tool()
+def application_batch_status(operation: str, details: bool = False) -> dict:
+    """Return ordered outcomes. Request details only for troubleshooting."""
+    return request("/api/submissions/status", {"operation": operation, "details": details})
+
+
+@mcp.tool()
+def control_application_batch(operation: str, action: str) -> dict:
+    """Pause after current form or resume authorized pending submissions only."""
+    if action not in ("pause", "resume"):
+        raise ValueError("Expected pause or resume")
+    return request("/api/submissions/" + action, {"operation": operation})
+
+
+@mcp.tool()
+def manual_stop_ranking() -> dict:
+    """Return platform counts of retained manual stops without form answers."""
+    return request("/api/manual-platforms", {})
+
+
+@mcp.tool()
 def start_application(job_id: str) -> dict:
     """Start browser filling and submission for an authorized vacancy. May send CV and personal data to the employer. Poll studio_status; pauses for missing facts or manual steps. Never automatically retry uncertain submissions."""
     return request("/api/apply", {"id": job_id})

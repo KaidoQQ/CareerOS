@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import attempts, filter_review, list_pages, linkedin, read_api, resume, workspace_api
+from . import attempts, batches, filter_review, list_pages, linkedin, read_api, resume, workspace_api
 from .applications import (
     ApplicationRunner,
     applicant,
@@ -39,6 +39,7 @@ STATIC = Path(__file__).with_name("static")
 TOKEN = secrets.token_urlsafe(32)
 RUNNER = Runner()
 APPLICATIONS = ApplicationRunner()
+BATCHES = batches.Queue(APPLICATIONS)
 PARSE_PLUS = ParsePlus(APPLICATIONS)
 
 
@@ -261,6 +262,10 @@ class Handler(BaseHTTPRequestHandler):
                 if self.path == "/api/cv/export":
                     return self.reply(resume.export(owner,job_id,download=value.get("download") is True))
                 return self.reply({"error":"Not found"},404)
+            elif self.path == "/api/manual-platforms":
+                return self.reply(batches.platforms())
+            elif self.path.startswith("/api/submissions/"):
+                return self.reply(BATCHES.request(self.path.removeprefix("/api/submissions/"), value))
             elif self.path == "/api/apply":
                 APPLICATIONS.start(value["id"])
             elif self.path in ("/api/apply/resume", "/api/apply/cancel"):
@@ -347,6 +352,8 @@ def serve():
     except KeyboardInterrupt:
         RUNNER.stop.set()
     finally:
+        with APPLICATIONS.lifecycle:
+            BATCHES.closed = True
         APPLICATIONS.shutdown()
         server.server_close()
         if read_endpoint(endpoint).get("token") == TOKEN:

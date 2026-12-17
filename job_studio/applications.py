@@ -86,7 +86,7 @@ class ApplicationRunner:
         self.session_answers = {}
         self.choices = set()
 
-    def start(self, job_id, owner=1):
+    def start(self, job_id, owner=1, *, operation=None):
         from .browser.worker import supervise
         with self.lifecycle:
             if not self.lock.acquire(False):
@@ -99,7 +99,7 @@ class ApplicationRunner:
                         raise ValueError("Complete applicant setting: " + key)
                 if not Path(person["cv_path"]).is_file():
                     raise ValueError("CV upload preparation failed: file not found")
-                job = create_attempt(job_id, owner=owner)
+                job = create_attempt(job_id, owner=owner, operation=operation)
                 self.cancel.clear()
                 self.manual_done.clear()
                 self.resume.clear()
@@ -427,7 +427,7 @@ class ApplicationRunner:
                     page,
                     person,
                     job["draft"],
-                    choices=choices, pending=pending_choices,
+                    choices=choices, pending=pending_choices, portal=bot,
                     on_progress=lambda message: self.update("filling", message, page),
                 )
                 if missing:
