@@ -232,6 +232,31 @@ The server creates the SQLite tables and triggers when it first opens the databa
 
 See [PLAN.md](PLAN.md) for priorities, acceptance criteria, and how contributors can split the work. The [bug audit](docs/BUG_AUDIT.md) and [performance audit](docs/PERFORMANCE_AUDIT.md) track findings and fixes.
 
+### Backup and recovery
+
+The running server checks hourly and creates a snapshot when the newest copy is at least 23 hours old. It keeps seven scheduled copies. Manual copies and snapshots taken before core SQLite migrations are retained separately. The default destination is `job_studio_data/backups/`. Protect it like the original database. It contains personal data and is not encrypted. Keep a second copy on a separate protected device. The scheduler cannot run while Studio is closed.
+
+```powershell
+python -m job_studio.backup status
+python -m job_studio.backup create
+python -m job_studio.backup restore "<trusted-snapshot-folder>" "$HOME/StudioRestored"
+$env:JOB_STUDIO_DATA = "$HOME/StudioRestored"
+python -m job_studio.server
+```
+
+Restore only your own trusted snapshots. The destination must be new. The manifest checks SQLite integrity, table counts, schema, aliases and SHA-256 hashes of the database and settings. Hashes detect corruption but do not authenticate the sender. The snapshot includes saved CV revisions and application history. Exported DOCX files and screenshots are listed only.
+
+1. Stop other instances and point both Studio and the MCP client at the restored data directory. Keep the original until reconciliation is complete.
+2. Restore the original PDF separately, check the configured path and re-export documents as needed. Re-enter API credentials using your local key store or private environment. Sign into browser accounts again and verify the active account. Browser profiles, cookies, endpoint tokens and environment files are excluded.
+3. Check employer portals and email for every submission since the snapshot. Mark confirmed applications appropriately and resolve uncertain outcomes. Restart clients with fresh cursors. The restore marker blocks new application attempts.
+4. Only after reconciliation, run `python -m job_studio.backup confirm-reconciled` with the restored `JOB_STUDIO_DATA` set. Previous submission guards still apply.
+
+Scheduled maintenance trims event details older than 30 days outside the latest 150 events. Durable outcomes and proof screenshots remain. The event API accepts up to 32 simultaneous waiting requests. After HTTP 429, back off and resume from the same cursor. Run `python -m benchmarks.event_wait` to test loopback subscribers.
+
+### Isolated browser experiments
+
+Run `python -m playwright install chromium` and install the optional `psutil` dependency in a test environment. Use `python -m benchmarks.browser_modes --mode shell`, `--mode chromium` or `--mode warm` for local synthetic forms only. The default run compares all three. No real login, upload or employer submission is involved. Keep visible sessions for workflows requiring manual intervention.
+
 ### Build the React frontend
 
 The React components use the existing HTTP API. With Node.js 24 and npm installed, run the following from the repository root.

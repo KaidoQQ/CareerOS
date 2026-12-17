@@ -18,15 +18,21 @@ def connect(data_dir):
     db = sqlite3.connect(data_dir / "jobs.sqlite3", timeout=20)
     db.row_factory = sqlite3.Row
     try:
-        if not db.execute("SELECT 1 FROM sqlite_master WHERE name='vacancy_urls'").fetchone():
+        from . import backup
+        markers = {row[0] for row in db.execute("""SELECT name FROM sqlite_master
+            WHERE name IN ('jobs','vacancy_urls','studio_revisions','letter_cache',
+                           'jobs_profile_date','clear_operations')""")}
+        if "jobs" in markers and len(markers) < 6:
+            backup.snapshot(data_dir, "migration")
+        if "vacancy_urls" not in markers:
             initialize_jobs(db)
-        if not db.execute("SELECT 1 FROM sqlite_master WHERE name='studio_revisions'").fetchone():
+        if "studio_revisions" not in markers:
             initialize_revisions(db)
-        if not db.execute("SELECT 1 FROM sqlite_master WHERE name='letter_cache'").fetchone():
+        if "letter_cache" not in markers:
             job_history.install(db)
-        if not db.execute("SELECT 1 FROM sqlite_master WHERE name='jobs_profile_date'").fetchone():
+        if "jobs_profile_date" not in markers:
             install_search(db)
-        if not db.execute("SELECT 1 FROM sqlite_master WHERE name='clear_operations'").fetchone():
+        if "clear_operations" not in markers:
             operations.install(db)
         with db:
             yield db
