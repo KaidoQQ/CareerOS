@@ -797,3 +797,10 @@ aside nav { display: contents; }
 .company-detail textarea { min-height:82px; height:auto }
 .company-detail button { white-space:normal; height:auto; max-width:100% }
 @media(max-width:950px) { .directory-grid,.directory-tools { grid-template-columns:minmax(0,1fr) } }
+
+.company-score, .domain-option, .draft-box { display:grid; grid-template-columns:minmax(0,1fr); gap:10px }
+.company-score { background:linear-gradient(120deg,#302743,#201e2e); padding:16px; border-radius:16px }
+.company-score strong { font-size:24px; color:#d5c1ff }
+.company-detail .draft-box textarea { min-height:240px; line-height:1.55 }
+.domain-option { border-left:2px solid #8572b8; padding-left:12px }
+@media(max-width:600px) { .company-row { flex-wrap:wrap } }

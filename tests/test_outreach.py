@@ -77,6 +77,68 @@ class OutreachTests(unittest.TestCase):
                 company_sites.scan("https://acme.example")
             connect.assert_not_called()
 
+    def test_ranked_domains_and_expiry(self):
+        with core.connect() as db:
+            db.execute("UPDATE jobs SET description=?, url=? WHERE company='Acme Lab'",
+                       ("https://random.example https://bücher.example jobs@acme.example", "https://careers.acme.example/1"))
+            db.execute("UPDATE jobs SET expires_at='2001-01-01' WHERE company!='Acme Lab'")
+        result = self.call("detail", id=self.cid)
+        first = result["domains"][0]
+        self.assertEqual(first["url"], "https://acme.example")
+        self.assertTrue(first["brand"])
+        self.assertTrue(any(e["expired"] for e in first["evidence"]))
+        self.assertIn("https://xn--bcher-kva.example", result["candidates"])
+        self.assertTrue(all(e["job_id"] for e in first["evidence"]))
+
+    def test_external_redirect_not_followed(self):
+        with patch.object(company_sites, "fetch", return_value=(None, "https://elsewhere.example")) as fetch:
+            with self.assertRaises(ValueError):
+                company_sites.scan("https://acme.example")
+            self.assertEqual(fetch.call_count, 1)
+
+    def test_scores(self):
+        core.save_settings({"profile": "Python SQL Flask", "prescore_roles": "Python"})
+        with core.connect() as db:
+            db.execute("UPDATE jobs SET title='Junior Python', description='SQL Flask', work_mode='remote'")
+            db.execute("UPDATE jobs SET title='Python intern' WHERE company='Acme Labs'")
+        rows = self.call("list", ranked=True)["items"]
+        self.assertEqual(rows[0]["rating"]["score"], 100)
+        preferred = self.call("list", ranked=True, internships=True)["items"]
+        self.assertEqual(preferred[0]["name"], "Acme Labs")
+        self.assertEqual(preferred, self.call("list", ranked=True, internships=True)["items"])
+        with core.connect() as db:
+            db.execute("UPDATE jobs SET expires_at='2000-01-01'")
+        self.assertEqual(self.call("detail", id=self.cid)["rating"]["score"], 0)
+
+    def test_versions_and_profiles(self):
+        core.save_settings({"profile": "Private first profile"})
+        filter_review.save_profile(1, {"name":"Other", "profile":"Private second profile"}, create=True)
+        first = self.call("draft", id=self.cid)
+        second = self.call("draft", 2, id=self.cid)
+        self.assertNotEqual(first["version"], second["version"])
+        with self.assertRaises(ValueError):
+            self.call("draft", id=self.cid, mode="edit", text="old", revision=0)
+        edited = self.call("draft", id=self.cid, mode="edit", text="updated", revision=first["revision"])
+        self.assertEqual(self.call("detail", id=self.cid)["draft"], edited)
+        core.save_settings({"profile":"Changed first"})
+        self.assertTrue(self.call("detail", id=self.cid)["draft"]["stale"])
+        self.assertEqual(self.call("detail", 2, id=self.cid)["draft"], second)
+
+    def test_provider_reuse_and_conflict(self):
+        core.save_settings({"profile": "Approved fact"})
+        with patch.object(core, "complete_prompt", return_value="Sample letter") as ai:
+            result = self.call("draft", id=self.cid, mode="ai")
+            self.assertEqual(result, self.call("draft", id=self.cid, mode="ai"))
+            self.assertEqual(ai.call_count, 1)
+            self.assertIn("Approved fact", ai.call_args.args[0])
+        def change(*args):
+            core.save_settings({"profile": "new profile"})
+            return "obsolete draft"
+        with patch.object(core, "complete_prompt", side_effect=change):
+            with self.assertRaises(ValueError):
+                self.call("draft", id=self.cid, mode="ai", revision=result["revision"], internships=True)
+        self.assertEqual(self.call("detail", id=self.cid)["draft"]["body"], "Sample letter")
+
     def test_mcp_http(self):
         http = server.StudioServer(("127.0.0.1", 0), server.Handler)
         core.write_config(core.DATA / "endpoint.json",
@@ -88,6 +150,12 @@ class OutreachTests(unittest.TestCase):
         self.addCleanup(http.shutdown)
         self.assertEqual(mcp_server.discover_companies(1)["added"], 0)
         self.assertEqual(mcp_server.list_companies(1)["total"], 2)
+        core.save_settings({"profile":"Verified profile"})
+        self.assertIn("rating", mcp_server.score_companies(1)["items"][0])
+        with patch.object(core, "complete_prompt", return_value="Advisory only") as ai:
+            self.assertEqual(mcp_server.analyze_company(1,self.cid)["advice"], "Advisory only")
+            self.assertIn("Verified profile", ai.call_args.args[0])
+        self.assertEqual(mcp_server.prepare_outreach_draft(1,self.cid)["mode"], "local")
         mcp_server.record_company_activity(1, self.cid, 0, "saved")
         with patch.object(company_sites, "scan", return_value=[]):
             mcp_server.find_company_contacts(1, self.cid, "https://acme.example")
