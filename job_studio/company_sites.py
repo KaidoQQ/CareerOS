@@ -5,14 +5,14 @@ import socket
 import ssl
 import time
 from http.client import HTTPSConnection, HTTPException
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import quote, unquote, urljoin, urlsplit
 
 from bs4 import BeautifulSoup
 
 BOARDS = ("justjoin.it", "linkedin.com", "nofluffjobs.com", "traffit.com", "ashbyhq.com",
           "workable.com", "github.com", "upwork.com", "erecruiter.pl", "recruitify.ai",
           "peopleforce.io", "google.com", "facebook.com", "instagram.com", "youtube.com")
-MAILBOX = re.compile(r"(?<![\w.+-])(?:careers?|hr|recruitment|recruiting|jobs|talent|hiring|rekrutacja|praca|kontakt|contact|info)@([a-z0-9.-]+\.[a-z]{2,})\b", re.I)
+MAILBOX = re.compile(r"(?<![\w.+-])(?:careers?|hr|recruitment|recruiting|jobs|talent|hiring|rekrutacja|praca|kontakt|contact|info|hello|grow)@([a-z0-9.-]+\.[a-z]{2,})\b", re.I)
 
 
 def site(value):
@@ -85,10 +85,33 @@ def fetch(url, deadline):
         conn.close()
 
 
-def scan(root):
+def public_page(value):
+    """Keep the supplied HTTPS path but strip tracking parameters and fragments."""
+    root = site(value)
+    path = urlsplit(value.strip()).path or "/"
+    if "\\" in path or path.startswith("//") or not path.isprintable():
+        raise ValueError("Invalid public page")
+    return root + quote(path, safe="/%:@-._~!$&'()*+,;=")
+
+
+def scan(root, postings=()):
+    start = public_page(root)
     root = site(root)
     domain = urlsplit(root).hostname.removeprefix("www.")
-    queue, visited, contacts = [root + "/"], [], {}
+    queue, visited, contacts = [start], set(), {}
+    # Known employer vacancy pages outrank generic navigation and footer links.
+    for value in postings:
+        try:
+            candidate = public_page(value)
+        except (ValueError, UnicodeError):
+            continue
+        if (urlsplit(candidate).hostname.removeprefix("www.") == domain
+                and candidate not in queue and urlsplit(candidate).path != "/"):
+            queue.append(candidate)
+            if len(queue) >= 3:
+                break
+    if root + "/" not in queue:
+        queue.append(root + "/")
     deadline = time.monotonic() + 16
     while queue and len(visited) < 5 and time.monotonic() < deadline:
         url = queue.pop(0)
@@ -97,25 +120,30 @@ def scan(root):
         try:
             if urlsplit(site(url)).hostname.removeprefix("www.") != domain:
                 continue
-            visited.append(url)
+            visited.add(url)
             html, redirect = fetch(url, deadline)
             if redirect:
                 if urlsplit(site(redirect)).hostname.removeprefix("www.") != domain:
                     raise ValueError("External redirect requires review")
-                queue.insert(0, redirect)
+                queue.insert(0, public_page(redirect))
                 continue
             soup = BeautifulSoup(html, "html.parser")
             mail = []
             for link in soup.select("a[href]")[:500]:
                 href = link["href"]
                 if href.lower().startswith("mailto:"):
-                    mail.append(href[7:].split("?")[0])
-                elif re.search("career|jobs|contact|kontakt|kariera|praca|rekrutac", href, re.I):
-                    queue.append(urljoin(url, href).split("#")[0].split("?")[0])
+                    mail.append(unquote(href[7:].split("?")[0]))
+                elif re.search("career|jobs|contact|kontakt|kariera|praca|rekrutac|join[-_/]?us|openings|vacanc", href, re.I):
+                    try:
+                        child = public_page(urljoin(url, href))
+                    except ValueError:
+                        continue
+                    if child not in visited and child not in queue:
+                        queue.append(child)
             for match in MAILBOX.finditer(" ".join([soup.get_text(" ", strip=True), *mail])):
                 if match[1].lower() == domain:
                     contacts.setdefault(match[0].lower(), url)
         except (OSError, HTTPException, ValueError):
             if len(visited) == 1:
                 raise ValueError("Не удалось прочитать сайт компании") from None
-    return [{"email": k, "source": v} for k, v in sorted(contacts.items())[:12]]
+    return [{"email": k, "source": v} for k, v in list(contacts.items())[:12]]

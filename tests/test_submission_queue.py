@@ -46,6 +46,19 @@ class SubmissionQueueTests(unittest.TestCase):
             time.sleep(.02)
         self.fail("Batch stalled")
 
+    def test_large_explicit_selection_is_ordered_and_idempotent(self):
+        jobs = [dict(title=f"Role {n}", company="Example", url=f"https://example.org/job/{n}",
+                     source="Fixture", location="", description="Test") for n in range(3, 60)]
+        core.put_many(jobs)
+        with core.connect() as db:
+            ids = self.ids + [core.job_at_url(db, job["url"])["id"] for job in jobs]
+        selected = ids[1:-1]
+        key, fresh = batches.reserve(selected)
+        self.assertTrue(fresh)
+        self.assertEqual(batches.reserve(selected[::-1]), (key, False))
+        self.assertEqual([item["id"] for item in batches.report(key)["items"]], selected)
+        self.assertEqual(self.sent, [])
+
     def test_two_agents_share_one_operation(self):
         with ThreadPoolExecutor(2) as pool:
             results = list(pool.map(lambda ids: self.queue.request("start", {"ids": ids}),

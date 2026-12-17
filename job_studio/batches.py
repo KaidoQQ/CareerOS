@@ -15,13 +15,15 @@ def install(db):
         operation TEXT NOT NULL, position INTEGER NOT NULL, job_id TEXT NOT NULL,
         attempt_id TEXT UNIQUE, error TEXT, PRIMARY KEY(operation,position),
         UNIQUE(operation,job_id))""")
+    db.execute("""CREATE INDEX IF NOT EXISTS submission_pending ON submission_queue(operation,position)
+        WHERE attempt_id IS NULL AND error IS NULL""")
 
 
 def reserve(ids):
-    if (not isinstance(ids, list) or not 1 <= len(ids) <= 50
+    if (not isinstance(ids, list) or not ids
             or any(not isinstance(i, str) or not i.strip() or len(i) > 256 for i in ids)
             or len(set(ids)) != len(ids)):
-        raise ValueError("Select 1–50 distinct vacancy IDs")
+        raise ValueError("Select at least one vacancy and use only distinct IDs")
     key = hashlib.sha256(json.dumps(sorted(ids)).encode()).hexdigest()
     with core.connect() as db:
         db.execute("BEGIN IMMEDIATE")
@@ -48,7 +50,7 @@ def report(key, details=False):
         raise ValueError("Unknown operation")
     items = []
     for row in rows:
-        state = row["state"] or ("blocked" if row["error"] else
+        state = row["state"] or ("blocked" if row["error"] is not None else
                                  "uncertain" if row["attempt_id"] else "pending")
         item = dict(position=row["position"], id=row["job_id"], state=state)
         if details:
@@ -97,9 +99,12 @@ class Queue:
                     if self.closed or self.active != key or self.generation != generation:
                         return
                     if not runner.lock.locked():
-                        job = next((i["id"] for i in report(key)["items"] if i["state"] == "pending"), None)
-                        if job is None:
+                        with core.connect() as db:
+                            row = db.execute("""SELECT job_id FROM submission_queue WHERE operation=?
+                                AND attempt_id IS NULL AND error IS NULL ORDER BY position LIMIT 1""", (key,)).fetchone()
+                        if row is None:
                             return
+                        job = row["job_id"]
                         try:
                             runner.start(job, operation=key)
                         except ValueError as exc:

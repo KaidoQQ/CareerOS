@@ -105,7 +105,7 @@ export default function Application({ app, owner, open, act, busy }) {
           Открыть страницу ↗
         </a>
       )}
-      <div className="actions">
+      {(app.running || app.waiting) && <div className="actions">
         <Button
           className="primary"
           disabled={busy || !app.waiting}
@@ -123,7 +123,7 @@ export default function Application({ app, owner, open, act, busy }) {
         <Button disabled={busy || !app.running} onClick={() => call("cancel")}>
           Остановить отклик
         </Button>
-      </div>
+      </div>}
     </div>
   );
 }

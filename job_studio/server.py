@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import attempts, batches, delivery, mail_accounts, outreach, filter_review, list_pages, linkedin, read_api, resume, workspace_api
+from . import attempts, batches, delivery, mail_accounts, outreach, outreach_api, filter_review, list_pages, linkedin, read_api, resume, workspace_api
 from .applications import (
     ApplicationRunner,
     applicant,
@@ -268,6 +268,8 @@ class Handler(BaseHTTPRequestHandler):
                 if self.path == "/api/cv/export":
                     return self.reply(resume.export(owner,job_id,download=value.get("download") is True))
                 return self.reply({"error":"Not found"},404)
+            elif self.path.startswith("/api/mcp/outreach/"):
+                return self.reply(outreach_api.handle(self.path.removeprefix("/api/mcp/outreach/"), value))
             elif self.path.startswith("/api/mail/"):
                 return self.reply(delivery.handle(self.path.removeprefix("/api/mail/"), value, self.server.server_port))
             elif self.path.startswith("/api/outreach/"):

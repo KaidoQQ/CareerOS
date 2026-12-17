@@ -151,6 +151,45 @@ class ApplicationBrowserTests(unittest.TestCase):
                          cv=["test.pdf"], letter=["Test letter\r\nhttps://example.invalid/profile"],
                          consent=["on"]))
 
+    def test_justjoin_banner_appears_after_prepare(self):
+        from job_studio.site_bots import JustJoinBot
+        self.url = "https://justjoin.it/job-offer/fixture"
+        self.form = """<button onclick="this.remove();document.querySelector('form').hidden=false">Apply</button>
+            <form hidden action="/receipt" method="post">
+            <label>Email<input type=email name=email></label><input type=file name=cv>
+            <button type=submit>Apply</button></form>"""
+        original = JustJoinBot.opening_control
+        def delayed(bot,page,progress):
+            page.evaluate("""() => document.body.insertAdjacentHTML('beforeend',
+                `<div id="cookiescript_injected_wrapper" style="position:fixed;inset:0;z-index:200">
+                    <button onclick="document.title='bad'">ACCEPT ALL</button>
+                    <button id="cookiescript_reject" onclick="this.parentNode.remove()">DECLINE ALL</button>
+                </div>`)""")
+            return original(bot,page,progress)
+        with patch.object(JustJoinBot,"opening_control",delayed):
+            self.start()
+            events = self.finish()
+        self.assertTrue(any("cookies" in e["message"] for e in events))
+        self.assertEqual(self.posts,1)
+        self.assertEqual(events[-1]["state"],"submitted")
+
+    def test_justjoin_single_open_when_modal_delayed(self):
+        from job_studio.site_bots import JustJoinBot, OpeningBlocked
+        with sync_playwright() as pw:
+            browser = launch_browser(pw)
+            page = browser.new_page()
+            page.set_content("""<button onclick="window.clicks=(window.clicks||0)+1;
+                setTimeout(()=>document.querySelector('form').hidden=false,1700)">Apply</button>
+                <form hidden><input type=file><button>Apply</button></form>""")
+            bot = JustJoinBot()
+            self.assertTrue(bot.open(page,lambda _:None))
+            self.assertTrue(bot.ready(page))
+            self.assertEqual(page.evaluate("window.clicks"),1)
+            page.set_content('<div id="cookiescript_injected_wrapper"><button>ACCEPT ALL</button></div>')
+            with self.assertRaises(OpeningBlocked):
+                bot.prepare(page,lambda _:None)
+            browser.close()
+
     def test_same_label_does_not_authorize_another_group(self):
         self.form = self.form.replace("<button>", """
           <fieldset><legend>Sponsorship</legend>

@@ -20,11 +20,11 @@ from .fixtures import ANSWER, EMAIL, LETTER, feed, form
 class Client:
     """One real FastMCP subprocess. Count UTF-8 JSON-RPC bodies on its stdio pipe."""
 
-    def __init__(self, metrics):
+    def __init__(self, metrics, *, args=None):
         self.metrics = metrics
         self.seq = 0
         self.process = subprocess.Popen(
-            [sys.executable, "-m", "job_studio.mcp_server"],
+            [sys.executable, *(args or ["-m", "job_studio.mcp_server"])],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
         )

@@ -151,14 +151,28 @@ class OutreachTests(unittest.TestCase):
         self.assertEqual(mcp_server.discover_companies(1)["added"], 0)
         self.assertEqual(mcp_server.list_companies(1)["total"], 2)
         core.save_settings({"profile":"Verified profile"})
-        self.assertIn("rating", mcp_server.score_companies(1)["items"][0])
+        page = mcp_server.score_companies(1, limit=1)
+        self.assertEqual(page["next_offset"], 1)
+        self.assertNotIn("profiles", page)
+        item = page["items"][0]
+        self.assertNotIn("website", item)
+        self.assertEqual(set(item["rating"]), {"score", "allowed", "job_id"})
+        self.assertIsNone(mcp_server.score_companies(1, offset=page["next_offset"])["next_offset"])
+        with self.assertRaisesRegex(ValueError, "authorization"):
+            mcp_server.analyze_company(1, self.cid)
+        with self.assertRaisesRegex(ValueError, "authorization"):
+            mcp_server.find_company_contacts(1, self.cid, "https://acme.example")
+        with self.assertRaisesRegex(ValueError, "authorization"):
+            mcp_server.prepare_outreach_draft(1, self.cid, mode="ai")
         with patch.object(core, "complete_prompt", return_value="Advisory only") as ai:
-            self.assertEqual(mcp_server.analyze_company(1,self.cid)["advice"], "Advisory only")
+            self.assertEqual(mcp_server.analyze_company(1,self.cid,authorized=True)["advice"], "Advisory only")
             self.assertIn("Verified profile", ai.call_args.args[0])
         self.assertEqual(mcp_server.prepare_outreach_draft(1,self.cid)["mode"], "local")
-        mcp_server.record_company_activity(1, self.cid, 0, "saved")
+        with patch.object(outreach, "detail", side_effect=AssertionError("Unexpected full card")):
+            recorded = mcp_server.record_company_activity(1, self.cid, 0, "saved")
+        self.assertEqual(recorded, dict(id=self.cid, state="saved", revision=1))
         with patch.object(company_sites, "scan", return_value=[]):
-            mcp_server.find_company_contacts(1, self.cid, "https://acme.example")
+            mcp_server.find_company_contacts(1, self.cid, "https://acme.example", authorized=True)
         self.assertEqual(mcp_server.company_detail(1, self.cid)["events"][0]["state"], "saved")
 
     def test_merge_and_inverse(self):
@@ -199,3 +213,31 @@ class OutreachTests(unittest.TestCase):
             for owner, expected in ((1,1),(2,0),(1,1)):
                 page = outreach.listing(db,owner,dict(ranked=True,state="saved"))
                 self.assertEqual(page["total"],expected)
+
+    def test_agent_permission_required_before_effect(self):
+        from job_studio import outreach_api
+        with patch.object(company_sites, "fetch") as fetch, patch.object(core,"complete_prompt") as ai:
+            for action in ("scan","analysis","draft","replies"):
+                for permission in (False, None, "yes", 1):
+                    with self.assertRaisesRegex(ValueError,"authorization"):
+                        outreach_api.handle(action,dict(owner=1,id=1,mode="ai",authorized=permission))
+            fetch.assert_not_called()
+            ai.assert_not_called()
+
+    def test_deep_contact_scan(self):
+        posting = "https://acme.example/join-us/engineer"
+        def fake(url, deadline):
+            if url == posting:
+                return (b'<a href="mailto:hello%40acme.example?subject=Test">Apply</a> '
+                        b'jane@acme.example <a href="https://other.example/jobs">Jobs</a>'), None
+            return b'<a href="/join-us/engineer">Role</a> grow@acme.example', None
+        with patch.object(company_sites, "fetch", side_effect=fake) as fetch:
+            result = self.call("scan", id=self.cid, website=posting+"?foo=1#test")
+            self.assertEqual(fetch.call_args_list[0].args[0],posting)
+            self.assertEqual(fetch.call_count,2)
+            self.assertEqual(result["contacts"],[dict(email="hello@acme.example",source=posting),
+                dict(email="grow@acme.example",source="https://acme.example/")])
+            self.assertEqual(len(company_sites.scan("https://acme.example")),2)
+        with patch.object(company_sites,"fetch",return_value=(b"",None)) as fetch:
+            company_sites.scan("https://acme.example",[posting,"https://other.example/jobs"])
+            self.assertEqual([x.args[0] for x in fetch.call_args_list],["https://acme.example/",posting])

@@ -810,3 +810,50 @@ aside nav { display: contents; }
 .mail-queue article { padding:18px; border:1px solid var(--line); border-radius:14px; margin:12px 0 }
 .mail-queue pre { white-space:pre-wrap; max-height:none; font:inherit; line-height:1.55; user-select:text }
 .mail-queue input[type=checkbox] { width:20px; height:20px; vertical-align:middle }
+
+/* Outreach workspace */
+#application-panel { margin-bottom:22px }
+#application-panel .actions { margin-top:16px }
+.outreach [hidden] { display:none!important }
+.outreach-bar,.studio-tabs,.mail-tags { display:flex; align-items:center; flex-wrap:wrap; gap:6px }
+.outreach-bar { justify-content:space-between; gap:14px }
+.outreach-bar select { width:auto; max-width:100% }
+.studio-tabs { background:#111117; border:1px solid var(--line); padding:5px; border-radius:17px }
+.outreach .studio-tabs button { background:transparent; color:#bdb9cf; border:1px solid transparent; min-height:40px; padding:9px 14px; border-radius:12px; box-shadow:none; flex:1 0 auto }
+.outreach .studio-tabs button:hover { color:white; background:#ffffff0b }
+.outreach .studio-tabs button[aria-pressed=true] { background:#302740; color:#dfccff; border-color:#584373 }
+.studio-tabs b { margin-left:6px; color:#c8afff }
+.outreach .actions:has(h2) { justify-content:space-between }
+.outreach h2,.mail-entry h3 { margin:0 }
+.outreach .directory-tools { margin-top:18px; grid-template-columns:2fr 1fr 1.3fr }
+.outreach .directory-grid { grid-template-columns:minmax(0, .85fr) minmax(0,1.15fr); gap:22px }
+.company-pane,.reply-control { display:grid; gap:14px; grid-template-columns:minmax(0,1fr) }
+.company-pane p { margin:0; line-height:1.55 }
+.outreach summary { font-size:15px; font-weight:600; color:#d5c9ed; cursor:pointer; padding:15px 0; list-style:none; display:flex; align-items:center; justify-content:space-between; gap:14px }
+.outreach summary::after { content:""; width:9px; height:9px; border:solid currentColor; border-width:0 2px 2px 0; transform:rotate(45deg); margin-right:6px; flex:none }
+.outreach details[open]>summary::after { transform:rotate(225deg) }
+.company-pane details { border-top:1px solid var(--line) }
+.company-row span:first-child { min-width:0 }
+.company-row span:last-child { font-size:13px }
+.mail-filters,.mail-entry { display:grid; grid-template-columns:minmax(0,1fr) minmax(180px,auto); gap:14px 22px; align-items:center }
+.mail-queue .mail-entry { margin:0; background:#11111988; padding:20px 22px 4px }
+.mail-entry details { grid-column:1/-1; border-top:1px solid var(--line) }
+.mail-entry summary { font-size:14px; color:#bab5d2 }
+.mail-entry h3 { font-size:18px; margin-bottom:6px }
+.mail-tags { margin-top:12px; font-size:13px; color:#c0bbce }
+.mail-tags span { padding:5px 10px; background:#312a43; color:#ddc8ff; border-radius:8px }
+.mail-tags [data-state=sent] { color:#8ee9bf; background:#18352d }
+.mail-tags [data-state=unknown],.mail-tags [data-state=blocked] { color:#ffd595; background:#422f1e }
+.reply-control { text-align:center; font-size:14px; color:#d8c6ff; gap:8px }
+.reply-control span:empty { display:none }
+@media(max-width:950px) {
+ .outreach .directory-grid,.outreach .directory-tools,.mail-entry,.mail-filters { grid-template-columns:minmax(0,1fr) }
+ .outreach-bar select,.studio-tabs { width:100% }
+ .outreach .studio-tabs button { flex:1 1 40%; padding:8px }
+}
+@media(prefers-reduced-motion:no-preference) {
+ @keyframes studioReveal { from {opacity:0; transform:translateY(5px)} to {opacity:1; transform:none} }
+ .outreach,.outreach .section,.company-pane,.outreach details[open]>:not(summary),.reply-control span:not(:empty) { animation:studioReveal .22s ease-out }
+ .outreach summary::after,.outreach button { transition:transform .18s ease,background-color .18s ease,border-color .18s ease,color .18s ease }
+ .outreach button:active:not(:disabled) { transform:scale(.975) }
+}

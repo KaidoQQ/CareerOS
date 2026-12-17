@@ -92,18 +92,16 @@ class DeliveryTests(unittest.TestCase):
         self.assertEqual(self.state(), "blocked")
         self.post.assert_not_called()
 
-    def test_wrong_recipient_confirmation_and_limit(self):
+    def test_wrong_recipient_and_confirmation(self):
         for changes in (dict(recipient="jobs@other.example"), dict(sender="other@example.org"),
                         dict(subject="bad\nBcc: other@example.org")):
             with self.assertRaises(ValueError):
                 self.call("stage", **{**self.row, **changes})
         self.call("stage", **self.row)
-        for ids, approved in (([1],False), ([1]*6,True), ([1,2],True)):
+        for ids, approved in (([],True), ([1],False), ([1]*6,True), ([1,2],True)):
             with self.assertRaises(ValueError):
                 self.call("approve", ids=ids, sender=self.sender, confirmed=approved)
         self.assertEqual(self.state(),"review")
-        with patch.object(delivery,"DAILY",0), self.assertRaises(ValueError):
-            self.call("approve", ids=[1], sender=self.sender, confirmed=True)
         self.call("cancel", id=1)
         self.assertEqual(self.state(),"cancelled")
         (core.DATA / backup.HOLD).touch()
@@ -279,7 +277,9 @@ class DeliveryTests(unittest.TestCase):
             self.assertEqual(outreach.handle("list",{"owner":1})["items"][0]["state"],"new")
             messages.append(msg("human","Recruiter <hr@example.org>"))
             self.assertEqual(self.call("replies",id=1)["added"],1)
-            self.assertEqual(self.call("replies",id=1)["added"],0)
+            from job_studio import outreach_api
+            result = outreach_api.handle("replies", dict(owner=1, id=1, authorized=True))
+            self.assertEqual(result, {"added":0, "outcomes":{"reply":1, "auto":1, "bounce":1}})
         self.assertEqual(self.get.call_args.kwargs["params"]["format"],"metadata")
         self.assertEqual(set(self.call("status")["items"][0]["outcomes"].split(",")),{"auto","bounce","reply"})
         self.assertEqual(len(outreach.handle("detail",{"owner":1,"id":1})["events"]),1)
@@ -294,3 +294,111 @@ class DeliveryTests(unittest.TestCase):
                                              operation="merge",confirmed=True))
         self.assertEqual(outreach.handle("list",{"owner":1})["total"],2)
         self.assertEqual(self.state(),"review")
+
+    def test_large_review_queue_only_sends_selected(self):
+        for i in range(60):
+            core.put(dict(title="Python", company=f"Example {i}", location="", source="Fixture",
+                          url=f"https://justjoin.it/job-offer/example-{i}", description="Python"))
+        outreach.handle("discover", {"owner":1})
+        with core.connect() as db:
+            ids = [r[0] for r in db.execute("SELECT id FROM outreach_companies WHERE id!=1")]
+            for cid in ids:
+                db.execute("UPDATE outreach_companies SET contacts=? WHERE id=?",
+                           (json.dumps([{"email":f"jobs@c{cid}.example"}]),cid))
+        for cid in ids:
+            draft = outreach.handle("draft", {"owner":1,"id":cid})
+            self.call("stage", id=cid, revision=draft["revision"], recipient=f"jobs@c{cid}.example",
+                      sender=self.sender, subject="Test")
+        rows = self.call("status")["items"]
+        self.assertEqual(len(rows),60)
+        chosen = [r["id"] for r in rows[::2]]
+        with patch.object(delivery.threading,"Thread"):
+            self.call("approve", ids=chosen, confirmed=True, sender=self.sender)
+        self.post.side_effect = None
+        self.post.return_value = Mock(status_code=200,json=lambda:{"id":"fixture"})
+        with patch.object(mail_accounts,"access",return_value="fixture"):
+            for _ in chosen:
+                self.assertTrue(delivery.deliver_one())
+            self.assertFalse(delivery.deliver_one())
+        self.assertEqual(self.post.call_count,len(chosen))
+        states = {r["id"]:r["state"] for r in self.call("status")["items"]}
+        self.assertEqual(states,{r["id"]:"sent" if r["id"] in chosen else "review" for r in rows})
+
+    def test_metadata_upgrade_preserves_account_on_failure(self):
+        def start():
+            with patch.object(mail_accounts, "client", return_value={"client_id":"test"}):
+                result = self.call("enable-replies", confirmed=True)
+            params = parse_qs(urlsplit(result["url"]).query)
+            self.assertEqual(params["login_hint"], [self.sender])
+            self.assertIn(mail_accounts.METADATA, params["scope"][0].split())
+            return {"state":params["state"],"code":["fixture"]}
+
+        with self.assertRaises(ValueError):
+            self.call("enable-replies")
+        response = dict(refresh_token="new", access_token="temp", scope=mail_accounts.SEND)
+        with patch.object(mail_accounts,"exchange",return_value=response), patch.object(
+                mail_accounts,"identity",return_value=("wrong",self.sender)) as identity:
+            with self.assertRaisesRegex(ValueError,"consent"):
+                mail_accounts.finish(start())
+            response["scope"] += " " + mail_accounts.METADATA
+            with self.assertRaisesRegex(ValueError,"mismatch"):
+                mail_accounts.finish(start())
+            self.vault.set_password.assert_not_called()
+            identity.return_value = ("sub",self.sender)
+            self.vault.set_password.side_effect = RuntimeError("locked")
+            with self.assertRaises(RuntimeError):
+                mail_accounts.finish(start())
+            self.assertEqual(self.call("status"),dict(address=self.sender,items=[]))
+            self.vault.set_password.side_effect = None
+            mail_accounts.finish(start())
+        self.assertTrue(self.call("status")["metadata"])
+        self.vault.set_password.assert_called_with("JobStudio.Gmail","key","new")
+
+    def test_agent_cv_digest_and_scope(self):
+        from job_studio import applicant_profile, outreach_api
+        from pypdf import PdfWriter
+        path = core.DATA / "example.pdf"
+        pdf = PdfWriter()
+        pdf.add_blank_page(width=200,height=300)
+        pdf.write(str(path))
+        applicant_profile.save_applicant({"cv_path":str(path)})
+        info = outreach_api.handle("cv", dict(owner=1))
+        self.assertEqual(set(info), {"filename","digest","size"})
+        filter_review.save_profile(1, {"name":"Other"}, create=True)
+        with self.assertRaises(ValueError):
+            outreach_api.handle("cv", dict(owner=2))
+        payload = dict(self.row,owner=1,cv_digest=info["digest"])
+        original = path.read_bytes()
+        path.write_bytes(original + b"\n")
+        with self.assertRaises(ValueError):
+            outreach_api.handle("stage",payload)
+        path.write_bytes(original)
+        self.assertEqual(outreach_api.handle("stage",payload),dict(ok=True,id=1,state="review"))
+        other = dict(owner=2,id=1)
+        with self.assertRaises(ValueError):
+            outreach_api.handle("diagnostics",other)
+        self.assertEqual(outreach_api.handle("queue",other)["items"],[])
+        result = outreach_api.handle("diagnostics",dict(owner=1,id=1))
+        self.assertEqual(result["digest"],info["digest"])
+        self.assertNotIn("content",result)
+        self.post.assert_not_called()
+
+    def test_queue_cursor_stable_on_insert(self):
+        from job_studio import outreach_api
+        self.call("stage", **self.row)
+        def insert(i):
+            with core.connect() as db:
+                db.execute("INSERT INTO mail_queue(owner,company,revision,state,recipient) VALUES(1,1,?,'cancelled',?)",
+                           (self.row["revision"],str(i)))
+        insert(2)
+        page = outreach_api.handle("queue", dict(owner=1,limit=1))
+        self.assertEqual(page["next_before_id"],2)
+        insert(3)
+        page = outreach_api.handle("queue", dict(owner=1,limit=1,before_id=2))
+        self.assertEqual(page["items"][0]["id"],1)
+        self.assertIsNone(page["next_before_id"])
+        self.assertNotIn("body",page["items"][0])
+        self.assertEqual(len(outreach_api.handle("queue",dict(owner=1,state="cancelled"))["items"]),2)
+        for args in ({"limit":51},{"limit":False},{"state":"invalid"},{"before_id":-2}):
+            with self.assertRaises(ValueError):
+                outreach_api.handle("queue",dict(owner=1,**args))
