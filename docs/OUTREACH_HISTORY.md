@@ -28,9 +28,15 @@ The primary applicant can see **Ручные остановки на сайта�
 
 POST /api/outreach/metrics with `include_pauses: true` adds pauses.total, jobs, sites and reasons for profile 1 only. Other profiles have no website submission support. A missing event table produces zeros. Older details may have been pruned, so historical totals only describe retained events. No schema migration or new telemetry collection is required.
 
+## Compatibility with SQLite migrations and MCP restarts
+
+D13–D15 use the existing Outreach schema. The D6 installer checks the directory before mail and analytics reads, including the mail_owner_page and gmail_reply_message indexes and the gmail_review_details table. Restoring missing objects does not require changing the schema version for these reports.
+
+The MCP outreach_metrics tool includes manual replies in the same totals as the UI. Its arguments and response shape are unchanged. Browser pause counts are opt-in through the HTTP endpoint. After a server restart, the next MCP call reads the current endpoint. If the tool catalog changes, list tools again before continuing. A lost POST response is ambiguous. Check the current state before repeating an operation.
+
 ## Offline verification
 
-- `python -m unittest tests.test_outreach_history`
+- `python -m unittest tests.test_mcp_restart tests.test_outreach_migration tests.test_outreach_history -v`
 - `python -m tests.browser.outreach_history`
 - `python -m tests.browser.gmail_review`
 - `python -m benchmarks.outreach_audit`
