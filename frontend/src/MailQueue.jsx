@@ -107,17 +107,22 @@ export function Stage({owner, data, sender, refresh}) {
   </section>;
 }
 
-export default function MailQueue({tab,navigate,owner,mail,setMail,epoch,refresh,update}) {
+export default function MailQueue({tab,navigate,owner,mail,setMail,epoch,refresh,update,historyView}) {
   const [preview,setPreview] = useState(null);
   useEffect(()=>()=>{if(preview) URL.revokeObjectURL(preview.url);},[preview]);
   const [checks,setChecks] = useState({});
   const [checking,setChecking] = useState(null);
   const [offline,setOffline] = useState("");
   const [search,setSearch] = useState("");
-  const [filter,setFilter] = useState("all");
-  const history = mail.items.filter(r=>r.state!=="review");
-  const visible = history.filter(r=>(filter==="all" || (filter==="answers" ? r.outcomes : r.state===filter))
-    && [r.name,r.recipient,r.subject].join(" ").toLowerCase().includes(search.trim().toLowerCase()));
+  const [filter,setFilter] = useState(historyView.state || "all");
+  const [start,from] = useState(historyView.start || ""), [end,to] = useState(historyView.end || "");
+  const [pages,setPages] = useState([0]);
+  const before = pages[pages.length-1];
+  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Warsaw";
+  const requestKey = JSON.stringify([owner,search,filter,start,end,before,timezone]);
+  const ready = mail.historyKey===requestKey;
+  const visible = ready ? (mail.history?.items ?? mail.items.filter(r=>r.state!=="review")) : [];
+  function change(set,value) { setError(""); set(value); setPages([0]); }
   const [selected,setSelected] = useState([]);
   const [error,setError] = useState("");
   const [busy,setBusy] = useState(false);
@@ -130,16 +135,20 @@ export default function MailQueue({tab,navigate,owner,mail,setMail,epoch,refresh
       ctl.abort();
       setOffline("Сервер долго не отвечает. Повторяем загрузку почты…");
     },12000);
-    post("mail/status",{owner},ctl.signal).then(result=>{
+    const history = tab==="sent" ? {query:search,state:filter,start,end,before,timezone} : undefined;
+    const load = setTimeout(()=>post("mail/status",{owner,history},ctl.signal).then(result=>{
       if (!ctl.signal.aborted) {
-        setOffline(""); setMail(result);
+        setOffline(""); setMail({...result,historyKey:history ? requestKey : null});
         if (active && !result.items.some(r=>["queued","sending"].includes(r.state))) update();
       }
-    }).catch(e=>{ if (!ctl.signal.aborted) setOffline(e.status===403 ? "Сессия истекла. Открой Job Studio через батник." : "Не удалось обновить почту. Проверь подключение к Job Studio."); }).finally(()=>clearTimeout(timeout));
+    }).catch(e=>{
+      if (ctl.signal.aborted) return;
+      if (e.status===400) {setError(e.message); return;}
+      setOffline(e.status===403 ? "Сессия истекла. Открой Job Studio через батник." : "Не удалось обновить почту. Проверь подключение к Job Studio."); }).finally(()=>clearTimeout(timeout)),history ? 180 : 0);
     const timer = (active || offline) && setTimeout(refresh,offline ? 10000 : 3000);
     window.addEventListener("online",refresh);
-    return ()=>{ctl.abort(); clearTimeout(timeout); clearTimeout(timer); window.removeEventListener("online",refresh);};
-  },[owner,epoch,active,tab,offline]);
+    return ()=>{ctl.abort(); clearTimeout(load); clearTimeout(timeout); clearTimeout(timer); window.removeEventListener("online",refresh);};
+  },[owner,epoch,active,tab,offline,requestKey]);
   async function act(action,payload={}) {
     setBusy(true);setError("");
     const check = action==="replies";
@@ -214,21 +223,39 @@ export default function MailQueue({tab,navigate,owner,mail,setMail,epoch,refresh
     </>}
     {!mail.loading && tab==="sent" && <>
       <div className="actions"><h2>История отправки</h2><Button onClick={refresh} disabled={busy}>Обновить</Button></div>
+      {mail.items.some(r=>r.state==="unknown") && <p role="status">
+        Есть отправки без подтверждения. Сверьте их с отправленными в Gmail.{" "}
+        <Button onClick={()=>{setSearch("");from("");to("");change(setFilter,"unknown");}}>Показать неподтверждённые</Button>
+      </p>}
       <div className="mail-filters">
-        <input aria-label="Поиск писем" placeholder="Компания, адрес или тема" value={search} onChange={e=>setSearch(e.target.value)}/>
-        <select aria-label="Статус отправки" value={filter} onChange={e=>setFilter(e.target.value)}>
-          <option value="all">Все статусы</option><option value="answers">С ответами</option>
+        <input aria-label="Поиск писем" placeholder="Компания, адрес или тема" maxLength={200} value={search} onChange={e=>change(setSearch,e.target.value)}/>
+        <select aria-label="Статус отправки" value={filter} onChange={e=>change(setFilter,e.target.value)}>
+          <option value="all">Все статусы</option><option value="reply">С ответом человека</option>
+          <option value="without">Без ответа человека</option>
+          {Object.entries(outcomes).filter(([k])=>k!=="reply").map(([k,label])=><option key={k} value={k}>{label}</option>)}
           {Object.entries(names).filter(([k])=>k!=="review").map(([k,label])=><option key={k} value={k}>{label}</option>)}
         </select>
       </div>
+      <div className="actions">
+        <Field label="С даты"><input type="date" value={start} onChange={e=>change(from,e.target.value)}/></Field>
+        <Field label="До даты включительно"><input type="date" value={end} onChange={e=>change(to,e.target.value)}/></Field>
+        <Button onClick={()=>{setSearch("");setFilter("all");from("");change(to,"");}}>Сбросить фильтры</Button>
+      </div>
+      {(pages.length>1 || mail.history?.next_before) && <div className="actions">
+        <Button disabled={pages.length===1 || busy} onClick={()=>setPages(old=>old.slice(0,-1))}>Предыдущие письма</Button>
+        <span>Страница {pages.length}</span>
+        <Button disabled={!ready || !mail.history?.next_before || busy} onClick={()=>setPages([...pages,mail.history.next_before])}>Следующие письма</Button>
+      </div>}
       {!mail.metadata && <Button onClick={()=>navigate("gmail")}>Настроить проверку ответов в Gmail</Button>}
-      {!visible.length && <p className="muted">{history.length ? "Нет совпадений" : "Пока нет отправленных писем"}</p>}
+      {!ready && !error && !offline && <p role="status">Загружаем историю…</p>}
+      {ready && !visible.length && <p className="muted">{search || start || end || filter!=="all" || before ? "Нет совпадений" : "Пока нет отправленных писем"}</p>}
       {visible.map(r=><article key={r.id} className="mail-entry">
         <div><h3>{r.name}</h3><span className="muted">{r.subject}</span>
           <div className="mail-tags"><span data-state={r.state}>{names[r.state]}</span>
             {r.outcomes && r.outcomes.split(",").map(k=><span key={k}>{outcomes[k]}</span>)}
+            {r.has_reply && !r.outcomes?.split(",").includes("reply") ? <span>Ответ отмечен вручную</span> : null}
             {r.filename && <span>PDF</span>}
-            {r.attempted && <time>{new Date(r.attempted*1000).toLocaleString("ru",{dateStyle:"medium",timeStyle:"short"})}</time>}
+            {(r.attempted || r.created) && <time>{new Date((r.attempted || r.created)*1000).toLocaleString("ru",{dateStyle:"medium",timeStyle:"short"})}</time>}
           </div>
         </div>
         <div className="reply-control">
@@ -246,7 +273,7 @@ export default function MailQueue({tab,navigate,owner,mail,setMail,epoch,refresh
           {r.state==="sent" && <Button disabled={busy} onClick={()=>window.confirm("Исключить адрес для всех профилей?") && act("suppress",{recipient:r.recipient})}>Исключить адрес</Button>}
         </details>
       </article>)}
-      {history.length>=50 && <small>Показаны последние 50 завершённых операций и все незавершённые.</small>}
+
     </>}
   </section>;
 }
