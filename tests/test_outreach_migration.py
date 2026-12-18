@@ -49,6 +49,27 @@ class OutreachMigrationTests(unittest.TestCase):
             self.assertFalse(db.execute("SELECT 1 FROM sqlite_master WHERE name='mail_queue'").fetchone())
             outreach.install(db, 1)
 
+    def test_gmail_objects_on_fresh_and_pre_review_databases(self):
+        for version in (0, outreach.SCHEMA_VERSION):
+            with self.subTest(version=version), closing(sqlite3.connect(":memory:")) as db:
+                outreach.install(db, 1)
+                db.execute("INSERT INTO mail_replies VALUES(7,'existing','reply',10)")
+                # Reproduce a database created before the Gmail review objects,
+                # including installations that already ran the D6 migration.
+                db.execute("DROP INDEX gmail_reply_message")
+                db.execute("DROP TABLE gmail_review_details")
+                db.execute(f"PRAGMA user_version={version}")
+                db.commit()
+                outreach.install(db, 1)
+                self.assertEqual(["message_id", "queue_id"], [
+                    row[2] for row in db.execute("PRAGMA index_info(gmail_reply_message)")])
+                db.execute("INSERT INTO gmail_review_details VALUES(7,'existing','hr@example.org',11)")
+                db.commit()
+                outreach.install(db, 1)
+                self.assertEqual(db.execute("""SELECT kind,address FROM mail_replies
+                    JOIN gmail_review_details USING(queue_id,message_id)""").fetchall(),
+                    [("reply", "hr@example.org")])
+
     def test_future_version_never_downgraded(self):
         with core.connect() as db:
             outreach.install(db, 1)
