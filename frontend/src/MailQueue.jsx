@@ -5,7 +5,65 @@ import { Button, Field } from "./ui";
 const names = { review:"Проверка", queued:"В очереди", sending:"Отправляется", sent:"Отправлено",
   unknown:"Проверить в Gmail → Отправленные", blocked:"Заблокировано", cancelled:"Отменено" };
 
-const outcomes = {reply:"Ответ",auto:"Автоответ",bounce:"Ошибка доставки"};
+const outcomes = {reply:"Ответ",auto:"Автоответ",bounce:"Ошибка доставки",uncertain:"Нужно уточнить",ignored:"Исключено"};
+
+const reasons = {reference:"Ссылка на исходное письмо", address:"Совпадает адрес", domain:"Совпадает только домен"};
+
+function ReplyReview({owner, row, refresh, update}) {
+  const [page, setPage] = useState(null);
+  const [pending, setPending] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [error, fail] = useState("");
+  const [notice, notify] = useState("");
+  async function review(operation, fields={}) {
+    const selection = fields.mid;
+    if (selection && !window.confirm("Письмо Gmail " + selection + " · " + row.name +
+        "\nЗаписать результат «" + outcomes[fields.kind] + "»?")) return;
+    setBusy(true); fail(""); notify("");
+    try {
+      const result = await post("mail/reply-review",{owner,id:row.id,operation,confirmed:true,...fields});
+      if (operation==="scan") setPage(result);
+      else if (operation==="pending") setPending(result.items);
+      else {
+        setPage(old=>old && {...old, items:old.items.filter(i=>i.mid!==selection)});
+        setPending(old=>old.filter(i=>i.mid!==selection));
+        notify("Результат сохранён");
+        refresh(); update();
+      }
+    } catch(e) {fail(e.message)} finally {setBusy(false)}
+  }
+  function choices(mid, operation) {
+    return <div className="actions">{["reply","auto","bounce","ignored"].map(kind=>
+      <Button key={kind} disabled={busy} onClick={()=>review(operation,{mid,kind})}>
+        {kind==="ignored"?"Исключить":outcomes[kind]}
+      </Button>)}</div>;
+  }
+  return <details>
+    <summary>Другие цепочки и спорные ответы</summary>
+    <p>Проверка читает только заголовки до 15 входящих писем за раз. Сверьте отправителя и дату в Gmail.
+      Совпадение домена само по себе не подтверждает ответ.</p>
+    <div className="actions">
+      <Button disabled={busy} onClick={()=>review("scan")}>Проверить другие цепочки</Button>
+      {row.outcomes?.split(",").includes("uncertain") &&
+        <Button disabled={busy} onClick={()=>review("pending")}>Уточнить тип ответа</Button>}
+    </div>
+    {busy && <p role="status">Проверяем…</p>}
+    {error && <p role="alert">{error}</p>}
+    {notice && <p role="status">{notice}</p>}
+    {pending.map(({mid,address,date})=><div key={mid}>
+      <p>Исходная цепочка · {address} {date ? new Date(date).toLocaleString("ru") : ""} · ID {mid}</p>{choices(mid,"resolve")}
+    </div>)}
+    {page && <>
+      {!page.items.length && <p>На этой странице новых совпадений нет.</p>}
+      {page.items.map(i=><div key={i.mid}>
+        <strong>{i.address}</strong> · {new Date(i.date).toLocaleString("ru")}
+        <p>{reasons[i.reason]} · Предварительно — {outcomes[i.kind]} · ID {i.mid}</p>
+        {choices(i.mid,"link")}
+      </div>)}
+      {page.cursor && <Button disabled={busy} onClick={()=>review("scan",{cursor:page.cursor})}>Следующие входящие</Button>}
+    </>}
+  </details>;
+}
 
 async function encodeCV(file) {
   if (!file) return null;
@@ -179,6 +237,8 @@ export default function MailQueue({tab,navigate,owner,mail,setMail,epoch,refresh
           {r.state==="queued" && <Button disabled={busy} onClick={()=>act("cancel",{id:r.id})}>Отменить</Button>}
           <span role="status">{checking!==r.id && checks[r.id]}</span>
         </div>
+        {r.state==="sent" && r.has_thread && mail.metadata && mail.address===r.sender &&
+          <ReplyReview key={owner+"-"+r.id} owner={owner} row={r} refresh={refresh} update={update}/>}
         <details><summary>Подробности</summary>
           <p>{r.sender} → {r.recipient}</p>
           {r.filename && <p>{r.filename}</p>}
