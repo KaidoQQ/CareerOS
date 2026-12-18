@@ -153,6 +153,13 @@ def check_mail_review(page):
 
 def check_workspace(page, url, token, core):
     page.goto(url + "/#studio=" + token, wait_until="domcontentloaded")
+    page.locator('[data-page="overview"]').click()
+    expect(page.locator(".metrics strong").first).to_have_text("1")
+    expect(page.locator(".bars > div")).to_have_count(7)
+    page.locator('[data-page="pipeline"]').click()
+    expect(page.locator(".pipeline button").first).to_contain_text("Python Engineer")
+    page.keyboard.press("Control+k")
+    expect(page.locator("#inbox .toolbar input")).to_be_focused()
     page.get_by_role("button", name="Настройки", exact=True).click()
     profile = page.get_by_label("Подтверждённый опыт для генерации писем")
     bulk_filter = page.get_by_role("checkbox", name="Пропускать слабые совпадения", exact=False)

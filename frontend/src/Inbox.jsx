@@ -133,7 +133,7 @@ function Detail({ job, state, edit, setEdit, act, busy, openCv }) {
       await post("job/generate", {id:job.id, revision:job.revision, owner:state.search.owner});
       setEdit(null);
     } catch (e) {
-      setFailure(e.status===404 ? "Обнови сервер Job Studio через батник." : e.message);
+      setFailure(e.status===404 ? "Обнови сервер CareerOS через батник." : e.message);
       throw e;
     } finally { setGenerating(false); }
   }

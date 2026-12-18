@@ -6,7 +6,7 @@ if (launch) {
   sessionStorage.setItem("studioToken", launch);
 }
 const headers = () => ({ "X-Studio-Token": sessionStorage.getItem("studioToken") || "" });
-const PAGE_SIZE = 20;
+export const PAGE_SIZE = 20;
 const POLL = 3000;
 const READ_TIMEOUT = 8000;
 
@@ -129,11 +129,11 @@ export function useStudio({ owner, page, selected, filters, offset, cursor }) {
   const workers = useRead(!legacy ? "ui/workers" : null, epoch, { poll: true, focus: true });
   const params = new URLSearchParams({ owner, ...filters, offset, limit: PAGE_SIZE });
   if (cursor) params.set("cursor", cursor);
-  const list = useRead(ready && page === "inbox" ? "ui/vacancies?" + params : null,
+  const list = useRead(ready && ["inbox", "overview", "pipeline"].includes(page) ? "ui/vacancies?" + params : null,
     ready?.revision + "/" + ready?.profile_revision);
   const detail = useRead(ready && page === "inbox" && selected ? "ui/vacancy?id=" + encodeURIComponent(selected) : null,
     ready?.revision);
-  const activity = useRead(!legacy && page === "activity" ? "ui/activity" : null, epoch, { poll: true });
+  const activity = useRead(!legacy && ["activity", "overview"].includes(page) ? "ui/activity" : null, epoch, { poll: true });
   const resources = [legacyRead, revision, bootstrap, workers, list, detail, activity].filter(Boolean);
   const staleCursor = list?.code === "stale_cursor";
   const missingProfile = resources.some(r => r.code === "missing_profile");
