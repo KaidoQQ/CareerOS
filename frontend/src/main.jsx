@@ -72,6 +72,13 @@ function App() {
     setPage("inbox");
     setFocusSearch(true);
   }
+  useEffect(() => {
+    const active = document.querySelector("aside [aria-current=page]");
+    const menu = active?.parentElement;
+    if (menu && menu.scrollWidth > menu.clientWidth) {
+      menu.scrollLeft = active.offsetLeft - (menu.clientWidth - active.offsetWidth) / 2;
+    }
+  }, [page]);
   const [focusSearch, setFocusSearch] = useState(false);
   useEffect(() => {
     function shortcut(event) {
@@ -134,8 +141,8 @@ function App() {
       <div className={"shell view-" + page}>
       <aside>
         <b>CareerOS</b>
-        <Button className="quick" onClick={quickSearch}>⌕ Быстрый поиск · Ctrl K</Button>
-        <nav>
+        <Button className="quick" onClick={quickSearch}>⌕ Быстрый поиск<span className="shortcut">· Ctrl K</span></Button>
+        <nav aria-label="Основная навигация">
           {pages.map(([id, label, group]) => (
             <React.Fragment key={id}>
               {group && <small>{group}</small>}

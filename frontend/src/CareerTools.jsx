@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Button, Field, workplace, statuses } from "./ui";
-import Prescore from "./Prescore";
+import Prescore, { signalLabels } from "./Prescore";
 import { PAGE_SIZE } from "./studio";
 
 export function Discovery({ state, workspace, open, openCv }) {
@@ -86,7 +86,7 @@ export function Discovery({ state, workspace, open, openCv }) {
                       {workplace(job)}
                     </p>
                   </div>
-                  <div className="num green">
+                  <div className={"num " + (!result ? "muted" : result.score >= 3 ? "green" : "warning")}>
                     {result ? result.score + "/5" : "…"}
                     <small>Career-Ops</small>
                   </div>
@@ -96,21 +96,21 @@ export function Discovery({ state, workspace, open, openCv }) {
                   <span>{job.source}</span>
                 </div>
                 <hr />
-                <h3>Почему вакансия вам подходит</h3>
+                <h3>Как вакансия соответствует профилю</h3>
                 {pending && <p>Оцениваю совпадение…</p>}
                 {error && <p role="alert">{error}</p>}
-                {result &&
-                  Object.entries(result.signals).map(([key, signal]) => (
-                    <div
-                      key={key}
-                      className={
-                        signal.unknown || signal.score < 3 ? "warning" : "green"
-                      }
-                    >
-                      {signal.unknown || signal.score < 3 ? "! " : "✓ "}
-                      {signal.evidence}
-                    </div>
-                  ))}
+                {result && Object.entries(result.signals).map(([key, signal]) => {
+                  const caution = signal.unknown || signal.score < 3;
+                  return (
+                    <details key={key} className={caution ? "warning" : "green"}>
+                      <summary>
+                        {caution ? "! " : "✓ "}{signalLabels[key] || key}
+                        {" · "}{signal.unknown ? "мало данных" : signal.score + " из 5"}
+                      </summary>
+                      <p>{signal.evidence}</p>
+                    </details>
+                  );
+                })}
                 <hr />
                 <div className="actions">
                   <Button

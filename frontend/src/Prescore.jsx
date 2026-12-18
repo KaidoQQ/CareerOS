@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { post } from "./studio";
 import { Button } from "./ui";
 
-const labels = {
+export const signalLabels = {
   title: "Должность", requirements: "Обязательные навыки",
   domain: "Профессиональная область", comp: "Зарплата",
 };
@@ -42,7 +42,7 @@ export default function Prescore({ jobId, owner, render }) {
           <ul>
             {Object.entries(result.signals).map(([key, signal]) => (
               <li key={key}>
-                <strong>{labels[key]}</strong> · {signal.unknown ? "мало данных" : signal.score + " / 5"}
+                <strong>{signalLabels[key]}</strong> · {signal.unknown ? "мало данных" : signal.score + " / 5"}
                 <div className="muted">{signal.evidence}</div>
               </li>
             ))}
