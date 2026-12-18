@@ -14,14 +14,21 @@ import { post, useStudio } from "./studio";
 
 import { Overview, Pipeline } from "./Overview";
 
+import About from "./About";
+import { Discovery, Guide, Setup } from "./CareerTools";
+
 const pages = [
-  ["overview", "activity", "Обзор"],
-  ["inbox", "briefcase", "Вакансии"],
-  ["pipeline", "check", "Доска вакансий"],
-  ["outreach", "send", "Outreach"],
-  ["parseplus", "plus", "Parse plus"],
-  ["settings", "settings", "Настройки"],
-  ["activity", "activity", "Активность"],
+  ["overview", "Обзор", "Рабочее пространство"],
+  ["inbox", "Вакансии"],
+  ["pipeline", "Доска вакансий"],
+  ["discovery", "Подбор вакансий", "Поиск"],
+  ["parseplus", "Parse plus"],
+  ["outreach", "Outreach", "Инструменты"],
+  ["assistant", "Ассистент"],
+  ["setup", "Новый профиль", "Система"],
+  ["settings", "Настройки"],
+  ["activity", "Активность"],
+  ["about", "О CareerOS"],
 ];
 
 function Activity({ state }) {
@@ -58,6 +65,8 @@ function App() {
   const { selected, choose, edit, setEdit, filters, setFilters, offset, setOffset, cursor, resetPage } =
     useWorkspace(owner);
   const board = useWorkspace(owner);
+  const discovery = useWorkspace(owner);
+  const activeWorkspace = page === "discovery" ? discovery : page === "pipeline" ? board : null;
   const summary = page === "overview" || page === "pipeline";
   function quickSearch() {
     setPage("inbox");
@@ -76,13 +85,14 @@ function App() {
   }, []);
   const { state, error, staleCursor, missingProfile, lastLoaded, notice, act, busy, retry } = useStudio({
     owner, page, selected,
-    filters: page === "pipeline" ? { ...defaults, scope: "all" } : summary ? defaults : filters,
-    offset: page === "pipeline" ? board.offset : summary ? 0 : offset,
-    cursor: page === "pipeline" ? board.cursor : summary ? undefined : cursor,
+    filters: page === "pipeline" ? { ...defaults, scope: "all" } :
+      page === "discovery" ? discovery.filters : summary ? defaults : filters,
+    offset: activeWorkspace ? activeWorkspace.offset : summary ? 0 : offset,
+    cursor: activeWorkspace ? activeWorkspace.cursor : summary ? undefined : cursor,
   });
   useEffect(() => {
     if (!staleCursor) return;
-    if (page === "pipeline") board.resetPage();
+    if (activeWorkspace) activeWorkspace.resetPage();
     else resetPage();
   }, [staleCursor, owner, page]);
   useEffect(() => {
@@ -121,36 +131,30 @@ function App() {
   }
   return (
     <>
+      <div className={"shell view-" + page}>
       <aside>
-        <div className="brand">
-          <span className="mark">
-            <i /><i /><i /><i />
-          </span>
-          CareerOS
-        </div>
-        <Button className="quick" icon="search" onClick={quickSearch}>Поиск <kbd>Ctrl K</kbd></Button>
+        <b>CareerOS</b>
+        <Button className="quick" onClick={quickSearch}>⌕ Быстрый поиск · Ctrl K</Button>
         <nav>
-          {pages.map(([id, icon, label]) => (
+          {pages.map(([id, label, group]) => (
             <React.Fragment key={id}>
-            {id === "overview" && <small>Рабочее пространство</small>}
-            {id === "outreach" && <small>Инструменты</small>}
-            {id === "settings" && <small>Система</small>}
-            <Button
-              data-page={id}
-              className={"nav " + (page === id ? "active" : "")}
-              aria-current={page === id ? "page" : undefined}
-              icon={icon}
-              onClick={() => setPage(id)}
-            >
-              {label}
-            </Button>
+              {group && <small>{group}</small>}
+              {id === "outreach" && <Button className="nav" onClick={() => setCvJob("")}>Resume Studio</Button>}
+              <Button
+                data-page={id}
+                className={"nav " + (page === id ? "active" : "")}
+                aria-current={page === id ? "page" : undefined}
+                onClick={() => setPage(id)}
+              >
+                {label}
+              </Button>
             </React.Fragment>
           ))}
         </nav>
       </aside>
       <main>
         <header>
-          <h1>{pages.find(([id]) => id === page)[2]}</h1>
+          <h1>{pages.find(([id]) => id === page)[1]}</h1>
           <div className="actions">
             <Button
               id="stop"
@@ -162,7 +166,6 @@ function App() {
             </Button>
             <Button
               className="primary"
-              icon="search"
               disabled={busy || !state || state.run.running}
               onClick={() => collect(false)}
             >
@@ -170,7 +173,8 @@ function App() {
             </Button>
           </div>
         </header>
-        <div className="progress">
+        {page === "overview" && <p className="subtitle">Ваши вакансии, отклики и рекомендации.</p>}
+        <div className="progress" hidden={!!state && !error && !state.run.running && !state.application.running && !state.application.waiting}>
           <Icon name="activity" />
           <span role="status">
             {error
@@ -194,6 +198,10 @@ function App() {
           <>
             {(page==="inbox" || state.application.running || state.application.waiting || state.application.recovery?.total>0) &&
               <Application app={state.application} owner={owner} open={open} {...{ act, busy }} />}
+            {page === "discovery" && <Discovery key={owner} state={state} workspace={discovery} open={open} openCv={setCvJob}/>}
+            {page === "assistant" && <Guide open={open} job={state.job} openCv={setCvJob}/>}
+            {page === "setup" && <Setup key={owner} action={profileAction} busy={busy}/>}
+            {page === "about" && <About/>}
             {page === "overview" && <Overview state={state} open={open} />}
             {page === "pipeline" && <Pipeline list={state.list} open={open} offset={board.offset} setOffset={board.setOffset} />}
             {page === "outreach" && <Outreach view={sub || "companies"} navigate={tab=>setPage("outreach/"+tab)} key={owner} owner={owner} switchProfile={id => profileAction("state", { owner: id })} open={open} />}
@@ -227,6 +235,7 @@ function App() {
           </>
         )}
       </main>
+      </div>
       {notice && (
         <div className="toast" role="status">
           {notice}

@@ -129,9 +129,9 @@ export function useStudio({ owner, page, selected, filters, offset, cursor }) {
   const workers = useRead(!legacy ? "ui/workers" : null, epoch, { poll: true, focus: true });
   const params = new URLSearchParams({ owner, ...filters, offset, limit: PAGE_SIZE });
   if (cursor) params.set("cursor", cursor);
-  const list = useRead(ready && ["inbox", "overview", "pipeline"].includes(page) ? "ui/vacancies?" + params : null,
+  const list = useRead(ready && ["inbox", "overview", "pipeline", "discovery"].includes(page) ? "ui/vacancies?" + params : null,
     ready?.revision + "/" + ready?.profile_revision);
-  const detail = useRead(ready && page === "inbox" && selected ? "ui/vacancy?id=" + encodeURIComponent(selected) : null,
+  const detail = useRead(ready && ["inbox", "assistant"].includes(page) && selected ? "ui/vacancy?id=" + encodeURIComponent(selected) : null,
     ready?.revision);
   const activity = useRead(!legacy && ["activity", "overview"].includes(page) ? "ui/activity" : null, epoch, { poll: true });
   const resources = [legacyRead, revision, bootstrap, workers, list, detail, activity].filter(Boolean);

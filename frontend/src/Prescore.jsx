@@ -12,7 +12,7 @@ const notes = {
   missing_target_roles: "Укажите целевые должности в настройках.",
 };
 
-export default function Prescore({ jobId, owner }) {
+export default function Prescore({ jobId, owner, render }) {
   const [pending, setPending] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
@@ -29,6 +29,7 @@ export default function Prescore({ jobId, owner }) {
       .finally(() => { clearTimeout(timer); if (active) setPending(false); });
     return () => { active = false; clearTimeout(timer); controller.abort(); };
   }, [jobId, owner, refresh]);
+  if (render) return render({result, pending, error, refresh: () => setRefresh(n => n + 1)});
   return (
     <section aria-label="Предварительная оценка Career-Ops">
       <Button icon="briefcase" disabled={pending} onClick={() => setRefresh(n => n + 1)}>

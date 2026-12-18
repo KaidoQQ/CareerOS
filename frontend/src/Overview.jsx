@@ -27,16 +27,16 @@ export function Overview({ state, open }) {
     <div className="panel">
       <h3>Последние события по откликам</h3>
       <div className="bars">{days.map(({label, count}) =>
-        <div key={label} style={{height: count / peak * 100 + "%"}}>
-          <span>{count}</span><small>{label}</small>
+        <div key={label} title={label + " · " + count} style={{height: count / peak * 90 + "%"}}>
+          <small>{label}</small>
         </div>)}</div>
     </div>
     <div className="panel">
       <h3>Вакансии по профилю</h3>
-      {list?.jobs.slice(0, 4).map(job =>
+      {list?.jobs.slice(0, 3).map(job =>
         <Button className="opportunity" key={job.id} onClick={() => open(job.id)}>
           <span>{job.title}<small>{job.company || job.source}</small></span>
-          <span className="badge">{statuses[job.status] || job.status}</span>
+          <span className="green">{statuses[job.status] || job.status}</span>
         </Button>)}
       {!list?.jobs.length && <small>{list ? "Совпадений пока нет" : "Загрузка…"}</small>}
     </div>
@@ -53,12 +53,12 @@ export function Overview({ state, open }) {
 export function Pipeline({ list, open, offset, setOffset }) {
   if (!list) return <p>Загрузка…</p>;
   return <section>
-    <div className="actions">
+    {(offset > 0 || list.next_offset != null) && <div className="actions">
       <Button disabled={!offset} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>Назад</Button>
       <span>{Math.min(offset + 1, list.total)}–{offset + list.jobs.length} из {list.total}</span>
       <Button disabled={list.next_offset == null}
         onClick={() => setOffset(list.next_offset, list.next_cursor, list.page_cursor)}>Дальше</Button>
-    </div>
+    </div>}
     <div className="pipeline">{Object.entries(statuses).map(([status, label]) => {
       const jobs = list.jobs.filter(job => job.status === status);
       return <div key={status} className="panel">
