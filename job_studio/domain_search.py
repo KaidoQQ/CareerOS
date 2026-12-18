@@ -11,6 +11,19 @@ import httpx
 from . import company_sites, core
 
 
+def brand_key(name):
+    name = re.sub(r"\s+(?:sp\.?\s*z\s*o\.?\s*o|ltd|inc|llc|gmbh|limited)\.?$", "", name, flags=re.I)
+    return re.sub(r"[\W_]", "", name.casefold())
+
+
+def brand_match(brand, host):
+    # A subdomain can say anything. Use conservative hints for common compound suffixes.
+    labels = host.split(".")
+    suffix = ".".join(labels[-2:])
+    index = -3 if suffix in {"com.pl","co.uk","com.au","co.jp"} else -2
+    return len(brand) >= 3 and len(labels) >= -index and labels[index].replace("-", "") == brand
+
+
 def _bing(name):
     response = httpx.get("https://www.bing.com/search",
                          params={"q": f'"{name}" official careers'}, timeout=12)
@@ -29,7 +42,7 @@ def _bing(name):
                 if parsed.path != "/ck/a" or not token.startswith("a1"):
                     continue
                 url = base64.urlsafe_b64decode(token[2:] + "===").decode()
-            brand = re.sub(r"[\W_]", "", name.casefold())
+            brand = brand_key(name)
             title = link.get_text(" ", strip=True)
             evidence = title + " " + (urlsplit(url).hostname or "")
             if len(brand) < 3 or brand in re.sub(r"[\W_]", "", evidence.casefold()):
@@ -56,9 +69,9 @@ def search(company, provider="brave"):
             results.setdefault(host.removeprefix("www."), (root, root + path))
         except ValueError:
             continue
-    brand = re.sub("[^a-z0-9]", "", name.lower())
+    brand = brand_key(name)
     return [dict(website=root, source=source,
-                 match=len(brand) >= 3 and brand in host.replace("-", "").split("."))
+                 match=brand_match(brand, host))
             for host, (root, source) in results.items()]
 
 

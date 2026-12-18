@@ -3,11 +3,11 @@ import json
 import time
 import unicodedata
 
-from . import company_identity, delivery, domain_search, company_score, company_sites, core, filter_review, outreach_drafts
+from . import company_sources, outreach_metrics, company_identity, delivery, domain_search, company_score, company_sites, core, filter_review, outreach_drafts
 
-STATES = ("new", "saved", "contacted", "replied", "skip")
+STATES = ("new", "saved", "contacted", "replied", "interview", "offer", "rejected", "skip")
 SCHEMA = (
-    *company_identity.SCHEMA, *delivery.SCHEMA, outreach_drafts.SCHEMA,
+    *company_sources.SCHEMA, *company_identity.SCHEMA, *delivery.SCHEMA, outreach_drafts.SCHEMA,
     "CREATE INDEX IF NOT EXISTS outreach_versions ON outreach_drafts(owner,company,revision DESC)",
     """CREATE TABLE IF NOT EXISTS outreach_companies(
         id INTEGER PRIMARY KEY, name TEXT NOT NULL, identity TEXT NOT NULL UNIQUE,
@@ -69,7 +69,7 @@ def listing(db, owner, body, *, compact=False):
     # once per connection with a primary key shared by the count and page queries.
     db.execute("CREATE TEMP TABLE IF NOT EXISTS activity(company INTEGER PRIMARY KEY, latest INTEGER, contacted INTEGER)")
     db.execute("DELETE FROM temp.activity")
-    db.execute("""INSERT INTO temp.activity SELECT company,max(id),max(state IN ('contacted','replied'))
+    db.execute("""INSERT INTO temp.activity SELECT company,max(id),max(state IN ('contacted','replied','interview','offer','rejected'))
         FROM directory_events WHERE owner=? GROUP BY company""", (owner,))
     sql = """ FROM outreach_companies c LEFT JOIN temp.activity ON activity.company=c.id
         LEFT JOIN outreach_events e ON e.id=activity.latest
@@ -128,7 +128,9 @@ def detail(db, owner, company, internships=False):
         JOIN jobs j ON s.job_id=j.id WHERE s.company=? ORDER BY j.created DESC LIMIT 10""", (cid,))]
     splits = [dict(r) for r in db.execute("""SELECT p.job_id,c.name,c.id FROM company_split p
         JOIN outreach_companies c ON p.target=c.id WHERE p.original=?""", (cid,))]
-    return dict(id=cid, aliases=company_identity.aliases(db, cid), splits=splits, name=company["name"], website=company["website"], checked=company["checked"],
+    imported = [r[0] for r in db.execute("""SELECT DISTINCT l.website FROM csv_links l
+        LEFT JOIN company_alias a ON a.alias=l.company WHERE coalesce(a.target,l.company)=? AND l.website!=''""",(cid,))]
+    return dict(id=cid, imported=imported, aliases=company_identity.aliases(db, cid), splits=splits, name=company["name"], website=company["website"], checked=company["checked"],
                 contacts=json.loads(company["contacts"]), candidates=sites, events=events, jobs=jobs,
                 external=[], domains=domains, rating=context["score"], draft=draft)
 
@@ -140,6 +142,10 @@ def handle(action, body, *, compact=False):
         raise ValueError("Invalid ranking options")
     with core.connect() as db:
         install(db, owner)
+        if action == "metrics":
+            return outreach_metrics.report(db, owner, body)
+        if action == "csv":
+            return company_sources.handle(db, owner, body)
         if action == "discover":
             return discover(db)
         if action == "list":
@@ -173,7 +179,7 @@ def handle(action, body, *, compact=False):
             if type(body.get("revision")) is not int or body["revision"] != last:
                 raise ValueError("История изменилась. Открой компанию заново.")
             if state == "contacted" and db.execute(
-                "SELECT 1 FROM directory_events WHERE owner=? AND company=? AND state IN ('contacted','replied')",
+                "SELECT 1 FROM directory_events WHERE owner=? AND company=? AND state IN ('contacted','replied','interview','offer','rejected')",
                 (owner, cid)
             ).fetchone():
                 raise ValueError("Контакт уже зарегистрирован в этом профиле")

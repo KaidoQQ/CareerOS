@@ -18,6 +18,7 @@ jobs:
       - run: python -m pip install -r requirements.txt
       - run: python -m unittest discover -s tests -v
       - run: python -m benchmarks.outreach
+      - run: python -m benchmarks.outreach_audit
   frontend:
     name: React build and browser test
     runs-on: ubuntu-latest

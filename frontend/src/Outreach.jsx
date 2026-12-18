@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from "react";
+import {Analytics, ImportCSV} from "./OutreachTools";
 import CompanyIdentity from "./CompanyIdentity";
 import MailQueue, { Stage } from "./MailQueue";
 import { post } from "./studio";
 import { Button, Field } from "./ui";
 
-const labels = { new: "Без статуса", saved: "В планах", contacted: "Написал", replied: "Ответили", skip: "Пропустить" };
+const labels = { new: "Без статуса", saved: "В планах", contacted: "Написал", replied: "Ответили", interview:"Собеседование", offer:"Оффер", rejected:"Отказ", skip: "Пропустить" };
 const options = Object.entries(labels).map(([key, text]) => <option key={key} value={key}>{text}</option>);
 const size = 15;
 
@@ -89,6 +90,7 @@ function Company({ data, owner, update, open, internships, sender, refresh }) {
     <CompanyIdentity {...{owner,data,update}} />
     </div>
     <div className="company-pane" hidden={panel!=="contacts"}>
+    {data.imported?.map(url=><Button key={url} onClick={()=>setSite(url)}>Из CSV · {url}</Button>)}
     <a target="_blank" rel="noreferrer" href={"https://www.google.com/search?q=" + encodeURIComponent(data.name + " official careers")}>Найти официальный сайт ↗</a>
     {data.candidates.length > 0 && <><p className="muted">Ссылки из вакансий. Проверь принадлежность компании.</p>
       {data.domains.map(d => <div key={d.url} className="domain-option">
@@ -127,7 +129,7 @@ function Company({ data, owner, update, open, internships, sender, refresh }) {
 
 export default function Outreach({ owner, switchProfile, open, view, navigate }) {
   const [mail,setMail] = useState({address:"",items:[],loading:true});
-  const tab = ["review","sent","gmail"].includes(view) ? view : "companies";
+  const tab = ["review","sent","gmail","stats","csv"].includes(view) ? view : "companies";
   const [mailEpoch,setMailEpoch] = useState(0);
   const refresh = () => setMailEpoch(v=>v+1);
   const [order,setOrder] = useState("name");
@@ -176,7 +178,7 @@ export default function Outreach({ owner, switchProfile, open, view, navigate })
   return <div className="outreach">
     <div className="outreach-bar">
       <div className="studio-tabs">
-        {Object.entries({companies:"Компании",review:"На проверке",sent:"Отправленные",gmail:"Gmail"}).map(([key,title])=>
+        {Object.entries({companies:"Компании",review:"На проверке",sent:"Отправленные",stats:"Аналитика",csv:"Импорт CSV",gmail:"Gmail"}).map(([key,title])=>
           <Button key={key} onClick={()=>navigate(key)} aria-pressed={tab===key}>{title}
             {key==="review" && mail.items.some(r=>r.state==="review") && <b>{mail.items.filter(r=>r.state==="review").length}</b>}
           </Button>)}
@@ -198,6 +200,8 @@ export default function Outreach({ owner, switchProfile, open, view, navigate })
       {message && <p role="status">{message}</p>}
       {error && <p role="alert">{error} <Button onClick={update}>Повторить загрузку</Button></p>}
     </section>
+    {tab==="stats" && <Analytics owner={owner}/>}
+    {tab==="csv" && <ImportCSV owner={owner} update={update}/>}
     <MailQueue {...{tab,navigate,owner,mail,setMail,refresh,update}} epoch={mailEpoch} />
     <div hidden={tab!=="companies"} className="directory-grid">
       <section>

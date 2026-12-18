@@ -66,7 +66,7 @@ def eligible(db, owner, cid, email, revision, sender):
             WHERE s.company=? AND (s.applied=1 OR j.status='applied')""", (cid,)).fetchone():
         raise ValueError("Уже есть отклик на вакансию этой компании")
     if db.execute("""SELECT 1 FROM directory_events WHERE owner=? AND company=?
-        AND (state IN ('contacted','replied') OR (state='skip' AND id=(
+        AND (state IN ('contacted','replied','interview','offer','rejected') OR (state='skip' AND id=(
         SELECT max(id) FROM directory_events WHERE owner=? AND company=?)))""",
         (owner, cid, owner, cid)).fetchone():
         raise ValueError("Проверь историю контактов и пропусков")

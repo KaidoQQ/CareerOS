@@ -11,7 +11,7 @@ from mcp.client.stdio import stdio_client
 
 ENTRY = Path(__file__).with_name("mcp_entry.py").resolve()
 OUTREACH = frozenset({
-    "discover_companies", "list_companies", "score_companies", "company_detail",
+    "outreach_metrics", "discover_companies", "list_companies", "score_companies", "company_detail",
     "find_company_contacts", "analyze_company", "prepare_outreach_draft",
     "record_company_activity", "stage_outreach_email", "outreach_queue_status",
     "outreach_diagnostics", "outreach_cv_info", "check_outreach_replies",
