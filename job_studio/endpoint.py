@@ -1,10 +1,17 @@
 """Shared discovery and liveness checks for the local Studio service."""
+import hashlib
 import hmac
+from pathlib import Path
 import json
 import re
 import secrets
 from http.client import HTTPConnection, HTTPException
 from urllib.parse import urlsplit
+
+
+def tool_version():
+    """Fingerprint the installed tool definitions, independent of the workspace."""
+    return hashlib.sha256(Path(__file__).with_name("mcp_server.py").read_text("utf-8").encode()).hexdigest()
 
 
 def read_endpoint(path):

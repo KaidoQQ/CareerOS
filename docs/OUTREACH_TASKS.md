@@ -94,8 +94,14 @@ Document limitations in the PR. Test the previous client, input validation, conc
 
 - [x] D8. Search hints use the current alias group, checked sites and active vacancy evidence. Unmerging drops the alias hint. Search results still require review. Run `python -m benchmarks.domain_coverage`. The expanded synthetic fixture supplies hints for 75 of 100 short names and 75 of 100 aliases. Matching rises from 200 to 350 out of 400 with zero false positives among 1,200 distractors. This measures recognition of supplied candidates only.
 - [x] D9. Test explicit role, relocation and seniority conflicts in both review and bulk drafting. Run `python -m benchmarks.prescore_filter` for fixture calls and `python -m benchmarks.review_replay --owner 1` for local decisions with the current profile. Replace 1 with the intended profile ID. The replay reads labelled snapshots locally and prints counts only. Uncertain votes are excluded.
-- [ ] D9 follow-up. Review postings with unknown requirements and validate on independent labels. Compare relevant jobs missed and unwanted drafts together. Measure actual provider usage and letter quality only in a separately authorized evaluation. Keep personal samples and results out of Git.
+- [x] D9.1. Compare D9 with localized headings and the updated bulk rules on the same snapshots. Replay reports missing requirements, missed matches, unwanted drafts and total projected drafts. Review labels are evaluation data only.
+- [ ] Validate on fresh independent labels. Compare relevant jobs missed and unwanted drafts together. Measure actual provider usage and letter quality only in a separately authorized evaluation. Keep personal samples and results out of Git.
 - [x] D10. Verify incomplete profiles and scorer errors, saved policy, duplicate and expired decisions, and timeout. The default continues without filtering. Ask mode requires an explicit yes within five minutes.
+
+## Server restart D17
+
+- [x] D17.1. Run `python -m unittest tests.test_mcp_restart` and `python -m job_studio.mcp_client`. Verify two endpoints on one stdio connection, a token rotation during a GET, loss of a POST response without replay, and tool catalog invalidation. The endpoint publishes a fingerprint of the installed adapter. Only the local package supplies code.
+- [ ] D17.2. The frontend owner handles stale tabs, reconnect messaging and state restoration. A new web session must still authenticate.
 
 ## Verification
 

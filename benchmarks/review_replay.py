@@ -19,18 +19,18 @@ def replay(owner):
     if notes:
         raise ValueError("Profile incomplete")
     jobs = [json.loads(row["job"]) for row in rows]
-    results = []
-    for i in range(0,len(jobs),20):
-        results.extend(prescore.score_batch(jobs[i:i+20], inputs))
-    summary = {"cards": len(rows), "unknown_requirements": sum(
-        bool(result["signals"]["requirements"]["unknown"]) for result in results
-    )}
-    for key, context in [("previous", None), ("current", inputs)]:
+    summary = {"cards": len(rows)}
+    for key, legacy in [("previous", True), ("current", False)]:
+        results = []
+        for i in range(0, len(jobs), 20):
+            results.extend(prescore.score_batch(jobs[i:i+20], dict(inputs, legacyHeadings=legacy)))
         counts = dict(wanted_deferred=0, unwanted_drafted=0, wanted_drafted=0, unwanted_deferred=0)
         for job, result, row in zip(jobs, results, rows, strict=True):
-            deferred = prescore.scored_deferral(job, result, context)
+            deferred = prescore.scored_deferral(job, result, inputs, legacy=legacy)
             counts[("wanted" if row["choice"]=="want" else "unwanted") +
                    ("_deferred" if deferred else "_drafted")] += 1
+        counts["unknown_requirements"] = sum(bool(s["signals"]["requirements"]["unknown"]) for s in results)
+        counts["drafts"] = counts["wanted_drafted"] + counts["unwanted_drafted"]
         summary[key] = counts
     return summary
 

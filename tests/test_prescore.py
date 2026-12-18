@@ -48,6 +48,13 @@ class PrescoreTests(unittest.TestCase):
                 self.assertIn("2 of 2", signals["requirements"]["evidence"])
                 self.assertTrue(signals["comp"]["unknown"])
 
+    def test_localized_boundaries_preserve_optional_skills(self):
+        for heading in ["Wymagania — Must have", "Oczekiwane kompetencje", "Wymagane doświadczenie"]:
+            result = self.score(f"{heading}:\n- Python\nMile widziane – Nice to have\n- Java\nZadania\n- Redis")
+            self.assertIn("1 of 1", result["signals"]["requirements"]["evidence"])
+        prose = self.score("Oczekiwane kompetencje są zmienne.\n- Java")
+        self.assertTrue(prose["signals"]["requirements"]["unknown"])
+
     def test_sparse_posting_and_missing_profile(self):
         core.save_settings({"profile": "", "prescore_roles": ""})
         result = self.score("Model pracy do uzgodnienia.")
