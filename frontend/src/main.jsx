@@ -203,7 +203,10 @@ function App() {
             {page === "setup" && <Setup key={owner} action={profileAction} busy={busy}/>}
             {page === "about" && <About/>}
             {page === "overview" && <Overview state={state} open={open} />}
-            {page === "pipeline" && <Pipeline list={state.list} open={open} offset={board.offset} setOffset={board.setOffset} />}
+            {page === "pipeline" && <Pipeline showStatus={status => {
+              setFilters({ ...defaults, scope: "all", status });
+              setPage("inbox");
+            }} list={state.list} open={open} offset={board.offset} setOffset={board.setOffset} />}
             {page === "outreach" && <Outreach view={sub || "companies"} navigate={tab=>setPage("outreach/"+tab)} key={owner} owner={owner} switchProfile={id => profileAction("state", { owner: id })} open={open} />}
             {page === "inbox" && <div className="panel search-profile">
               <ReviewSettings key={owner} data={state.search} busy={busy} action={profileAction} />

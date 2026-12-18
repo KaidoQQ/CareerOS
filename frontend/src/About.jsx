@@ -165,6 +165,60 @@ export default function About() {
           <small>BUILT FOR YOUR CAREER</small>
         </div>
       </div>
+      <details className="samples">
+        <summary>Design system · Graphite Orange</summary>
+        <DesignSystem />
+      </details>
     </article>
+  );
+}
+
+const palette = {
+  Background: "bg",
+  Surface: "panel",
+  Border: "line",
+  Primary: "primary",
+  Accent: "accent",
+  Success: "success",
+  Warning: "warning",
+  Danger: "danger",
+  Text: "ink",
+};
+
+function DesignSystem() {
+  const tokens = getComputedStyle(document.documentElement);
+  return (
+    <section className="design-system">
+      <div className="show-grid">
+        {Object.entries(palette).map(([label, variable]) => (
+          <div className="panel" key={variable}>
+            <div
+              className="swatch"
+              style={{ background: "var(--" + variable + ")" }}
+            />
+            <b>{label}</b>
+            <br />
+            <small>
+              {tokens
+                .getPropertyValue("--" + variable)
+                .trim()
+                .toUpperCase()}
+            </small>
+          </div>
+        ))}
+      </div>
+      <div className="panel typography">
+        <div className="eyebrow">TYPOGRAPHY / SPACE GROTESK</div>
+        <h1>Your career. One operating system.</h1>
+        <h2>Career Overview</h2>
+        <p>Discover opportunities and understand your market.</p>
+        <div className="num">128 · 96% · 47</div>
+        <p>400 Regular · 500 Medium · 600 Semibold · 700 Bold</p>
+        <small lang="ru">
+          Кириллица: системный запасной шрифт, если символы отсутствуют в Space
+          Grotesk.
+        </small>
+      </div>
+    </section>
   );
 }

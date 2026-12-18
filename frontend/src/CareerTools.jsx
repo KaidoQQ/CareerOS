@@ -32,27 +32,40 @@ export function Discovery({ state, workspace, open, openCv }) {
         value={filters.query}
         onChange={(e) => filter({ query: e.target.value })}
       />
-      <div className="tags">
-        <Button
-          aria-pressed={filters.scope === "matches"}
-          onClick={() =>
-            filter({ scope: filters.scope === "matches" ? "all" : "matches" })
-          }
-        >
-          По профилю {filters.scope === "matches" && "×"}
-        </Button>
-        {[
-          ["days", "7", "За неделю"],
-          ["status", "new", "Новые"],
-        ].map(([key, value, label]) => (
+      <div className="split filter-strip">
+        <div className="tags">
           <Button
-            key={key}
-            aria-pressed={filters[key] === value}
-            onClick={() => filter({ [key]: filters[key] ? "" : value })}
+            aria-pressed={filters.scope === "matches"}
+            onClick={() =>
+              filter({ scope: filters.scope === "matches" ? "all" : "matches" })
+            }
           >
-            {label} {filters[key] && "×"}
+            По профилю {filters.scope === "matches" && "×"}
           </Button>
-        ))}
+          {[
+            ["days", "7", "За неделю"],
+            ["status", "new", "Новые"],
+          ].map(([key, value, label]) => (
+            <Button
+              key={key}
+              aria-pressed={filters[key] === value}
+              onClick={() => filter({ [key]: filters[key] ? "" : value })}
+            >
+              {label} {filters[key] && "×"}
+            </Button>
+          ))}
+        </div>
+        {job && (
+          <div className="split discovery-nav">
+            <Button disabled={!position && !offset} onClick={() => move(-1)}>
+              ← Назад
+            </Button>
+            <small>
+              {offset + position + 1} из {list.total}
+            </small>
+            <Button onClick={() => open(job.id)}>Открыть вакансию ↗</Button>
+          </div>
+        )}
       </div>
       {!job ? (
         <p>{list ? "Вакансий по этим фильтрам нет." : "Загрузка…"}</p>
@@ -101,12 +114,6 @@ export function Discovery({ state, workspace, open, openCv }) {
                 <hr />
                 <div className="actions">
                   <Button
-                    disabled={!position && !offset}
-                    onClick={() => move(-1)}
-                  >
-                    Назад
-                  </Button>
-                  <Button
                     disabled={
                       position + 1 === list.jobs.length &&
                       list.next_offset == null
@@ -118,7 +125,6 @@ export function Discovery({ state, workspace, open, openCv }) {
                   <Button disabled={pending} onClick={refresh}>
                     Переоценить
                   </Button>
-                  <Button onClick={() => open(job.id)}>Открыть вакансию</Button>
                   <Button className="primary" onClick={() => openCv(job.id)}>
                     Подготовить CV
                   </Button>
@@ -127,11 +133,6 @@ export function Discovery({ state, workspace, open, openCv }) {
             )}
           />
         </article>
-      )}
-      {job && (
-        <small>
-          {offset + position + 1} из {list.total}
-        </small>
       )}
     </section>
   );
@@ -265,7 +266,6 @@ export function Setup({ action, busy }) {
             {form.office && field("office_cities", "Города для офиса")}
             {form.hybrid &&
               field("hybrid_cities", "Города для гибридной работы")}
-            {field("keywords", "Ключевые слова в заголовке через запятую")}
           </>
         )}
         {step === 2 && (
@@ -283,6 +283,7 @@ export function Setup({ action, busy }) {
         )}
         {step === 3 && (
           <>
+            {field("keywords", "Ключевые слова в заголовке через запятую")}
             {field("size", "Вакансий в подборке", {
               type: "number",
               min: 1,
