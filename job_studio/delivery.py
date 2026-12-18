@@ -222,6 +222,9 @@ def handle(action, value, port):
             if account(db, owner):
                 raise ValueError("Сначала отключи Gmail")
             return mail_accounts.begin(owner, port, value.get("metadata") is True)
+        if action == "reply-review":
+            from . import reply_review
+            return reply_review.handle(owner, value)
         if action == "replies":
             return replies.check(owner, value["id"])
         if action == "preview":
