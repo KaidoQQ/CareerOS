@@ -110,7 +110,7 @@ export default function MailQueue({tab,navigate,owner,mail,setMail,epoch,refresh
       act("approve",{ids:checked.map(r=>r.id),attachments:Object.fromEntries(
         checked.filter(r=>r.digest).map(r=>[r.id,r.digest])),confirmed:true,sender:mail.address});
   }
-  if(tab==="companies") return offline ? <p role="alert">{offline}</p> : null;
+  if(!["review","sent","gmail"].includes(tab)) return offline ? <p role="alert">{offline}</p> : null;
   return <section key={tab} className="panel section mail-queue">
     {offline && <div role="alert">{offline} <Button onClick={refresh}>Повторить</Button></div>}
     {mail.loading && !offline && <p role="status">Загружаем почту…</p>}

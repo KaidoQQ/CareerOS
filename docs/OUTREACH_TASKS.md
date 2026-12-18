@@ -2,7 +2,7 @@
 
 Use one issue and one branch per task. Claim an issue before coding, link the PR, and record any API change with an example request and response. Use fixture companies, synthetic profiles and intercepted HTTP only. Keep real addresses, notes, CVs, browser state, OAuth credentials and personal reports out of Git.
 
-## Current contract (C1–C10 and C13)
+## Current contract (C1–C14)
 
 - `job_studio/outreach.py` owns the shared directory, job links and activity by profile. The numeric `owner` comes from existing review profiles. All profile API calls require it. The OAuth callback resolves the profile from one-time state. This is a trusted local installation with a profile switcher. Separate installations are necessary for access isolation.
 - `job_studio/company_sites.py` suggests domains from vacancy evidence. The user checks the website before scanning. The scanner prioritizes the selected HTTPS path and known same-host posting paths, strips queries and fragments, and checks at most five pages. Only public HTML and published role addresses on that domain are eligible. No guessing, browser cookies, form submissions or mail.
@@ -53,27 +53,32 @@ Run `python -m benchmarks.outreach`. The fixture starts a temporary loopback ser
 | One letter diagnostic | 1,280 | 1,572 |
 | Ten company summaries | 1,325 | 2,369 |
 
-CI checks matching queue IDs, omitted private fields, all 13 Outreach tools and more than 50% fewer bytes at each boundary for this fixture. Actual savings depend on draft length and how many diagnostics are opened. Aggregate analytics remain a separate C11 task.
+CI checks matching queue IDs, omitted private fields, all 14 Outreach tools and more than 50% fewer bytes at each boundary for this fixture. Actual savings depend on draft length and how many diagnostics are opened. C11 adds a separate aggregate call.
 
-## Pick a task
+## Analytics and imports
 
-C11 and C12 can proceed independently. Replace “open” with your GitHub handle when claiming a task.
+- C11 uses `POST /api/outreach/metrics` and MCP `outreach_metrics`. Example arguments are `{"owner":1,"start":"2026-03-01","end":"2026-03-31","timezone":"Europe/Warsaw"}`. The response contains `totals`, `rates` (percentages or null), `days` (active send dates) and `timezone`. The interval is inclusive in local dates, converted to a half-open range between local midnights. The maximum is 366 days. MCP defaults to Europe/Warsaw.
+- One confirmed Studio email is one observation. Uncertain attempts appear separately and never enter a rate denominator. Header-based outcomes are counted once per kind per queue ID, including later checks. Manual interview, offer and rejection events on that company after sending count once per stage. Stages may overlap. No provider calls, Gmail polling, full message reads or vacancy submissions occur. Other channels and messages without a Studio send record are outside this cohort.
+- C12 uses `POST /api/outreach/csv`. Send `{"owner":1,"operation":"preview","csv":"name,website\nExample,https://example.org/jobs"}`. The response includes normalized items and a digest. For `commit`, repeat the input with that digest and `confirmed:true`. A successful import returns e.g. `{"batch":1,"added":1}`. The batch key uses normalized company names and sanitized sites, independent of order. Conflicting sites for a single name fail validation. No raw file is retained.
+- Use `history` for batch IDs and `undo` with `batch` and `confirmed:true` to remove links. Only the importing profile can undo its batches. Preserve cards that predate import or have other sources, checked contacts, drafts, identity changes, events or mail. A site suggestion carries no trust. Explicit contact scans remain necessary. With no source jobs, an imported card supports a general inquiry. Removing the last CSV link makes an unsent general draft stale.
+
+## Delivery tracker
 
 | Task | Owner | Depends on | Files or suggested boundary | Acceptance |
 |---|---|---|---|---|
 | C4.1 Domain evidence | done | C4 | company_sites.py, tests | Rank multiple candidate domains with evidence and source job ID. Handle redirects, IDNs, same names, and stale links. No automatic trust. |
 | C6 Company scoring | done | C2 | company_score.py | Deterministic 0–100 per profile with reasons, missing facts, internship preferences and reproducible fixtures. Keep AI optional. |
 | C4.2 External domain discovery | done | C4.1 | domain_search.py, Outreach.jsx | Bing without credentials and optional Brave. Deduplicate HTTPS sites, flag brand matches and keep results in the current card. Use manual search on throttling or markup changes. |
-| C12 Import adapters | open | C2 | new company_sources/ | Start with CSV preview and reversible source links. Reimport twice without duplicate rows. Reject malformed or oversized inputs. |
+| C12 Import adapters | done | C2 | company_sources/ | Start with CSV preview and reversible source links. Reimport twice without duplicate rows. Reject malformed or oversized inputs. |
 | C3.1 Identity reconciliation | done (fixtures) | C3 | outreach.py, UI | Split namesakes and merge aliases reversibly. Preserve all source links and each profile's event history. |
 | C7 Drafts | done | C6 | outreach_drafts.py | Draft per profile and employer using verified facts. Include evidence and version key. Editing one profile must not invalidate another. No sending. |
 | C8 Gmail connection | done (fixtures) | C1 | mail_accounts.py | OAuth per profile, minimum permissions, OS credential store, disconnect and revoke. Mock expired tokens and account mismatch. |
 | C9 Delivery queue | done (fixtures) | C7, C8 | delivery.py | Explicit selection without a local count cap, suppression list, durable idempotency, ambiguous outcomes and restart tests. Never replay unknown sends. |
 | C9.1 Reviewed attachments | done (fixtures) | C9 | delivery.py, MailQueue.jsx | Pin attachment owner, CV revision, filename, content hash and size. Show a preview before approval. Invalidate approval if bytes change. |
 | C10 Replies | done (fixtures) | C8, C9 | replies.py | Match mailbox and thread per profile. Separate replies, bounces and auto-replies. Treat incoming text as data. |
-| C11 Analytics | open | C9, C10 | new outreach_metrics.py | Per-profile rates and date range. Cover duplicate notifications, zero denominators and timezone boundaries. |
+| C11 Analytics | done | C9, C10 | outreach_metrics.py | Per-profile rates and date range. Cover duplicate notifications, zero denominators and timezone boundaries. |
 | C13 Extended MCP | done | C7–C10 | mcp_server.py, outreach_api.py, mcp_client.py, benchmarks/outreach.py | Paged company and queue summaries, separate diagnostics, pinned PDF, opt-in external calls and byte regression tests. |
-| C14 Audit | open | C9–C13 | benchmarks/, tests/ | Offline 10k directory, parallel profiles, restart and network failure. Report median, p95, SQL count, HTTP/MCP bytes and duplicate sends. |
+| C14 Audit | done | C9–C13 | benchmarks/, tests/ | Offline 10k directory, parallel profiles, restart and network failure. Report median, p95, SQL count, HTTP/MCP bytes and duplicate sends. |
 
 ## Definition of done
 
@@ -83,4 +88,14 @@ Document limitations in the PR. Test the previous client, input validation, conc
 
 - [x] Test Bing redirects, irrelevant hits, blocked job boards, HTTP 429 and Brave data minimization with offline fixtures.
 - [x] Smoke-test Bing manually. CloudFerro and Revolut returned matching domains. N-iX returned no usable match.
-- [ ] Measure coverage and false positives on a synthetic corpus including short names, aliases and legal suffixes. Keep live search responses out of fixtures and logs.
+- [x] Measure coverage and false positives on a synthetic corpus including short names, aliases and legal suffixes. Keep live search responses out of fixtures and logs.
+
+## Verification
+
+Run `python -m unittest tests.test_outreach_cycle` for cohort boundaries across the Warsaw DST transition, deduplication, profile separation, import rollback, repeated imports, undo and domain hints. The UI suite covers CSV preview, commit, undo and empty analytics.
+
+**C4.2** Run `python -m benchmarks.domain_coverage`. Twelve synthetic companies each have one expected domain and three distractors. Before the change the brand hint matched 4/12 and flagged 4/36 distractors. After suffix handling and rejecting misleading subdomain matches, it matched 7/12 and flagged 0/36 distractors. Matches by group are 3/3 plain names, 3/3 legal suffixes, 1/3 aliases and 0/3 short names. These are deterministic examples of the local brand hint. Search engine ranking, domain ownership and production precision remain unmeasured.
+
+**C14** Run `python -m benchmarks.outreach_audit` from the repository root. CI uses a temporary SQLite directory with 10,000 employers, 20,000 distinct profile events and two simultaneous stdio clients. Each client reads 20 pages at different offsets and one analytics summary. The fixture checks every returned status. Timings cover tool round trips, excluding startup. HTTP and MCP metrics follow C13. SQL counts cover traced statements after each connection opens, excluding connection setup. No statement text is logged.
+
+The final local run of 42 calls measured 30.69 ms median and 42.24 ms p95 (nearest rank), 1,666 traced SQL statements, 110,679 HTTP JSON bytes and 188,703 MCP JSON bytes. Re-measure on the target machine. The separate fault scenario runs startup recovery against persisted queue states, then two delivery workers compete for one approved item. A simulated timeout after one mock POST leaves the state unknown. Recovery never replays it. Duplicate POSTs were zero. This exercises the recovery routine, not an actual operating-system crash or live Gmail.

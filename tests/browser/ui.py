@@ -70,6 +70,19 @@ def run_session(core, data):
             expect(page.locator(".company-detail article")).to_have_count(0)
             expect(draft).to_have_count(0)
             check_mail_review(page)
+            page.locator('[data-page="outreach"]').click()
+            page.get_by_text("Аналитика", exact=True).click()
+            expect(page.get_by_text("За эти даты нет подтверждённых отправок.")).to_be_visible()
+            page.get_by_text("Импорт CSV", exact=True).click()
+            page.get_by_label("CSV компаний").set_input_files(dict(name="fixture.csv",mimeType="text/csv",
+                buffer=b"name,website\nSynthetic Labs,https://synthetic.example\n"))
+            expect(page.get_by_text("Предпросмотр · 1")).to_be_visible()
+            page.once("dialog",lambda d:d.accept())
+            page.get_by_text("Добавить компании",exact=True).click()
+            expect(page.get_by_text("Новых компаний · 1")).to_be_visible()
+            page.once("dialog",lambda d:d.accept())
+            page.get_by_text("Отменить импорт",exact=True).click()
+            expect(page.get_by_text("Удалено карточек · 1")).to_be_visible()
             assert not errors, errors
             browser.close()
     finally:

@@ -139,6 +139,20 @@ The company card shows domain evidence from saved postings. Review brand matches
 
 **Локальный черновик** builds an English inquiry locally. **Написать с AI** sends profile text and employer context to the configured provider. **Разобрать с AI** also shares posting text for optional advice. Review the result and add your signature. Editing creates a separate revision. The current draft is flagged when its input version changes. Generating a draft never sends it.
 
+### Analytics and CSV
+
+Select **Аналитика** for a profile's sent email cohort. Dates are inclusive in the browser time zone (up to 366 days). The chart groups by send date. Reply counts come from Gmail thread checks. Record interviews, offers and rejections in the company history. Multiple stages can apply to one email. The dashboard excludes direct Gmail sends outside Studio and website forms.
+
+Select **Импорт CSV** to preview a UTF-8 file (64 KiB, up to 500 records). Use comma separators, quote names containing commas and include the header.
+
+```csv
+name,website
+Example Labs,https://example.org/careers
+"Example, Ltd",
+```
+
+Confirm to add companies to the shared directory. Sites are suggestions for manual verification. Importing never fetches a URL or sends mail. Use the profile's import history to undo a batch. Existing companies and cards with activity are retained. For imported companies without linked jobs, prepare a general inquiry from the letter tab.
+
 ### Optional external discovery and Gmail setup
 
 1. Install the current requirements. Copy missing variables from [.env.example](.env.example) into your local ignored .env file. Keep existing keys. Never commit credentials or OAuth downloads.
@@ -191,7 +205,7 @@ args = ['C:\Projects\job-studio-web\job_studio\mcp_entry.py']
 
 MCP uses stdio and finds the active web server through the local `endpoint.json` file. Both processes must use the same data directory.
 
-If tools are missing after an update, restart Studio and reconnect your MCP client. From the project root, run `python -m job_studio.mcp_client` to check the tools advertised by a fresh copy. This checks discovery only. To exercise the running server from a shell, pipe UTF-8 JSON with your profile ID to one of the 13 Outreach tools. For example, in PowerShell run the following command.
+If tools are missing after an update, restart Studio and reconnect your MCP client. From the project root, run `python -m job_studio.mcp_client` to check the tools advertised by a fresh copy. This checks discovery only. To exercise the running server from a shell, pipe UTF-8 JSON with your profile ID to one of the 14 Outreach tools. For example, in PowerShell run the following command.
 
 ```powershell
 '{"owner":1,"limit":5}' | python -m job_studio.mcp_client outreach_queue_status -
@@ -248,6 +262,7 @@ Pass the numeric profile `owner` on every call. Supply `authorized=true` only wi
 | `record_company_activity` | Record verified activity with the current revision. |
 | `outreach_cv_info` | Read filename, size and digest of profile 1's configured PDF. Other profiles select files in Studio. |
 | `stage_outreach_email` | Queue an exact saved revision for review. Pass `cv_digest` to include that PDF. A changed file is rejected. |
+| `outreach_metrics` | Get a profile’s sent counts and rates by inclusive local date range and IANA time zone. |
 | `outreach_queue_status` | Read status and next action for up to 50 items. Pass `next_before_id` as `before_id` for older entries. |
 | `outreach_diagnostics` | Inspect a single letter, receipt and reply counts without attachment bytes. |
 | `check_outreach_replies` | With permission, check headers of one known Gmail conversation. Repeated checks deduplicate messages. |
@@ -352,6 +367,8 @@ python -m tests.browser.applications
 python -m tests.browser.worker
 python -m benchmarks.m0
 python -m benchmarks.outreach
+python -m benchmarks.outreach_audit
+python -m benchmarks.domain_coverage
 python -m benchmarks.list_pages
 ```
 

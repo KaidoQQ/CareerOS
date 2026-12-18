@@ -857,3 +857,10 @@ aside nav { display: contents; }
  .outreach summary::after,.outreach button { transition:transform .18s ease,background-color .18s ease,border-color .18s ease,color .18s ease }
  .outreach button:active:not(:disabled) { transform:scale(.975) }
 }
+
+.metric-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;margin:20px 0}
+.metric-grid>div {background:#121219;border:1px solid var(--line);border-radius:16px;padding:18px;color:#c6bbdc}
+.metric-grid strong {display:block;font-size:30px;color:white;margin-top:8px}
+.metric-day {display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.metric-day progress {flex:1;min-width:60px;accent-color:#ba9aff}
+.csv-preview {max-height:320px;overflow:auto;overflow-wrap:anywhere;margin:14px 0}

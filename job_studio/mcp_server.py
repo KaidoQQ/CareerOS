@@ -188,7 +188,7 @@ def discover_companies(owner: StrictInt) -> dict:
 
 @mcp.tool()
 def list_companies(owner: StrictInt, query: str = "", state: str = "", offset: StrictInt = 0, limit: StrictInt = 20) -> dict:
-    """Filter shared employers by name and profile status: new, saved, contacted, replied, skip.
+    """Filter shared employers by name and profile status: new, saved, contacted, replied, interview, offer, rejected, skip.
     Check contacted and applied before considering outreach."""
     return request("/api/mcp/outreach/companies", dict(owner=owner, query=query, state=state, offset=offset, limit=limit))
 
@@ -235,6 +235,12 @@ def outreach_queue_status(owner: StrictInt, before_id: StrictInt = 0, limit: Str
 def outreach_diagnostics(owner: StrictInt, queue_id: StrictInt) -> dict:
     """Read one letter, its result, receipt, CV metadata and reply counts. No attachment bytes."""
     return request("/api/mcp/outreach/diagnostics", dict(owner=owner,id=queue_id))
+
+
+@mcp.tool()
+def outreach_metrics(owner: StrictInt, start: str, end: str, timezone: str = "Europe/Warsaw") -> dict:
+    """Sent mail cohort by inclusive local dates YYYY-MM-DD. Rates include later known outcomes."""
+    return request("/api/outreach/metrics", dict(owner=owner,start=start,end=end,timezone=timezone))
 
 
 @mcp.tool()

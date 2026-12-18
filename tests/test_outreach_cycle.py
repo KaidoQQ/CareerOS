@@ -1,0 +1,99 @@
+import tempfile
+import unittest
+from datetime import datetime
+from pathlib import Path
+from unittest.mock import patch
+
+from benchmarks.domain_coverage import measure
+from job_studio import core, filter_review, outreach
+
+
+class OutreachCycle(unittest.TestCase):
+    def setUp(self):
+        folder = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(patch.object(core, "DATA", Path(folder)))
+        filter_review.save_profile(1, {"name":"Second"}, create=True)
+        self.csv = "name,website\nAcme,https://acme.example/jobs?track=yes\nBeta,\n"
+        self.preview = self.call("preview",csv=self.csv)
+
+    def call(self, operation, owner=1, **body):
+        return outreach.handle("csv",dict(owner=owner,operation=operation,**body))
+
+    def commit(self, owner=1):
+        return self.call("commit", owner, csv=self.csv, digest=self.preview["digest"], confirmed=True)
+
+    def test_preview_repeat_and_undo(self):
+        self.assertEqual(self.preview["items"][0]["website"],"https://acme.example/jobs")
+        self.assertEqual(outreach.handle("list",dict(owner=1))["total"],0)
+        first = self.commit()
+        self.assertEqual(first["added"],2)
+        self.assertEqual(self.commit(),dict(added=0,batch=first["batch"]))
+        self.assertEqual(self.commit()["added"],0)
+        self.assertEqual(len(self.call("history")["items"]),1)
+        self.assertEqual(outreach.handle("detail",dict(owner=1,id=1))["imported"],["https://acme.example/jobs"])
+        with self.assertRaises(ValueError):
+            self.call("undo",2,batch=first["batch"],confirmed=True)
+        second = self.commit(2)
+        self.assertEqual(self.call("undo",batch=first["batch"],confirmed=True)["removed"],0)
+        outreach.handle("record",dict(owner=1,id=1,state="saved",revision=0))
+        self.assertEqual(self.call("undo",2,batch=second["batch"],confirmed=True)["removed"],1)
+        self.assertEqual(outreach.handle("detail",dict(owner=1,id=1))["imported"],[])
+
+    def test_general_inquiry(self):
+        core.save_settings({"profile":"Python development"})
+        self.commit()
+        draft=outreach.handle("draft",dict(owner=1,id=1))
+        self.assertIsNone(draft["evidence"]["job_id"])
+        self.assertNotIn("your posting",draft["body"])
+
+    def test_bad_csv(self):
+        for text in ("name,website\n","bad","name,website\n=1,","name,website\nA,B,C",
+                     "name,website\nA,http://localhost","name,website\nA,https://a.example\nA,https://b.example",
+                     "name,website\n"+("A,\n"*501),"x"*65537):
+            with self.assertRaises(ValueError):
+                self.call("preview",csv=text)
+        for args in [dict(confirmed=True,digest="stale"),dict(confirmed=False,digest=self.preview["digest"])]:
+            with self.assertRaises(ValueError):
+                self.call("commit",csv=self.csv,**args)
+        self.assertEqual(self.call("history")["items"],[])
+
+    def test_atomic_import(self):
+        with core.connect() as db:
+            db.execute("""CREATE TRIGGER reject_second BEFORE INSERT ON csv_links WHEN NEW.company=2
+                        BEGIN SELECT RAISE(ABORT,'test'); END""")
+        import sqlite3
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.commit()
+        self.assertEqual(self.call("history")["items"],[])
+        self.assertEqual(outreach.handle("list",dict(owner=1))["total"],0)
+
+    def test_cohort(self):
+        self.commit()
+        def report(owner=1,**kwargs):
+            args=dict(owner=owner,start="2026-03-29",end="2026-03-29")
+            return outreach.handle("metrics",{**args,**kwargs})
+        self.assertIsNone(report()["rates"]["reply"])
+        for args in (dict(end="2025-01-01"),dict(timezone="Invalid/Zone"),dict(end="2029-01-01")):
+            with self.assertRaises(ValueError):
+                report(**args)
+        # Warsaw's spring-forward day is 23 hours long.
+        ts=datetime.fromisoformat("2026-03-28T23:00:00+00:00").timestamp()
+        with core.connect() as db:
+            for i,offset in enumerate([0,23*3600-1,23*3600,-1],1):
+                db.execute("INSERT INTO mail_queue(owner,company,state,attempted) VALUES(1,?,'sent',?)",(i,ts+offset))
+            db.execute("INSERT INTO mail_queue(owner,company,state,attempted) VALUES(1,5,'unknown',?)",(ts,))
+            for i,kind in enumerate(["reply","reply","auto"]):
+                db.execute("INSERT INTO mail_replies VALUES(1,?,?,?)",(str(i),kind,ts+90000))
+            for stage in ("interview","offer","offer"):
+                db.execute("INSERT INTO outreach_events(owner,company,state,note,created) VALUES(1,1,?,'',?)",(stage,ts+90000))
+        stats=report()
+        self.assertEqual(stats["days"],{"2026-03-29":dict(sent=2,reply=1)})
+        self.assertEqual(stats["totals"]["unknown"],1)
+        for k in ("reply","auto","interview","offer"):
+            self.assertEqual(stats["rates"][k],50)
+        self.assertEqual(report(2)["totals"]["sent"],0)
+
+    def test_domain_corpus(self):
+        groups=measure()
+        self.assertEqual(sum(r["false_positive"] for r in groups.values()),0)
+        self.assertGreaterEqual(sum(r["matched"] for r in groups.values()),7)
