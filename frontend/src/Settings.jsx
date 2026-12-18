@@ -135,6 +135,14 @@ export default function Settings({ state, act, busy, collect }) {
           />
           Пропускать слабые совпадения Career-Ops при массовой подготовке писем
         </label>
+        {cfg.prescore_filter && <Field label="Если Career-Ops недоступен или профиль неполный">
+          <select value={cfg.prescore_failure || "continue"}
+            onChange={e=>setCfg({...configEdits,prescore_failure:e.target.value})}>
+            <option value="continue">Продолжить без фильтра — возможны лишние запросы AI</option>
+            <option value="stop">Остановить генерацию</option>
+            <option value="ask">Спросить меня · ожидать до 5 минут</option>
+          </select>
+        </Field>}
         <p className="muted">Для отдельной вакансии письмо всегда можно подготовить через Parse plus.</p>
         <Field label="Ключ Infercom">
           <input

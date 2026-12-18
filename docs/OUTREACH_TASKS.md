@@ -90,6 +90,13 @@ Document limitations in the PR. Test the previous client, input validation, conc
 - [x] Smoke-test Bing manually. CloudFerro and Revolut returned matching domains. N-iX returned no usable match.
 - [x] Measure coverage and false positives on a synthetic corpus including short names, aliases and legal suffixes. Keep live search responses out of fixtures and logs.
 
+## Audit follow-up D8–D10
+
+- [x] D8. Search hints use the current alias group, checked sites and active vacancy evidence. Unmerging drops the alias hint. Search results still require review. Run `python -m benchmarks.domain_coverage`. The expanded synthetic fixture supplies hints for 75 of 100 short names and 75 of 100 aliases. Matching rises from 200 to 350 out of 400 with zero false positives among 1,200 distractors. This measures recognition of supplied candidates only.
+- [x] D9. Test explicit role, relocation and seniority conflicts in both review and bulk drafting. Run `python -m benchmarks.prescore_filter` for fixture calls and `python -m benchmarks.review_replay --owner 1` for local decisions with the current profile. Replace 1 with the intended profile ID. The replay reads labelled snapshots locally and prints counts only. Uncertain votes are excluded.
+- [ ] D9 follow-up. Review postings with unknown requirements and validate on independent labels. Compare relevant jobs missed and unwanted drafts together. Measure actual provider usage and letter quality only in a separately authorized evaluation. Keep personal samples and results out of Git.
+- [x] D10. Verify incomplete profiles and scorer errors, saved policy, duplicate and expired decisions, and timeout. The default continues without filtering. Ask mode requires an explicit yes within five minutes.
+
 ## Verification
 
 Run `python -m unittest tests.test_outreach_cycle` for cohort boundaries across the Warsaw DST transition, deduplication, profile separation, import rollback, repeated imports, undo and domain hints. The UI suite covers CSV preview, commit, undo and empty analytics.

@@ -315,6 +315,9 @@ class Handler(BaseHTTPRequestHandler):
                     )
                 if not RUNNER.start(value.get("drafts", True), search_profile):
                     return self.reply({"error": "A run is already active"}, 409)
+            elif self.path == "/api/filter-decision":
+                RUNNER.decide(value.get("token"), value.get("approved"))
+                return self.reply({"ok": True})
             elif self.path == "/api/stop":
                 RUNNER.stop.set()
             elif self.path == "/api/job/generate":

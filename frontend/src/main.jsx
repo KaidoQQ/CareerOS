@@ -144,6 +144,14 @@ function App() {
           {lastLoaded > 0 && <small className="muted">Последняя загрузка {new Date(lastLoaded).toLocaleTimeString("ru-RU")}</small>}
           {error && <Button onClick={retry}>Повторить загрузку</Button>}
         </div>
+        {state?.run.filter_request && <section className="panel section" role="alert">
+          <h2>Career-Ops не смог оценить вакансии</h2>
+          <p>Продолжить без фильтра? Это может увеличить расход AI. Без ответа через 5 минут генерация остановится.</p>
+          <div className="actions">{[false,true].map(approved=><Button key={String(approved)} disabled={busy}
+            onClick={()=>act(()=>post("filter-decision",{token:state.run.filter_request,approved}))}>
+            {approved?"Продолжить без фильтра":"Остановить генерацию"}
+          </Button>)}</div>
+        </section>}
         {state && (
           <>
             {(page==="inbox" || state.application.running || state.application.waiting || state.application.recovery?.total>0) &&

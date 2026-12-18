@@ -4,7 +4,7 @@ from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 
-from benchmarks.domain_coverage import measure
+from benchmarks.domain_coverage import extended, measure
 from job_studio import core, filter_review, outreach
 
 
@@ -38,6 +38,38 @@ class OutreachCycle(unittest.TestCase):
         outreach.handle("record",dict(owner=1,id=1,state="saved",revision=0))
         self.assertEqual(self.call("undo",2,batch=second["batch"],confirmed=True)["removed"],1)
         self.assertEqual(outreach.handle("detail",dict(owner=1,id=1))["imported"],[])
+
+    def test_assisted_domain_coverage(self):
+        result = extended()
+        self.assertEqual(result["assisted"], dict(short=75, aliases=75, suffix=100, plain=100, false_positive=0))
+        self.assertEqual(result["blind"]["short"] + result["blind"]["aliases"], 0)
+
+    def test_current_alias_and_checked_site_only(self):
+        self.commit()
+        with core.connect() as db:
+            db.execute("INSERT INTO company_alias VALUES(2,1)")
+            db.execute("UPDATE outreach_companies SET website='https://ax.example',checked=1 WHERE id=2")
+        urls = ["https://beta.example", "https://ax.example", "https://ax.other.example"]
+        def matches():
+            with patch("job_studio.domain_search._brave", return_value=urls):
+                result = outreach.handle("search-domains", dict(owner=1, id=1))
+                return [row["match"] for row in result["external"]]
+        self.assertEqual(matches(), [True, True, False])
+        with core.connect() as db:
+            db.execute("DELETE FROM company_alias WHERE alias=2")
+        self.assertEqual(matches(), [False, False, False])
+
+    def test_vacancy_domain_hints(self):
+        self.commit()
+        def lead(label, kind="careers", expired=False, shared=False):
+            return dict(url=f"https://{label}.example", shared=shared,
+                        evidence=[dict(kind=kind, expired=expired)])
+        leads = [lead("ax"), lead("old", expired=True), lead("ats", shared=True),
+                 lead("agency", "mailbox"), lead("other", "link")]
+        with patch("job_studio.company_score.domains", return_value=leads), \
+                patch("job_studio.domain_search._brave", return_value=[r["url"] for r in leads]):
+            rows = outreach.handle("search-domains", dict(owner=1, id=1))["external"]
+            self.assertEqual([r["match"] for r in rows], [True, False, False, False, False])
 
     def test_general_inquiry(self):
         core.save_settings({"profile":"Python development"})

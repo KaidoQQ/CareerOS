@@ -161,10 +161,12 @@ def check_workspace(page, url, token, core):
     expect(sources).to_have_value("# Disabled | https://justjoin.it/jobs")
     sources.fill("# Disabled | https://justjoin.it/jobs\nEnabled | https://justjoin.it/jobs/python")
     bulk_filter.check()
+    page.get_by_label("Если Career-Ops", exact=False).select_option("ask")
     profile.fill("Python and SQL")
     page.get_by_label("Целевые должности для Career-Ops", exact=False).fill("Python Engineer")
     page.get_by_role("button", name="Сохранить настройки").click()
     expect(page.get_by_text("Настройки сохранены", exact=True)).to_be_visible()
+    assert core.settings()["prescore_failure"] == "ask"
     assert [s["enabled"] for s in core.settings()["sources"]] == [False, True]
     page.get_by_role("button", name="Parse plus").click()
     expect(page.get_by_role("heading", level=1)).to_have_text("Parse plus")

@@ -24,7 +24,32 @@ def brand_match(brand, host):
     return len(brand) >= 3 and len(labels) >= -index and labels[index].replace("-", "") == brand
 
 
-def _bing(name):
+def local_evidence(db, company):
+    """Use only the active alias group and its own stored vacancy evidence."""
+    from .company_score import domains
+    cid = company["id"]
+    aliases, hosts = set(), set()
+    for row in db.execute("""SELECT id,name,website,checked FROM outreach_companies WHERE id=?
+            OR id IN (SELECT alias FROM company_alias WHERE target=?)""", (cid,cid)):
+        if row["id"] != cid:
+            aliases.add(brand_key(row["name"]))
+        if row["checked"] and row["website"]:
+            hosts.add(urlsplit(row["website"]).hostname.removeprefix("www."))
+    brands = aliases | {brand_key(company["name"])}
+    for item in domains(db, company):
+        if item["shared"]:
+            continue
+        host = urlsplit(item["url"]).hostname.removeprefix("www.")
+        # A recruiter mailbox can belong to a third party. Require a matching label.
+        related = any(brand_match(brand, host) or (len(brand) == 2 and host.startswith(brand + ".")
+                      and host.count(".") == 1) for brand in brands)
+        if any(not e["expired"] and (e["kind"] == "careers" or (related and e["kind"] == "mailbox"))
+               for e in item["evidence"]):
+            hosts.add(host)
+    return aliases, hosts
+
+
+def _bing(name, aliases, hosts):
     response = httpx.get("https://www.bing.com/search",
                          params={"q": f'"{name}" official careers'}, timeout=12)
     if response.status_code != 200:
@@ -45,19 +70,21 @@ def _bing(name):
             brand = brand_key(name)
             title = link.get_text(" ", strip=True)
             evidence = title + " " + (urlsplit(url).hostname or "")
-            if len(brand) < 3 or brand in re.sub(r"[\W_]", "", evidence.casefold()):
+            host = (urlsplit(url).hostname or "").removeprefix("www.")
+            if (len(brand) < 3 or brand in brand_key(evidence) or host in hosts
+                    or any(brand_match(alias, host) for alias in aliases)):
                 yield url
         except ValueError:
             continue
 
 
-def search(company, provider="brave"):
+def search(company, provider="brave", *, aliases=(), hosts=()):
     name = " ".join(company["name"].split())
     if not name or len(name) > 140 or re.search(r"@|://", name):
         raise ValueError("Проверь название компании перед поиском.")
     if provider not in ("bing", "brave"):
         raise ValueError("Unknown search provider")
-    urls = _bing(name) if provider == "bing" else _brave(name)
+    urls = _bing(name, aliases, hosts) if provider == "bing" else _brave(name)
     results = {}
     for url in urls:
         try:
@@ -71,7 +98,8 @@ def search(company, provider="brave"):
             continue
     brand = brand_key(name)
     return [dict(website=root, source=source,
-                 match=brand_match(brand, host))
+                 match=brand_match(brand, host) or host in hosts
+                 or any(brand_match(alias, host) for alias in aliases))
             for host, (root, source) in results.items()]
 
 

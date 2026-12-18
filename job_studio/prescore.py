@@ -24,12 +24,40 @@ def deferral_reason(job, inputs):
     """Return a short explanation only when the bulk draft should be deferred."""
     if TRAINING_TITLE.search(job["title"]):
         return None
-    return scored_deferral(job, score_job(job, inputs))
+    return scored_deferral(job, score_job(job, inputs), inputs)
 
 
-def scored_deferral(job, result):
+def mismatch(job, inputs):
+    """Only explicit contradictions. Do not infer relocation or level from missing data."""
+    title = job["title"].casefold()
+    text = (job.get("description") or "").casefold()
+    profile = inputs.get("cvText", "").casefold()
+    roles = inputs.get("profile", {}).get("target_roles", {}).get("primary", [])
+    targets = " ".join(roles).casefold()
+    senior = r"^(?:senior|staff|principal|lead|sr\.?)\b"
+    if (re.match(senior, title) and re.match(r"^(?:junior|entry[- ]level|student)\b", profile.strip())
+            and not any(re.match(senior, r.casefold()) for r in roles)
+            and not re.search(r"\b(?:or junior|all levels|junior to senior|junior candidates welcome)\b", text)):
+        return "seniority mismatch"
+    if (re.search(r"\b(?:cannot relocate|unable to relocate|no relocation possible)\b", profile)
+            and re.search(r"\b(?:relocation (?:is )?mandatory|must relocate|on[- ]site in another country)\b", text)
+            and not re.search(r"\b(?:remote option|remote possible|fully remote|no relocation required|relocation is optional)\b", text)):
+        return "relocation required"
+    if (re.search(r"\b(?:developer|engineer|programmer)\b", targets)
+            and re.fullmatch(r"(?:payroll|accounting|retail|sales|human resources) (?:manager|clerk|assistant)",title)
+            and not any(term in targets for term in title.split())
+            and not re.search(r"\b(?:python|sql|automation|software|data analysis)\b", text)):
+        return "occupation outside target roles"
+    return None
+
+
+def scored_deferral(job, result, inputs=None):
     if TRAINING_TITLE.search(job["title"]):
         return None
+    if inputs:
+        reason = mismatch(job, inputs)
+        if reason:
+            return reason
     if result["verdict"] == "skip" and not result["signals"]["requirements"]["unknown"]:
         signal = result["signals"]["requirements"]
         return f"{result['score']}/5; {signal['evidence']}"
