@@ -377,7 +377,7 @@ python -m benchmarks.domain_coverage
 python -m benchmarks.list_pages
 ```
 
-The offline workflow check uses a temporary database and a fixed provider. The UI test covers navigation, profile settings, and letter editing. The browser suites exercise local application forms, process cleanup, and recovery after interruptions. M0 runs a synthetic MCP workload with fixed provider responses.
+The offline workflow check uses a temporary database and a fixed provider. The UI test covers navigation, profile settings, and letter editing. The browser suites exercise local application forms, process cleanup, and recovery after interruptions. M0 runs a synthetic MCP workload with fixed provider responses. The [Outreach audit](docs/OUTREACH_TASKS.md#database-and-analytics-d6d7) counts SQL during connection setup and normal requests, then checks analytics against 10,000 synthetic sent messages, replies and interviews.
 
 On pushes and pull requests, GitHub Actions runs Python and MCP tests, rebuilds React, checks that the bundle matches the committed version, and runs the browser suites, M0 and the [Outreach JSON size checks](docs/OUTREACH_TASKS.md#c13-measurements). Open the failed step in the **Actions** tab for details.
 
