@@ -10,11 +10,27 @@ const headings = new Map([
   ["oferujemy", "Benefits"], ["co oferujemy", "Benefits"],
   ["zakres obowiązków", "Responsibilities"], ["twój zakres obowiązków", "Responsibilities"],
 ]);
+// Standalone localized labels only. Keep the prior adapter for offline comparison.
+const localized = new Map();
+for (const [section, labels] of Object.entries({
+  Requirements: ["wymagane doświadczenie", "wymagane umiejętności", "oczekiwane kompetencje",
+    "poszukiwane kompetencje", "wymagania – must have", "szukamy ciebie, jeśli",
+    "czego od ciebie oczekujemy", "czego od was oczekujemy", "wymagania konieczne",
+    "wymagania obowiązkowe", "wymagania techniczne", "here's what you'll need"],
+  "Preferred qualifications": ["mile widziane – nice to have", "dodatkowe atuty",
+    "opcjonalnie", "wymagania dodatkowe", "dodatkowym atutem będą", "atutem będzie"],
+  Benefits: ["co oferujemy w ramach współpracy", "benefity", "co zapewniamy", "co zyskujesz"],
+  Responsibilities: ["zadania", "twoje zadania", "zakres odpowiedzialności", "przykładowe zadania"],
+})) {
+  for (const label of labels) localized.set(label, section);
+}
 const input = JSON.parse(readFileSync(0, "utf8"));
 function score(input) {
   const jdText = input.jdText.split(/\r?\n/).map(line => {
     const heading = line.trim().replace(/^#{1,6}\s+/, "").replace(/[:?]$/, "").trim().toLowerCase();
-    return headings.has(heading) ? headings.get(heading) + ":" : line;
+    const normalized = heading.replace(/\s+[-—–]\s+/g, " – ").replace(/’/g, "'").replace(/\s+/g, " ");
+    const section = headings.get(heading) ?? (!input.legacyHeadings && localized.get(normalized));
+    return section ? section + ":" : line;
   }).join("\n");
   const result = prescore({ ...input, jdText });
   const signals = Object.fromEntries(Object.entries(result.signals).map(([name, signal]) =>

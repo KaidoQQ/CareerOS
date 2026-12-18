@@ -6,7 +6,7 @@ from unittest.mock import Mock, patch
 from benchmarks.prescore_filter import compare, trial
 from job_studio import core
 from job_studio.parse_plus import ParsePlus
-from job_studio.prescore import deferral_reason
+from job_studio.prescore import deferral_reason, scored_deferral
 
 
 class BulkFilterTests(unittest.TestCase):
@@ -18,6 +18,24 @@ class BulkFilterTests(unittest.TestCase):
         self.assertEqual(report["wanted_deferred"], [])
         self.assertEqual(len(report["unwanted_deferred"]), 10)
         self.assertEqual(len(report["unwanted_drafted"]), 0)
+
+    def test_preserve_partial_skills_and_explicit_targets(self):
+        inputs = {"profile": {"target_roles": {"primary": ["Backend Engineer"]}}}
+        job = dict(title="Developer", description="")
+        result = dict(verdict="skip", score=2, signals={
+            "requirements": dict(unknown=False, score=3, evidence="partial"),
+            "domain": dict(score=4, unknown=False)})
+        self.assertIsNone(scored_deferral(job, result, inputs))
+        result["signals"]["requirements"]["score"] = 2
+        job["description"] = "We accept equivalent project experience."
+        self.assertIsNone(scored_deferral(job, result, inputs))
+        job["description"] = "Equivalent project experience is not accepted."
+        self.assertTrue(scored_deferral(job, result, inputs))
+        result["verdict"] = "proceed"
+        job["title"] = "Product Designer"
+        self.assertTrue(scored_deferral(job, result, inputs))
+        inputs["profile"]["target_roles"]["primary"].append("Product Designer")
+        self.assertIsNone(scored_deferral(job, result, inputs))
 
     def test_deferred_job_does_not_consume_quota(self):
         cases = [

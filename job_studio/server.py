@@ -33,11 +33,12 @@ from .core import (
     write_config,
     settings,
 )
-from .endpoint import live_endpoint, read_endpoint
+from .endpoint import live_endpoint, read_endpoint, tool_version
 from .parse_plus import ParsePlus
 
 STATIC = Path(__file__).with_name("static")
 TOKEN = secrets.token_urlsafe(32)
+TOOL_VERSION = tool_version()
 RUNNER = Runner()
 APPLICATIONS = ApplicationRunner()
 BATCHES = batches.Queue(APPLICATIONS)
@@ -362,7 +363,7 @@ def serve():
     url = f"http://127.0.0.1:{server.server_port}"
     DATA.mkdir(parents=True, exist_ok=True)
     endpoint = DATA / "endpoint.json"
-    write_config(endpoint, {"url": url, "token": TOKEN}, private=True)
+    write_config(endpoint, {"url": url, "token": TOKEN, "tools": TOOL_VERSION}, private=True)
     print(url, flush=True)
     if "--no-browser" not in sys.argv:
         webbrowser.open(url + "/#studio=" + TOKEN)
