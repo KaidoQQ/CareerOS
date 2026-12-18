@@ -3,6 +3,8 @@ import json
 import math
 import os
 import statistics
+import sqlite3
+import time
 import tempfile
 import threading
 from collections import Counter
@@ -51,6 +53,46 @@ def failures():
                     restart_before_send="review",lost_response=state())
 
 
+def analytics(folder, size=10_000, repeats=7):
+    """Time report() only. Use existing fixture employers and roll back all mail."""
+    from job_studio import core, outreach_metrics
+
+    if core.DATA.resolve() != folder.resolve():
+        raise RuntimeError("Requires temporary data directory")
+    attempted = 1768435200  # 2026-01-15 UTC
+    result = {}
+    with core.connect() as db:
+        db.execute("BEGIN")
+        db.executemany("""INSERT INTO mail_queue(owner,company,recipient,state,attempted)
+            VALUES(1,?,?,'sent',?)""",
+            ((i, f"fixture{i}@example.org", attempted) for i in range(1, size+1)))
+        db.execute("""INSERT INTO mail_replies(queue_id,message_id,kind,checked)
+            SELECT id,'example-' || id,'reply',? FROM mail_queue WHERE owner=1 AND state='sent'""",
+            (attempted+60,))
+        db.execute("""INSERT INTO outreach_events(owner,company,state,note,created)
+            SELECT owner,company,'interview','',? FROM mail_queue WHERE owner=1 AND state='sent'""",
+            (attempted+120,))
+        for key, owner, day, expected in [
+            ("empty", 1, "2026-01-14", 0), ("full", 1, "2026-01-15", size),
+            ("other_profile", 2, "2026-01-15", 0),
+        ]:
+            body = dict(start=day, end=day, timezone="UTC")
+            samples = []
+            for _ in range(repeats):
+                start = time.perf_counter()
+                report = outreach_metrics.report(db, owner, body)
+                samples.append(1000 * (time.perf_counter() - start))
+                assert report["totals"] == dict(sent=expected, reply=expected, interview=expected,
+                    unknown=0, auto=0, bounce=0, offer=0, rejected=0)
+                assert report["days"] == ({day: dict(sent=size, reply=size)} if expected else {})
+                assert report["rates"]["reply"] == (100 if expected else None)
+            result[key] = dict(totals=report["totals"], samples=repeats,
+                median_ms=round(statistics.median(samples), 2),
+                p95_ms=round(sorted(samples)[math.ceil(.95*repeats)-1], 2))
+        db.rollback()
+    return result
+
+
 def run(folder):
     from job_studio import core, filter_review, outreach, server
     from job_studio.mcp_client import ENTRY
@@ -64,16 +106,33 @@ def run(folder):
         db.executemany("INSERT INTO outreach_events(owner,company,state,note,created) VALUES(?,?,?,'',0)",
                        ((owner,i,state) for owner,state in [(1,"saved"),(2,"skip")] for i in range(1,10001)))
     original=core.connect
+    open_db=sqlite3.connect
     counts=Counter()
     lock=threading.Lock()
+
+    def meter(key):
+        def trace(sql):
+            with lock:
+                counts[key] += 1
+                statement = sql.lstrip().upper()
+                if statement.startswith("CREATE "):
+                    counts["create_statements"] += 1
+                    if not statement.startswith("CREATE TEMP "):
+                        counts["persistent_creates"] += 1
+        return trace
+
+    def traced_connect(path, *args, **kwargs):
+        db = open_db(path, *args, **kwargs)
+        if path == folder / "jobs.sqlite3":
+            with lock:
+                counts["connections"] += 1
+            db.set_trace_callback(meter("sql_on_open"))
+        return db
 
     @contextmanager
     def metered():
         with original() as db:
-            def trace(_):
-                with lock:
-                    counts["sql_after_open"]+=1
-            db.set_trace_callback(trace)
+            db.set_trace_callback(meter("sql_after_open"))
             yield db
 
     class Handler(server.Handler):
@@ -97,6 +156,7 @@ def run(folder):
         return m
 
     with ExitStack() as stack:
+        stack.enter_context(patch.object(sqlite3,"connect",traced_connect))
         stack.enter_context(patch.object(core,"connect",metered))
         service=stack.enter_context(ThreadingHTTPServer(("127.0.0.1",0),Handler))
         (folder/"endpoint.json").write_text(json.dumps(dict(url=f"http://127.0.0.1:{service.server_port}",token=server.TOKEN)))
@@ -106,7 +166,10 @@ def run(folder):
             results=list(pool.map(browse,[1,2]))
     timings=sorted(t for m in results for t in m["latencies"])
     assert len(timings)==42 and counts["http_json_bytes"] and counts["sql_after_open"]
-    print(json.dumps(dict(counts,companies=10000,profiles=2,calls=len(timings),
+    assert counts["connections"] and counts["sql_on_open"]
+    counts.setdefault("persistent_creates", 0)
+    assert counts["persistent_creates"] == 0, "Warm reads should not reinstall the schema"
+    print(json.dumps(dict(counts,analytics=analytics(folder),companies=10000,profiles=2,calls=len(timings),
           median_ms=round(statistics.median(timings),2),p95_ms=round(timings[math.ceil(.95*len(timings))-1],2),
           mcp_json_bytes=sum(m["mcp_bytes"] for m in results),faults=failures()),indent=2))
 
