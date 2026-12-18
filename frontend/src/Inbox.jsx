@@ -106,7 +106,7 @@ export default function Inbox({
         </div>
         <div className="panel detail">
           {job ? (
-            <Detail job={job} {...{ state, edit, setEdit, act, busy, openCv }} />
+            <Detail key={job.id} job={job} {...{ state, edit, setEdit, act, busy, openCv }} />
           ) : (
             <div className="empty">
               <div className="empty-visual">
@@ -123,7 +123,20 @@ export default function Inbox({
 function Detail({ job, state, edit, setEdit, act, busy, openCv }) {
   const draft = edit?.draft ?? job.draft ?? "",
     status = edit?.status ?? job.status;
+  const [generating, setGenerating] = React.useState(false);
+  const [failure, setFailure] = React.useState("");
   const attempt = state.attempt;
+  async function generateLetter() {
+    setGenerating(true);
+    setFailure("");
+    try {
+      await post("job/generate", {id:job.id, revision:job.revision, owner:state.search.owner});
+      setEdit(null);
+    } catch (e) {
+      setFailure(e.status===404 ? "Обнови сервер Job Studio через батник." : e.message);
+      throw e;
+    } finally { setGenerating(false); }
+  }
   const change = (values) => setEdit({ draft, status, revision: edit?.revision ?? job.revision, ...values });
   const save = async () => {
     await post("job", { id: job.id, draft, status, revision: edit?.revision ?? job.revision });
@@ -151,18 +164,28 @@ function Detail({ job, state, edit, setEdit, act, busy, openCv }) {
         Версия на сервере изменилась. Скопируй черновик, если хочешь сохранить свой текст.
         <Button onClick={() => setEdit(null)}>Загрузить сохранённое письмо</Button>
       </div>}
+      <div className="actions" style={{margin:"18px 0 10px"}}>
+        <strong>Сопроводительное письмо</strong>
+        {!job.draft && job.status==="new" && !draft.trim() && status===job.status && (!edit || edit.revision===job.revision) &&
+          <Button icon="file" className="primary" disabled={busy}
+            onClick={()=>act(generateLetter,"Черновик сохранён. Проверь письмо перед откликом.")}>
+            {generating ? "Генерирую…" : "Сгенерировать письмо"}
+          </Button>}
+      </div>
+      {failure && <p role="alert">{failure}</p>}
       <textarea
+        placeholder="Введите письмо вручную или создайте его с AI"
         aria-label="Черновик письма"
         value={draft}
         disabled={busy}
-        onChange={(e) => change({ draft: e.target.value })}
+        onChange={(e) => { setFailure(""); change({ draft: e.target.value }); }}
       />
       <div className="actions">
         <Button
           icon="send"
           className="primary"
           disabled={
-            busy ||
+            busy || !draft.trim() ||
             (attempt && !["failed","cancelled"].includes(attempt.state)) ||
             state.application.running ||
             job.status === "applied" ||

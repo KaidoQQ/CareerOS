@@ -161,6 +161,31 @@ def put_many(jobs, stop=None):
     return vacancy_store.put_many(connect, jobs, stop)
 
 
+def generate_one(job_id, revision, owner):
+    """Prepare a single draft without starting collection or applying."""
+    if type(owner) is not int or owner != 1 or type(revision) is not int or not isinstance(job_id, str):
+        raise ValueError("Выбери вакансию основного профиля.")
+    with connect() as db:
+        row = vacancy_store.draft_candidate(db, job_id)
+        if not row or row["revision"] != revision:
+            raise ValueError("Обнови вакансию. Для генерации нужна новая активная позиция без письма и без паузы после ошибки.")
+        job = dict(row)
+    cfg = settings()
+    if not cfg["profile"].strip():
+        raise ValueError("Добавь подтверждённый опыт в настройках профиля.")
+    try:
+        draft = generate(job, cfg).strip()
+    except Exception as exc:
+        raise ValueError("Не удалось создать письмо. Проверь описание вакансии и настройки AI или введи текст вручную.") from exc
+    if not draft:
+        raise ValueError("AI вернул пустое письмо. Попробуй ещё раз.")
+    with connect() as db:
+        if not vacancy_store.save_generated_draft(db, job_id, draft, job["revision"]):
+            raise ValueError("Вакансия изменилась во время генерации. Обнови карточку.")
+        saved = db.execute("SELECT revision FROM jobs WHERE id=?", (job_id,)).fetchone()
+    return dict(draft=draft, revision=saved["revision"], status="draft")
+
+
 def generate(job, cfg):
     with telemetry.operation("prepare", job.get("id", "")):
         return _generate(job, cfg)
