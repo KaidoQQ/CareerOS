@@ -23,6 +23,7 @@ from .applications import (
 from .core import (
     DATA,
     NEWEST_ORDER,
+    generate_one,
     Runner,
     connect,
     detail,
@@ -316,6 +317,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply({"error": "A run is already active"}, 409)
             elif self.path == "/api/stop":
                 RUNNER.stop.set()
+            elif self.path == "/api/job/generate":
+                return self.reply(generate_one(value.get("id"), value.get("revision"), value.get("owner")))
             elif self.path == "/api/job":
                 return self.reply(workspace_api.save_letter(
                     value["id"], value.get("draft", workspace_api.UNCHANGED), value.get("status"), value.get("revision")

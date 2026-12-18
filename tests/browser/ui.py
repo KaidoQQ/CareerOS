@@ -166,9 +166,27 @@ def check_workspace(page, url, token, core):
     page.get_by_role("button", name="Вакансии", exact=True).click()
     page.get_by_role("button", name="Python Engineer", exact=False).click()
     expect(page.get_by_role("heading", name="Предварительная оценка", exact=False)).to_be_visible()
-    expect(page.get_by_role("button", name="Откликнуться", exact=True)).to_be_enabled()
+    apply = page.get_by_role("button", name="Откликнуться", exact=True)
+    expect(apply).to_be_disabled()
+    generate = page.get_by_role("button", name="Сгенерировать письмо", exact=True)
+    page.route("**/api/job/generate", lambda route: route.fulfill(status=400,json={"error":"Fixture error"}))
+    generate.click()
+    expect(page.locator(".detail [role=alert]")).to_contain_text("Fixture error")
+    page.unroute("**/api/job/generate")
+    expect(apply).to_be_disabled()
     letter = page.get_by_label("Черновик письма")
+    def fixture_letter(route):
+        args = route.request.post_data_json
+        with patch.object(core, "complete_prompt", return_value="Generated fixture"):
+            result = core.generate_one(args["id"], args["revision"], args["owner"])
+        route.fulfill(json=result)
+    page.route("**/api/job/generate", fixture_letter)
+    generate.click()
+    expect(letter).to_have_value("Generated fixture", timeout=10000)
+    expect(apply).to_be_enabled()
+    page.unroute("**/api/job/generate")
     letter.fill("First draft")
+    expect(apply).to_be_enabled()
     with page.expect_response(lambda response: "/api/ui/activity" in response.url):
         page.get_by_role("button", name="Активность", exact=True).click()
     page.get_by_role("button", name="Вакансии", exact=True).click()
