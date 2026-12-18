@@ -130,6 +130,11 @@ function Company({ data, owner, update, open, internships, sender, refresh }) {
 export default function Outreach({ owner, switchProfile, open, view, navigate }) {
   const [mail,setMail] = useState({address:"",items:[],loading:true});
   const tab = ["review","sent","gmail","stats","csv"].includes(view) ? view : "companies";
+  const [historyView,setHistoryView] = useState({version:0});
+  function openLetters(start,end,state) {
+    setHistoryView(old=>({version:old.version+1,start,end,state}));
+    navigate("sent");
+  }
   const [mailEpoch,setMailEpoch] = useState(0);
   const refresh = () => setMailEpoch(v=>v+1);
   const [order,setOrder] = useState("name");
@@ -200,9 +205,9 @@ export default function Outreach({ owner, switchProfile, open, view, navigate })
       {message && <p role="status">{message}</p>}
       {error && <p role="alert">{error} <Button onClick={update}>Повторить загрузку</Button></p>}
     </section>
-    {tab==="stats" && <Analytics owner={owner}/>}
+    {tab==="stats" && <Analytics owner={owner} openLetters={openLetters}/>}
     {tab==="csv" && <ImportCSV owner={owner} update={update}/>}
-    <MailQueue {...{tab,navigate,owner,mail,setMail,refresh,update}} epoch={mailEpoch} />
+    <MailQueue key={historyView.version} {...{tab,navigate,owner,mail,setMail,refresh,update,historyView}} epoch={mailEpoch} />
     <div hidden={tab!=="companies"} className="directory-grid">
       <section>
         {list?.items.map(c => <Button className="company-row" aria-pressed={id===c.id} key={c.id} onClick={()=>{setId(c.id);update();}}>

@@ -183,7 +183,7 @@ def drain():
             recover()
 
 
-def status(db, owner):
+def status(db, owner, *, active_only=False):
     user = account(db, owner)
     rows = db.execute("""SELECT q.id,q.recipient,q.sender,q.subject,q.state,q.result,q.attempted,c.name,cv.filename,cv.digest,cv.size,
         r.thread_id IS NOT NULL AS has_thread,
@@ -194,8 +194,8 @@ def status(db, owner):
         JOIN outreach_companies c ON q.company=c.id WHERE q.owner=?
         AND (q.state IN ('review','queued','sending','unknown') OR q.id IN (
             SELECT id FROM mail_queue WHERE owner=? AND state NOT IN ('review','queued','sending','unknown')
-            ORDER BY id DESC LIMIT 50))
-        ORDER BY q.state IN ('review','queued','sending','unknown') DESC,q.id DESC""", (owner,owner))
+            ORDER BY id DESC LIMIT ?))
+        ORDER BY q.state IN ('review','queued','sending','unknown') DESC,q.id DESC""", (owner,owner,0 if active_only else 50))
     metadata = bool(user and db.execute("SELECT 1 FROM gmail_metadata_access WHERE vault=?",
                                         (user["vault"],)).fetchone())
     items = [dict(r) for r in rows]
@@ -236,7 +236,11 @@ def handle(action, value, port):
                 raise ValueError("Нет вложения")
             return {"data": base64.b64encode(cv["content"]).decode()}
         if action == "status":
-            return status(db, owner)
+            result = status(db, owner, active_only="history" in value)
+            if "history" in value:
+                from .mail_history import page
+                result["history"] = page(db, owner, value["history"])
+            return result
         if action in ("disconnect", "revoke"):
             mail_accounts.disconnect(owner, action == "revoke")
         elif action == "stage":
