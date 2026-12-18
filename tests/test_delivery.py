@@ -247,6 +247,24 @@ class DeliveryTests(unittest.TestCase):
         self.assertIn(mail_accounts.METADATA, params["scope"][0].split())
         self.assertNotIn("gmail.readonly",params["scope"][0])
 
+    def test_reply_preserves_hiring_stage(self):
+        self.queue()
+        with core.connect() as db:
+            db.execute("UPDATE mail_queue SET state='sent'")
+            db.execute("INSERT INTO gmail_receipts VALUES(1,'out','thread',0)")
+            db.execute("INSERT INTO gmail_metadata_access VALUES('key')")
+        messages = [{"id": "out"}]
+        self.get.side_effect = None
+        self.get.return_value = Mock(status_code=200, json=lambda: dict(id="thread", messages=messages))
+        with patch.object(mail_accounts, "access", return_value="token"):
+            for stage in ("interview", "offer", "rejected"):
+                item = outreach.handle("list", dict(owner=1))["items"][0]
+                outreach.handle("record", dict(owner=1, id=1, revision=item["revision"], state=stage))
+                messages.append(dict(id=stage, payload=dict(headers=[dict(name="From", value=self.recipient)])))
+                self.assertEqual(self.call("replies", id=1)["added"], 1)
+                self.assertEqual(self.call("replies", id=1)["added"], 0)
+                self.assertEqual(outreach.handle("list", dict(owner=1, state=stage))["total"], 1)
+
     def test_reply_sync(self):
         self.queue()
         with core.connect() as db:

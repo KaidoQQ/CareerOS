@@ -46,6 +46,53 @@ class OutreachCycle(unittest.TestCase):
         self.assertIsNone(draft["evidence"]["job_id"])
         self.assertNotIn("your posting",draft["body"])
 
+    def replace_import(self, batch):
+        self.call("undo", batch=batch, confirmed=True)
+        self.csv = "name,website\nDelta,\n"
+        self.preview = self.call("preview", csv=self.csv)
+        self.commit()
+
+    def test_scan_cannot_write_into_replacement(self):
+        batch = self.commit()["batch"]
+
+        def delayed(*_):
+            self.replace_import(batch)
+            return [{"email": "hr@acme.example"}]
+
+        with patch("job_studio.company_sites.scan", delayed), self.assertRaises(ValueError):
+            outreach.handle("scan", dict(owner=1, id=1, website="https://acme.example"))
+        item = outreach.handle("list", dict(owner=1))["items"][0]
+        self.assertEqual((item["name"], item["website"], item["contacts"]), ("Delta", "", 0))
+
+    def test_upgrade_preserves_legacy_cards_and_retires_ids(self):
+        batch = self.commit()["batch"]
+        with core.connect() as db:
+            db.execute("ALTER TABLE outreach_companies RENAME TO original")
+            db.execute(outreach.COMPANIES.replace(" AUTOINCREMENT", ""))
+            db.execute("INSERT INTO outreach_companies SELECT * FROM original")
+            db.execute("DROP TABLE original")
+        self.assertEqual(outreach.handle("detail", dict(owner=1, id=1))["name"], "Acme")
+        self.replace_import(batch)
+        self.assertGreater(outreach.handle("list", dict(owner=1))["items"][0]["id"], 2)
+
+    def test_stale_record_after_undo(self):
+        self.replace_import(self.commit()["batch"])
+        with self.assertRaises(ValueError):
+            outreach.handle("record", dict(owner=1, id=1, revision=0, state="saved", note="Acme"))
+        self.assertEqual(outreach.handle("list", dict(owner=1))["items"][0]["state"], "new")
+
+    def test_merged_metrics_follow_current_identity(self):
+        self.commit()
+        with core.connect() as db:
+            db.execute("INSERT INTO mail_queue(owner,company,state,attempted) VALUES(1,2,'sent',1704067200)")
+        change = dict(owner=1, id=1, other=2, name="Beta", confirmed=True)
+        dates = dict(owner=1, start="2024-01-01", end="2024-01-01")
+        outreach.handle("identity", dict(change, operation="merge"))
+        outreach.handle("record", dict(owner=1, id=1, revision=0, state="offer"))
+        self.assertEqual(outreach.handle("metrics", dates)["totals"]["offer"], 1)
+        outreach.handle("identity", dict(change, operation="unmerge"))
+        self.assertEqual(outreach.handle("metrics", dates)["totals"]["offer"], 0)
+
     def test_bad_csv(self):
         for text in ("name,website\n","bad","name,website\n=1,","name,website\nA,B,C",
                      "name,website\nA,http://localhost","name,website\nA,https://a.example\nA,https://b.example",
