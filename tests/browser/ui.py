@@ -153,11 +153,18 @@ def check_mail_review(page):
 
 def check_workspace(page, url, token, core):
     page.goto(url + "/#studio=" + token, wait_until="domcontentloaded")
+    sidebar = page.locator(".shell > aside")
+    initial_bounds = sidebar.bounding_box()
+    assert initial_bounds["width"] == 220
     page.locator('[data-page="overview"]').click()
     expect(page.locator(".metrics strong").first).to_have_text("1")
     expect(page.locator(".bars > div")).to_have_count(7)
+    assert sidebar.bounding_box() == initial_bounds
+    page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
+    assert sidebar.bounding_box() == initial_bounds
     page.locator('[data-page="pipeline"]').click()
     expect(page.locator(".pipeline button").first).to_contain_text("Python Engineer")
+    assert sidebar.bounding_box() == initial_bounds
     page.locator('[data-page="discovery"]').click()
     expect(page.locator(".discovery article h2")).to_have_text("Python Engineer")
     signals = page.locator(".discovery details")

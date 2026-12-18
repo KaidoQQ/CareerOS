@@ -129,14 +129,13 @@ a {
   overflow: hidden;
 }
 .shell {
-  max-width: 1120px;
+  max-width: 1540px;
   margin: auto;
   padding: 32px 24px 80px;
   display: grid;
   grid-template-columns: 220px minmax(0, 1fr);
   gap: 16px;
 }
-.view-inbox, .view-outreach, .view-settings { max-width: 1540px; }
 aside {
   padding: 16px;
   background: var(--panel);
@@ -847,7 +846,19 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 14px 0; }
 .poster { min-height: 290px; display: flex; flex-direction: column; justify-content: space-between; }
 .poster h2 { font-size: 29px; line-height: 1.15; }
 @media (min-width: 901px) {
-  .view-about, .view-pipeline, .view-discovery { max-width: 1356px; }
+  html { scrollbar-gutter: stable; }
+  .shell { padding-bottom: 24px; }
+  .shell > aside {
+    position: sticky;
+    top: 32px;
+    align-self: start;
+    height: calc(100dvh - 64px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .shell > main { width: 100%; max-width: 836px; }
+  :is(.view-about, .view-pipeline, .view-discovery) > main { max-width: 1072px; }
+  :is(.view-inbox, .view-outreach, .view-settings) > main { max-width: none; }
 }
 @media (max-width: 700px) {
   .hero { padding: 25px; }
