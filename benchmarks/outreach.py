@@ -42,7 +42,7 @@ def seed():
 
 def benchmark(folder):
     from job_studio import core, server
-    from job_studio.mcp_client import ENTRY, OUTREACH
+    from job_studio.mcp_client import ENTRY, TOOLS
 
     if core.DATA.resolve() != folder.resolve():
         raise RuntimeError("Run as a separate module with isolated data")
@@ -74,7 +74,7 @@ def benchmark(folder):
                 old_page = call(old, "full_queue", "outreach_queue_status")
             with Client(metrics, args=[str(ENTRY)]) as current:
                 names = {t["name"] for t in current.send("tools/list", {})["tools"]}
-                assert OUTREACH <= names, OUTREACH - names
+                assert TOOLS <= names, TOOLS - names
                 page = call(current, "summary", "outreach_queue_status")
                 detail = call(current, "diagnostics", "outreach_diagnostics", queue_id=1)
                 companies = call(current, "directory", "list_companies", limit=10)

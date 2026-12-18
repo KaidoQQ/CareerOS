@@ -212,6 +212,34 @@ def control_application_batch(operation: str, action: str) -> dict:
 
 
 @mcp.tool()
+def collection_schedule(owner: StrictInt, operation: Literal["status", "set", "disable"] = "status",
+                        at: str = "", zone: str = "Europe/Warsaw", days: list[StrictInt] | None = None,
+                        confirmed: StrictBool = False) -> dict:
+    """Manage a profile's recurring search while Studio runs. No drafts or submissions.
+    Set requires HH:MM and ISO weekdays (1 Mon to 7 Sun). Confirm set/disable only at user request.
+    due/last_slot are Unix seconds. Disable does not cancel an ongoing collection.
+    """
+    return request("/api/schedule", dict(owner=owner, operation=operation, at=at, zone=zone,
+                                         days=days, confirmed=confirmed))
+
+
+@mcp.tool()
+def company_import(owner: StrictInt, operation: Literal["preview", "page", "commit", "history", "undo"],
+                   source: Literal["arbeitnow", "json", "jsonld", "csv"] = "json", text: str = "",
+                   query: str = "", remote: StrictBool = False, page: StrictInt = 1,
+                   preview: str = "", offset: StrictInt = 0, batch: StrictInt = 0,
+                   authorized: StrictBool = False, confirmed: StrictBool = False) -> dict:
+    """Preview untrusted employer names from Arbeitnow (requires authorized) or local text.
+    JSON array of {name,website}, JSON-LD JobPosting/Organization or CSV name,website.
+    Page by preview token and offset. Commit by preview token or undo by batch only after
+    explicit user confirmation. Shared company directory, no contact scans or mail.
+    """
+    return request("/api/outreach/import", dict(owner=owner, operation=operation, source=source,
+        text=text, query=query, remote=remote, page=page, preview=preview, offset=offset,
+        batch=batch, authorized=authorized, confirmed=confirmed), timeout=30)
+
+
+@mcp.tool()
 def discover_companies(owner: StrictInt) -> dict:
     """Import employers from local vacancies into the shared directory. No web requests or mail."""
     return request("/api/outreach/discover", {"owner": owner}, timeout=60)

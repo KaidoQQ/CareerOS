@@ -53,7 +53,7 @@ Run `python -m benchmarks.outreach`. The fixture starts a temporary loopback ser
 | One letter diagnostic | 1,280 | 1,572 |
 | Ten company summaries | 1,325 | 2,369 |
 
-CI checks matching queue IDs, omitted private fields, all 14 Outreach tools and more than 50% fewer bytes at each boundary for this fixture. Actual savings depend on draft length and how many diagnostics are opened. C11 adds a separate aggregate call.
+CI checks matching queue IDs, omitted private fields, all registered Outreach CLI tools and the schedule tool and more than 50% fewer bytes at each boundary for this fixture. Actual savings depend on draft length and how many diagnostics are opened. C11 adds a separate aggregate call.
 
 ## Analytics and imports
 
@@ -79,6 +79,19 @@ CI checks matching queue IDs, omitted private fields, all 14 Outreach tools and 
 | C11 Analytics | done | C9, C10 | outreach_metrics.py | Per-profile rates and date range. Cover duplicate notifications, zero denominators and timezone boundaries. |
 | C13 Extended MCP | done | C7–C10 | mcp_server.py, outreach_api.py, mcp_client.py, benchmarks/outreach.py | Paged company and queue summaries, separate diagnostics, pinned PDF, opt-in external calls and byte regression tests. |
 | C14 Audit | done | C9–C13 | benchmarks/, tests/ | Offline 10k directory, parallel profiles, restart and network failure. Report median, p95, SQL count, HTTP/MCP bytes and duplicate sends. |
+| C19 Scheduled collection | done (API, MCP, CLI) | Profiles, Runner | schedule.py | Persist local slots and share the manual runner lock. Never draft or apply. |
+| C22 Company sources | done (API, MCP, CLI) | C12 | company_sources/imports.py | Preview, confirm and undo typed batches from Arbeitnow, JSON, JSON-LD and CSV. |
+
+## Schedule and company imports
+
+Both POST routes use the existing Studio token and require a positive integer `owner`. Use the selected profile ID. The local installation still trusts its operator. See [examples](../README.md#scheduled-collection-and-company-imports).
+
+**C19** — `/api/schedule` and MCP `collection_schedule`. Read with `operation=status`. Set with `operation=set`, `at` (HH:MM), `days` (unique ISO weekdays), `zone` (IANA) and `confirmed=true`. Disable with `operation=disable` and explicit confirmation. Display `due` and `last_slot` as Unix seconds, `outcome` (running, done, partial, stopped, failed, interrupted or missed), `added` and `hold`. Missing outcome means no previous run. A restore hold suppresses scheduled collection. The slot is advanced before any source reads. An interrupted slot is never replayed. A busy runner leaves the next slot pending for up to one hour.
+
+**C22** — `/api/outreach/import` and MCP `company_import`. Use `operation=preview` and the selected source. For local inputs send UTF-8 `text`. For Arbeitnow send `authorized=true`, optional `page` (1–100), `query` (local title substring) and `remote` (true restricts to remote jobs). No external requests for local imports. Show `total`, `items` and `next_offset`. Request more with `operation=page`, `preview` and `offset`. A zero-result preview has no token. Confirm with `operation=commit`, `preview` and `confirmed=true`. Use `operation=history` with `offset` for batches and `operation=undo` with `batch` and `confirmed=true` to remove source links. Keep existing company activity and verified contacts.
+
+- [x] Run `python -m unittest tests.test_schedule_imports` for isolated HTTP, schedule, DST, failure and import fixtures.
+- [ ] Frontend owner — wire both contracts into the redesign. Keep schedule changes, live feed access and import confirmation explicit. Render employer data as untrusted text.
 
 ## Definition of done
 

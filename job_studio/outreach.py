@@ -184,6 +184,13 @@ def handle(action, body, *, compact=False):
     internships = body.get("internships", False)
     if type(internships) is not bool or type(body.get("ranked", False)) is not bool:
         raise ValueError("Invalid ranking options")
+    if action == "import":
+        from .company_sources import imports
+        with core.connect() as db:
+            install(db, owner)
+            if body.get("operation") != "preview":
+                return imports.apply(db, owner, body)
+        return imports.preview(owner, body)
     with core.connect() as db:
         install(db, owner)
         if action == "metrics":

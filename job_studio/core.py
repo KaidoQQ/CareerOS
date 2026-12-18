@@ -294,12 +294,25 @@ class Runner:
         self.state["message"] = message
         self.state["events"] = (self.state["events"] + [message])[-80:]
 
-    def start(self, drafts=True, search_profile=None):
+    def reserve(self):
         if not self.lock.acquire(blocking=False):
             return False
         self.stop.clear()
         self.state["running"] = True
-        threading.Thread(target=self.run, args=(drafts, search_profile), daemon=True).start()
+        return True
+
+    def release(self):
+        self.state["running"] = False
+        self.lock.release()
+
+    def start(self, drafts=True, search_profile=None):
+        if not self.reserve():
+            return False
+        try:
+            threading.Thread(target=self.run, args=(drafts, search_profile), daemon=True).start()
+        except Exception:
+            self.release()
+            raise
         return True
 
     def draft_new(self, cfg, search_profile=None):
@@ -508,11 +521,12 @@ class Runner:
                     self.draft_new(cfg)
                 else:
                     self.draft_new(cfg, search_profile=search_profile)
-            self.log(
-                "Stopped" if self.stop.is_set() else "Частично выполнено" if self.state["partial"] else "Run complete — review your drafts"
-            )
+            outcome = "stopped" if self.stop.is_set() else "partial" if self.state["partial"] else "done"
+            self.log({"stopped": "Stopped", "partial": "Частично выполнено",
+                      "done": "Run complete — review your drafts" if drafts else "Поиск завершён"}[outcome])
+            return outcome, sum(item["added"] for item in self.state["sources"])
         except Exception as exc:
             self.log("Collection failed: " + type(exc).__name__)
+            return "failed", sum(item["added"] for item in self.state["sources"])
         finally:
-            self.state["running"] = False
-            self.lock.release()
+            self.release()
