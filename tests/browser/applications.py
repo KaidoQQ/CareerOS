@@ -258,6 +258,25 @@ class ApplicationBrowserTests(unittest.TestCase):
         self.assertIn("HTTP 413", self.runner.state["message"])
         self.assertEqual(self.posts, 0)
 
+    def test_late_cv_rejection_prevents_submit(self):
+        self.form = self.form.replace("type=file",
+            """type=file onchange="setTimeout(()=>fetch('/attachments',{method:'POST',body:this.files[0]}),1800)" """)
+        self.start()
+        self.finish()
+        self.assertEqual(self.posts, 0)
+        self.assertIn("HTTP 413", self.runner.state["message"])
+
+    def test_cv_cleared_between_fill_and_submit(self):
+        def clear_selection(page):
+            page.locator("input[type=file]").set_input_files([])
+            return False
+
+        with patch.object(apps, "is_success", clear_selection):
+            self.start()
+            self.finish()
+        self.assertEqual(self.posts, 0)
+        self.assertIn("CV upload rejected", self.runner.state["message"])
+
     def test_upload_service_rejects_file(self):
         self.form = self.form.replace("type=file",
             """type=file onchange="fetch('/attachments', {method:'POST', body:this.files[0]})" """)

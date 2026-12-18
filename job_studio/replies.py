@@ -63,6 +63,12 @@ def check(owner, key, *, include_outcomes=False):
         added = 0
         with core.connect() as db:
             db.execute("BEGIN IMMEDIATE")
+            # A thread can belong to an alias. Keep the current hiring decision
+            # while still recording every new message in mail_replies.
+            latest = db.execute("""SELECT state FROM directory_events WHERE owner=?
+                AND company=coalesce((SELECT target FROM company_alias WHERE alias=?),?)
+                ORDER BY id DESC LIMIT 1""", (owner, row["company"], row["company"])).fetchone()
+            protected = latest and latest[0] in ("interview", "offer", "rejected", "skip")
             for msg in messages[start + 1:]:
                 kind = classify(msg, row["address"])
                 if not kind or not msg.get("id"):
@@ -70,7 +76,7 @@ def check(owner, key, *, include_outcomes=False):
                 new = db.execute("INSERT OR IGNORE INTO mail_replies VALUES(?,?,?,?)",
                                  (key, msg["id"], kind, time.time())).rowcount
                 added += new
-                if new and kind == "reply":
+                if new and kind == "reply" and not protected:
                     db.execute("""INSERT INTO outreach_events(owner,company,state,note,created)
                         VALUES(?,?,'replied',?,?)""", (owner, row["company"], f"Gmail · #{key}", time.time()))
             result = {"added": added}

@@ -106,3 +106,12 @@ Run `python -m unittest tests.test_outreach_cycle` for cohort boundaries across 
 **C14** Run `python -m benchmarks.outreach_audit` from the repository root. CI uses a temporary SQLite directory with 10,000 employers, 20,000 distinct profile events and two simultaneous stdio clients. Each client reads 20 pages at different offsets and one analytics summary. The fixture checks every returned status. Timings cover tool round trips, excluding startup. HTTP and MCP metrics follow C13. SQL counts cover traced statements after each connection opens, excluding connection setup. No statement text is logged.
 
 The final local run of 42 calls measured 30.69 ms median and 42.24 ms p95 (nearest rank), 1,666 traced SQL statements, 110,679 HTTP JSON bytes and 188,703 MCP JSON bytes. Re-measure on the target machine. The separate fault scenario runs startup recovery against persisted queue states, then two delivery workers compete for one approved item. A simulated timeout after one mock POST leaves the state unknown. Recovery never replays it. Duplicate POSTs were zero. This exercises the recovery routine, not an actual operating-system crash or live Gmail.
+
+## Stabilization D1–D5
+
+- D1 and D3. On first directory access, SQLite upgrades the company table under a write lock, retaining existing IDs and card fields. CSV undo retires IDs. A scan must still match the original identity and check timestamp. Record operations lock before reading the card.
+- D2. Run `python -m tests.browser.applications` with intercepted requests. A delayed upload rejection or cleared file must prevent the final POST. The upload monitor allows 2.5 seconds for deferred starts and checks the field again before Next or Submit. This cannot guarantee detection of an arbitrary future upload.
+- D4. Each sent letter uses the current company and its aliases for subsequent hiring events in the same profile. Unmerge restores attribution by original ID. No event or receipt is rewritten.
+- D5. A new human reply still contributes to mail outcomes. When the current directory state is interview, offer, rejected or skip, the check leaves that state intact and omits the automatic replied transition.
+
+Run `python -m unittest tests.test_outreach_cycle tests.test_delivery` for migration, stale scans and edits, reversible reporting and Gmail deduplication.

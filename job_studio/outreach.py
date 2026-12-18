@@ -6,12 +6,13 @@ import unicodedata
 from . import company_sources, outreach_metrics, company_identity, delivery, domain_search, company_score, company_sites, core, filter_review, outreach_drafts
 
 STATES = ("new", "saved", "contacted", "replied", "interview", "offer", "rejected", "skip")
+COMPANIES = """CREATE TABLE IF NOT EXISTS outreach_companies(
+        id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, identity TEXT NOT NULL UNIQUE,
+        website TEXT NOT NULL DEFAULT '', contacts TEXT NOT NULL DEFAULT '[]', checked REAL)"""
 SCHEMA = (
     *company_sources.SCHEMA, *company_identity.SCHEMA, *delivery.SCHEMA, outreach_drafts.SCHEMA,
     "CREATE INDEX IF NOT EXISTS outreach_versions ON outreach_drafts(owner,company,revision DESC)",
-    """CREATE TABLE IF NOT EXISTS outreach_companies(
-        id INTEGER PRIMARY KEY, name TEXT NOT NULL, identity TEXT NOT NULL UNIQUE,
-        website TEXT NOT NULL DEFAULT '', contacts TEXT NOT NULL DEFAULT '[]', checked REAL)""",
+    COMPANIES,
     """CREATE TABLE IF NOT EXISTS outreach_sources(
         job_id TEXT PRIMARY KEY, company INTEGER NOT NULL, candidate TEXT, applied INTEGER NOT NULL)""",
     "CREATE INDEX IF NOT EXISTS outreach_source_company ON outreach_sources(company)",
@@ -32,6 +33,20 @@ def install(db, owner):
         "SELECT 1 FROM review_profiles WHERE id=?", (owner,)
     ).fetchone():
         raise ValueError("Unknown profile")
+    # Older databases recycled the highest company ID after CSV undo.
+    def legacy():
+        row = db.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='outreach_companies'").fetchone()
+        return row and "AUTOINCREMENT" not in row[0].upper()
+
+    if legacy():
+        db.execute("BEGIN IMMEDIATE")
+        if legacy():
+            db.execute("ALTER TABLE outreach_companies RENAME TO outreach_companies_legacy")
+            db.execute(COMPANIES)
+            db.execute("""INSERT INTO outreach_companies(id,name,identity,website,contacts,checked)
+                SELECT id,name,identity,website,contacts,checked FROM outreach_companies_legacy""")
+            db.execute("DROP TABLE outreach_companies_legacy")
+        db.commit()
     for statement in SCHEMA:
         db.execute(statement)
 
@@ -152,6 +167,8 @@ def handle(action, body, *, compact=False):
             return listing(db, owner, body, compact=compact)
         if type(cid) is not int or not 0 < cid < 2**63:
             raise ValueError("Invalid company")
+        if action == "record":
+            db.execute("BEGIN IMMEDIATE")
         company = db.execute("SELECT * FROM outreach_companies WHERE id=?", (cid,)).fetchone()
         if not company:
             raise ValueError("Unknown company")
@@ -173,7 +190,6 @@ def handle(action, body, *, compact=False):
             state, note = body.get("state"), body.get("note", "")
             if state not in STATES or not isinstance(note, str) or len(note) > 2000:
                 raise ValueError("Invalid status or note")
-            db.execute("BEGIN IMMEDIATE")
             last = db.execute("SELECT max(id) FROM directory_events WHERE owner=? AND company=?",
                               (owner, cid)).fetchone()[0] or 0
             if type(body.get("revision")) is not int or body["revision"] != last:
@@ -206,6 +222,8 @@ def handle(action, body, *, compact=False):
     contacts = company_sites.scan(start, postings)
     with core.connect() as db:
         if not db.execute("""UPDATE outreach_companies SET website=?,contacts=?,checked=?
-            WHERE id=? AND checked IS ?""", (root, json.dumps(contacts), time.time(), cid, company["checked"])).rowcount:
+            WHERE id=? AND checked IS ? AND identity=?
+            AND NOT EXISTS(SELECT 1 FROM company_alias WHERE alias=?)""",
+            (root, json.dumps(contacts), time.time(), cid, company["checked"], company["identity"], cid)).rowcount:
             raise ValueError("Company changed. Reload before scanning.")
         return dict(website=root, contacts=contacts)
