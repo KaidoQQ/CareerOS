@@ -104,7 +104,7 @@ function Company({ data, owner, update, open, internships, sender, refresh }) {
     <Button disabled={busy} onClick={()=>window.confirm("Найти сайты через Brave Search по названию «"+data.name+"»? Запрос расходует квоту API.") && save("search-domains",{})}>Искать сайты через Brave</Button>
     {results !== null && <div>
       <p className="muted">Найдено {results.length}. Ссылки видны только в этой карточке. Проверь сайт самостоятельно перед вводом адреса.</p>
-      {results.map(item=><p key={item.website}><a target="_blank" rel="noreferrer" href={item.source}>{item.website} ↗</a> · {item.match ? "Название совпадает с доменом" : "Проверь принадлежность сайта"}</p>)}
+      {results.map(item=><p key={item.website}><a target="_blank" rel="noreferrer" href={item.source}>{item.website} ↗</a> · {item.match ? "Есть совпадение с названием или источниками" : "Проверь принадлежность сайта"}</p>)}
       <Button onClick={()=>setResults(null)}>Закрыть результаты</Button>
     </div>}
     <p className="muted">Обновление заменит адреса во всех профилях.</p>

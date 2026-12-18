@@ -193,10 +193,12 @@ def handle(action, body, *, compact=False):
             root = company_sites.site(start)
             postings = [r[0] for r in db.execute("""SELECT j.url FROM directory_sources s
                 JOIN jobs j ON s.job_id=j.id WHERE s.company=? ORDER BY j.created DESC LIMIT 20""", (cid,))]
-        elif action not in ("draft", "analysis", "search-domains"):
+        elif action == "search-domains":
+            aliases, hosts = domain_search.local_evidence(db, company)
+        elif action not in ("draft", "analysis"):
             raise ValueError("Unknown directory action")
     if action == "search-domains":
-        return {"external": domain_search.search(company, body.get("provider", "brave"))}
+        return {"external": domain_search.search(company, body.get("provider", "brave"), aliases=aliases, hosts=hosts)}
     if action == "draft":
         return outreach_drafts.prepare(owner, company, body)
     if action == "analysis":

@@ -194,6 +194,7 @@ def status(run, application, parse_plus):
     )
     return {
         "run": {"running": run["running"], "message": run["message"][:240],
+                **({"filter_request": request} if (request := run.get("filter_request")) else {}),
                 "partial": run.get("partial", False), "sources": run.get("sources", [])[:20]},
         "application": app,
         "recovery": recovery,

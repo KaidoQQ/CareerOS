@@ -16,8 +16,8 @@ class BulkFilterTests(unittest.TestCase):
         self.assertEqual(report["baseline_fixture_provider_calls"], report["cases"])
         self.assertEqual(report["filtered_drafts"], report["filtered_fixture_provider_calls"])
         self.assertEqual(report["wanted_deferred"], [])
-        self.assertEqual(len(report["unwanted_deferred"]), 7)
-        self.assertEqual(len(report["unwanted_drafted"]), 3)
+        self.assertEqual(len(report["unwanted_deferred"]), 10)
+        self.assertEqual(len(report["unwanted_drafted"]), 0)
 
     def test_deferred_job_does_not_consume_quota(self):
         cases = [
@@ -35,6 +35,36 @@ class BulkFilterTests(unittest.TestCase):
         with patch("job_studio.prescore.scoring_inputs", return_value=({}, ["cv_unreadable"])), \
                 patch("job_studio.prescore.score_job", side_effect=AssertionError):
             self.assertEqual(trial(cases, True), ({"0", "1"}, 2))
+
+    def test_stop_before_generation(self):
+        cases = [dict(id="a", title="Developer", description="Python")]
+        with patch("job_studio.prescore.scoring_inputs", return_value=({}, ["missing_experience"])):
+            self.assertEqual(trial(cases, True, policy="stop"), (set(), 0))
+        with patch("job_studio.prescore.score_job", side_effect=ValueError):
+            self.assertEqual(trial(cases, True, policy="stop"), (set(), 0))
+        with self.assertRaises(ValueError):
+            core.save_settings({"prescore_failure": "maybe"})
+
+    def test_one_decision_per_request(self):
+        for approved in (True, False):
+            runner = core.Runner()
+
+            def answer(_):
+                token = runner.state["filter_request"]
+                for key, value in [("expired", True), (token, "false")]:
+                    with self.assertRaises(ValueError):
+                        runner.decide(key, value)
+                runner.decide(token, approved)
+                with self.assertRaises(ValueError):
+                    runner.decide(token, True)
+                return True
+
+            with patch.object(runner.decision, "wait", side_effect=answer):
+                self.assertEqual(runner.allow_unfiltered({"prescore_failure": "ask"}), approved)
+            self.assertNotIn("filter_request", runner.state)
+        with patch("job_studio.core.time.monotonic", side_effect=[0, 301]):
+            self.assertFalse(runner.allow_unfiltered({"prescore_failure": "ask"}))
+        self.assertNotIn("filter_request", runner.state)
 
     def test_default_and_training_titles(self):
         self.assertIs(core.DEFAULT["prescore_filter"], False)

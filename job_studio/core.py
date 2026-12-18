@@ -9,6 +9,7 @@ import logging
 import os
 import re
 import threading
+import secrets
 import time
 import tempfile
 from pathlib import Path
@@ -41,6 +42,7 @@ DEFAULT = {
     "profile": "",
     "prescore_roles": "",
     "prescore_filter": False,
+    "prescore_failure": "continue",
     "prescore_annual_pln": "",
     "sources": [
         {
@@ -135,6 +137,8 @@ def save_settings(value):
         clean["limit"] = max(1, min(200, int(clean["limit"])))
     if "prescore_filter" in clean and not isinstance(clean["prescore_filter"], bool):
         raise ValueError("prescore_filter must be a boolean")
+    if clean.get("prescore_failure", "continue") not in ("continue", "stop", "ask"):
+        raise ValueError("Invalid Career-Ops failure policy")
     if "prescore_roles" in clean and not isinstance(clean["prescore_roles"], str):
         raise ValueError("Target roles must be comma-separated text")
     if "prescore_annual_pln" in clean:
@@ -249,6 +253,42 @@ class Runner:
         self.lock = threading.Lock()
         self.stop = threading.Event()
         self.state = {"running": False, "message": "Ready", "events": []}
+        self.decision_lock = threading.Lock()
+        self.decision = threading.Event()
+
+    def decide(self, token, approved):
+        with self.decision_lock:
+            if (type(approved) is not bool or not token or token != self.state.get("filter_request")
+                    or self.decision.is_set() or self.stop.is_set()):
+                raise ValueError("Запрос уже закрыт или устарел")
+            self.approved = approved
+            self.decision.set()
+
+    def allow_unfiltered(self, cfg):
+        policy = cfg.get("prescore_failure", "continue")
+        if policy == "continue":
+            self.log("Career-Ops недоступен. Продолжаю без фильтра.")
+            return True
+        if policy == "ask":
+            with self.decision_lock:
+                self.decision.clear()
+                self.approved = False
+                self.state["filter_request"] = secrets.token_hex(16)
+            self.log("Career-Ops недоступен. Требуется решение по генерации.")
+            try:
+                deadline = time.monotonic() + 300
+                while not self.stop.is_set() and time.monotonic() < deadline:
+                    if self.decision.wait(0.25):
+                        if self.approved and not self.stop.is_set():
+                            self.log("Разрешена генерация без фильтра для текущего запуска.")
+                            return True
+                        break
+            finally:
+                with self.decision_lock:
+                    self.state.pop("filter_request", None)
+        self.state["partial"] = True
+        self.log("Career-Ops недоступен. Генерация остановлена, вакансии сохранены.")
+        return False
 
     def log(self, message):
         self.state["message"] = message
@@ -271,9 +311,11 @@ class Runner:
                 inputs, notes = scoring_inputs(cfg, enable_gate=True, cv_path=search_profile['cv_path'] if search_profile else None)
                 if notes:
                     inputs = None
-                    self.log("Career-Ops: incomplete profile; proceeding with all candidates")
+
             except (OSError, ValueError):
-                self.log("Career-Ops: profile unavailable; proceeding with all candidates")
+                inputs = None
+            if inputs is None and not self.allow_unfiltered(cfg):
+                return
 
         # Snapshot IDs only. A deferred entry must not consume a letter slot
         # or prevent older eligible jobs from being reached on the next run.
@@ -302,7 +344,8 @@ class Runner:
                         continue
                 except (OSError, ValueError, KeyError, TypeError):
                     inputs = None
-                    self.log("Career-Ops unavailable; continuing this run without filtering")
+                    if not self.allow_unfiltered(cfg):
+                        return
             if self.stop.is_set():
                 break
             self.log("Drafting: " + job["title"])

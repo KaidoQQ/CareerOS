@@ -192,7 +192,7 @@ def _build_batch(owner, next_after):
     batch = existing["batch"] + 1
     results = prescore.score_batch(candidates, inputs)
     for job, result in zip(candidates, results, strict=True):
-        reason = prescore.scored_deferral(job, result)
+        reason = prescore.scored_deferral(job, result, inputs)
         evidence = reason or result["signals"]["requirements"]["evidence"]
         items.append((owner,batch,job["id"],json.dumps(job, ensure_ascii=False), result["score"],bool(reason),evidence))
     with START_LOCK:

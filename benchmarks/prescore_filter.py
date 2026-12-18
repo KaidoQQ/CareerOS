@@ -16,10 +16,10 @@ PROFILE = {
 }
 
 
-def trial(cases, enabled, limit=None):
+def trial(cases, enabled, limit=None, policy="continue"):
     with tempfile.TemporaryDirectory() as tmp, patch.object(core, "DATA", Path(tmp)):
         cfg = {**core.DEFAULT, **PROFILE, "sources": [], "prescore_filter": enabled,
-               "limit": len(cases) if limit is None else limit}
+               "prescore_failure": policy, "limit": len(cases) if limit is None else limit}
         for case in cases:
             core.put(dict(title=case["title"], company=case["id"], url="https://justjoin.it/" + case["id"],
                           location="", source="Synthetic", description=case["description"]))

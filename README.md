@@ -98,10 +98,11 @@ Scoring runs locally on demand using Node.js 24. It requires no model key or npm
 By default, the score is advisory. In **Settings → Letter generation**, you can enable filtering for bulk drafts. This requires target roles and verified experience.
 
 - When Career-Ops returns `skip` and identifies mandatory requirements, the job stays **New**. The run log explains why drafting was deferred.
-- Recognized internship and trainee titles remain eligible. Drafting continues if the profile is incomplete or scoring fails.
+- Recognized internship and trainee titles remain eligible. Additional English-language rules defer explicit conflicts involving seniority, relocation or a small set of unrelated occupations.
+- If the profile is incomplete or scoring fails, choose **Continue without filtering** (default), **Stop generation** or **Ask me** in Settings. Ask mode pauses the current run for up to five minutes. A timeout stops drafting and keeps collected jobs.
 - To draft a deferred job immediately, paste its link into **Parse Plus**.
 
-Run `python -m benchmarks.prescore_filter` to compare two runs with the same profile, test provider, and [24 synthetic jobs](benchmarks/prescore_cases.json). In the recorded comparison, filtering reduced provider calls from 24 to 17. All 14 jobs labeled suitable received letters. The fixture includes labels and reasons for review.
+Run `python -m benchmarks.prescore_filter` to compare two runs with the same profile, test provider, and [24 synthetic jobs](benchmarks/prescore_cases.json). In the recorded comparison, filtering reduced provider calls from 24 to 14. All 14 jobs labeled suitable received letters. The fixture includes labels and reasons for review. These counts do not measure actual token costs. To compare the previous and current rules on locally rated cards, run `python -m benchmarks.review_replay --owner 1` with your profile ID. This uses the current profile, reads the database in read-only mode and prints aggregate counts without generating letters.
 
 ### Check the filter against your own results
 
