@@ -20,9 +20,12 @@ def report(db, owner, body):
     for row in db.execute("""SELECT q.id,q.state,q.attempted,
         (SELECT group_concat(DISTINCT kind) FROM mail_replies WHERE queue_id=q.id) replies,
         (SELECT group_concat(DISTINCT state) FROM outreach_events e
-          WHERE e.owner=q.owner AND e.company=q.company AND e.created>=q.attempted
+          WHERE e.owner=q.owner AND e.company IN (
+              SELECT coalesce(a.target,q.company) UNION ALL
+              SELECT alias FROM company_alias WHERE target=coalesce(a.target,q.company)
+          ) AND e.created>=q.attempted
           AND e.state IN ('interview','offer','rejected')) stages
-        FROM mail_queue q WHERE q.owner=? AND q.attempted>=? AND q.attempted<?
+        FROM mail_queue q LEFT JOIN company_alias a ON a.alias=q.company WHERE q.owner=? AND q.attempted>=? AND q.attempted<?
         AND q.state IN ('sent','unknown')""", (owner,*bounds)):
         totals[row["state"]] += 1
         if row["state"] != "sent":

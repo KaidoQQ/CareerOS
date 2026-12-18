@@ -41,20 +41,14 @@ def attach_cv(page, element, path):
                  ("requestfinished", finished), ("requestfailed", failed))
     for event, callback in listeners:
         page.on(event, callback)
-    try:
-        element.set_input_files(path)
-        # Include debounced uploads and presign -> PUT chains, even opaque storage URLs.
-        quiet = 0
-        deadline = time.monotonic() + 15
-        for _ in range(150):
-            before = activity
-            page.wait_for_timeout(100)
-            quiet = 0 if pending or before != activity else quiet + 1
-            if failures or quiet >= 10 or time.monotonic() >= deadline:
-                break
-        if failures or pending or quiet < 10:
-            raise CVUploadError("CV upload failed: " + (failures[0] if failures else "upload timed out"))
-        # Some widgets replace the input with a filename after a successful upload.
+
+    def detach():
+        for event, callback in listeners:
+            page.remove_listener(event, callback)
+
+    def verify():
+        if failures or pending:
+            raise CVUploadError("CV upload failed: " + (failures[0] if failures else "upload still pending"))
         if hasattr(element, "count") and not element.count():
             if not activity and not page.get_by_text(Path(path).name, exact=False).count():
                 raise CVUploadError("CV upload unconfirmed: input disappeared")
@@ -62,16 +56,44 @@ def attach_cv(page, element, path):
         reason = element.evaluate("""el => el.validationMessage ||
             (el.getAttribute('aria-invalid') === 'true' &&
              (document.getElementById(el.getAttribute('aria-errormessage'))?.textContent ||
-              'site marked the attachment invalid')) || ''""")
+              'site marked the attachment invalid')) ||
+            (el.closest('[aria-busy="true"]') && 'upload still pending') ||
+            (!el.files?.length && 'file selection cleared') || ''""")
         if reason:
             raise CVUploadError("CV upload rejected: " + reason.strip()[:200])
+
+    try:
+        element.set_input_files(path)
+        # Allow debounced widgets to start, then wait for a quiet interval
+        # between presign and storage requests. Keep watching until the click.
+        quiet = 0
+        deadline = time.monotonic() + 15
+        for tick in range(150):
+            before = activity
+            page.wait_for_timeout(100)
+            quiet = 0 if pending or before != activity else quiet + 1
+            if failures or (tick >= 24 and quiet >= 10) or time.monotonic() >= deadline:
+                break
+        if not failures and quiet < 10:
+            raise CVUploadError("CV upload failed: upload timed out")
+        verify()
+        vars(page).setdefault("_studio_cv_checks", []).append((verify, detach))
     except CVUploadError:
+        detach()
         raise
     except Exception as exc:
+        detach()
         raise CVUploadError("CV upload failed: " + type(exc).__name__) from exc
+
+
+def verify_cv_before_click(page):
+    checks = vars(page).pop("_studio_cv_checks", [])
+    try:
+        for verify, _ in checks:
+            verify()
     finally:
-        for event, callback in listeners:
-            page.remove_listener(event, callback)
+        for _, detach in checks:
+            detach()
 
 
 class OpeningBlocked(ValueError):

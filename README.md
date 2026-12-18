@@ -162,7 +162,9 @@ Confirm to add companies to the shared directory. Sites are suggestions for manu
 5. Scan the verified company site, save a signed draft, choose a published recipient and enter a subject. Add the saved version to review. Check the exact sender, recipient and body for each item. Only checked items enter the final confirmation. Optionally choose a PDF up to 2 MiB before staging. Preview or download the queued copy to check its contents. Approval pins the SHA-256 digest. Cancel and stage again to change it. SQLite holds the selected bytes until a terminal state, so protect backups. Check prior correspondence manually.
 6. Choose the exact messages to approve. Studio imposes no daily, batch or review count cap. All pending and uncertain items remain visible alongside the last 50 completed items. Gmail provider limits still apply. Cancellation is available before the send starts. Suppression excludes an address across profiles. Sent means Gmail returned a message ID. It does not prove delivery. If uncertain, inspect Sent manually. Studio never replays an unknown send. After restart pending authorizations revert to review. Reconcile Gmail history as well as application history after restoring a backup.
 
-7. For optional reply checks, select **Подключить с проверкой ответов** during connection. For an existing send-only account, use **Включить проверку ответов** and then **Обновить Gmail**. Google grants `gmail.metadata` across the mailbox. The existing connection stays in place if confirmation fails or Google returns a different account. In the sent history, click **Проверить ответы**. Studio requests headers for that Gmail thread only. Header-based classification can miss automated messages or bounces in separate threads. Review uncertain results in Gmail. No background inbox polling.
+7. For optional reply checks, select **Подключить с проверкой ответов** during connection. For an existing send-only account, use **Включить проверку ответов** and then **Обновить Gmail**. Google grants `gmail.metadata` across the mailbox. The existing connection stays in place if confirmation fails or Google returns a different account. In the sent history, click **Проверить ответы**. Studio requests headers for that Gmail thread only. Header-based classification can miss automated messages or bounces in separate threads. Review uncertain results in Gmail. No background inbox polling. New replies remain visible in mail history without replacing an interview, offer, rejection or skip decision.
+
+Company IDs survive the automatic database upgrade and are never reassigned after CSV undo. Reload a card if Studio rejects an outdated scan or edit. Analytics uses the current merged identity for hiring stages. Undoing a merge restores the original attribution. Each sent email remains a separate observation.
 
 The OS vault is not backed up with SQLite. Drafts, addresses, review decisions and message IDs are local data. The optional integrations are covered by offline tests with simulated responses.
 
@@ -186,6 +188,8 @@ Only start a batch when the user has authorized every employer. The primary prof
 4. After a manual step, resume automation, cancel the attempt, or mark it as submitted manually once the site confirms receipt. The activity log records stages, errors, and outcomes.
 
 ### Application recovery
+
+Studio watches for delayed CV uploads and checks the attachment again before advancing or submitting. A failed transfer, a cleared selection or a busy upload can stop the attempt. Check the attachment in the employer's form before continuing manually. Sites with custom or unusually late uploads may require manual verification.
 
 The browser runs in a separate process. Before the final click, it waits for the server to record the submission attempt in SQLite. An interrupted attempt can require verification even if the click never happened.
 

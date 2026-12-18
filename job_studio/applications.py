@@ -17,7 +17,7 @@ from .browser.forms import (
     FIELDS, SUCCESS, active_form, choice_id, fill_form, is_success, prepare_embedded_form,
 )
 from .form_answers import answer_for, normal
-from .site_bots import CVUploadError, OpeningBlocked, bot_for, diagnostics
+from .site_bots import CVUploadError, OpeningBlocked, bot_for, diagnostics, verify_cv_before_click
 
 CONFIRMATION_SECONDS = 10
 
@@ -458,6 +458,7 @@ class ApplicationRunner:
                     if next_buttons.nth(i).is_visible()
                 ]
                 if len(next_visible) == 1:
+                    verify_cv_before_click(page)
                     next_visible[0].click()
                     page.wait_for_timeout(1000)
                     continue
@@ -487,6 +488,7 @@ class ApplicationRunner:
                         page,
                     )
                     continue
+                verify_cv_before_click(page)
                 # Persist uncertainty BEFORE click: a crash cannot lead to duplicate automatic submissions.
                 clicked_submit = True
                 self.update(
