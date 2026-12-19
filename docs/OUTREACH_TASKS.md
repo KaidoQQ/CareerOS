@@ -131,7 +131,9 @@ The historical C14 run before D1–D7 (42 calls) measured 30.69 ms median and 42
 - [x] D6. Run `python -m unittest tests.test_outreach_migration tests.test_outreach_cycle`. Outreach reserves SQLite `user_version` 1. Each schema declaration must name one object using `IF NOT EXISTS`. Add explicit migration code and bump the version for changes to existing definitions. Check the version and object inventory again under the write lock. Never lower a newer version.
 - [x] D7. The C14 command also times seven direct calls to `outreach_metrics.report` per scenario, separately from MCP. The temporary fixture adds 10,000 sent messages, replies and interview events, checks the daily counts, totals and reply rate, then rolls back. The previous day and second profile must remain empty. With seven samples nearest-rank p95 is the slowest sample. Timings are diagnostic and vary by machine.
 
-On the same 42-call fixture, D6 reduced traced statements after setup from 1,708 to 490. Both runs also used 42 setup statements. The 40 temporary tables used for paging remain. CI rejects any persistent CREATE during this workload. The partial index `mail_sent_period` covers sent and unknown attempts by owner and time.
+On the same 42-call fixture, D6 reduced traced statements after setup from 1,708 to 490. Both runs also used 42 setup statements. D6 still created 40 temporary tables for paging. The partial index `mail_sent_period` covers sent and unknown attempts by owner and time.
+
+**C23 · Done** Directory reads select a page before aggregating activity and job links. Ranking still scores eligible jobs across the directory. Run `python -m benchmarks.outreach_audit` with and without `--rows` on 10,000 employers. The audit rejects CREATE statements including temporary tables. Run `python -m benchmarks.outreach` to check lossless reconstruction and at least 25% fewer HTTP and MCP JSON bytes on the 10-company and 20-message samples. See the README for client usage.
 
 ## Stabilization D1–D5
 

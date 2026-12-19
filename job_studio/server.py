@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import recovery, schedule, attempts, batches, delivery, mail_accounts, outreach, outreach_api, filter_review, list_pages, linkedin, read_api, resume, workspace_api
+from . import page_format, recovery, schedule, attempts, batches, delivery, mail_accounts, outreach, outreach_api, filter_review, list_pages, linkedin, read_api, resume, workspace_api
 from .applications import (
     ApplicationRunner,
     applicant,
@@ -161,6 +161,7 @@ class Handler(BaseHTTPRequestHandler):
                         offset=int(params.get("offset", [0])[0]),
                         limit=int(params.get("limit", [20])[0]),
                     )
+                    payload = page_format.encode(payload, params.get("layout", ["objects"])[0], "jobs")
                 elif target.path == "/api/mcp/events":
                     payload = read_api.events(
                         int(params.get("after_id", [0])[0]),
@@ -295,7 +296,8 @@ class Handler(BaseHTTPRequestHandler):
                 with connect() as db:
                     return self.reply({"profiles":[dict(r) for r in db.execute("SELECT id,name FROM review_profiles ORDER BY id")]})
             elif self.path == "/api/search":
-                return self.reply(filter_review.search(value.get("owner",1), value.get("offset",0), value.get("limit",20), value.get("cursor","")))
+                page = filter_review.search(value.get("owner",1), value.get("offset",0), value.get("limit",20), value.get("cursor",""))
+                return self.reply(page_format.encode(page, value.get("layout", "objects"), "jobs"))
             elif self.path == "/api/prescore":
                 return self.reply(resume.advisory(value.get("owner",1), value["id"]))
             elif self.path.startswith("/api/cv/"):
@@ -315,7 +317,11 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(resume.export(owner,job_id,download=value.get("download") is True))
                 return self.reply({"error":"Not found"},404)
             elif self.path.startswith("/api/mcp/outreach/"):
-                return self.reply(outreach_api.handle(self.path.removeprefix("/api/mcp/outreach/"), value))
+                action = self.path.removeprefix("/api/mcp/outreach/")
+                result = outreach_api.handle(action, value)
+                if action in ("companies", "queue"):
+                    result = page_format.encode(result, value.get("layout", "objects"))
+                return self.reply(result)
             elif self.path.startswith("/api/mail/"):
                 return self.reply(delivery.handle(self.path.removeprefix("/api/mail/"), value, self.server.server_port))
             elif self.path.startswith("/api/outreach/"):

@@ -3,7 +3,7 @@ import json
 import time
 import unicodedata
 
-from . import mail_monitor, career_sources, company_sources, outreach_metrics, company_identity, delivery, domain_search, company_score, company_sites, core, filter_review, outreach_drafts
+from . import company_pages, mail_monitor, career_sources, company_sources, outreach_metrics, company_identity, delivery, domain_search, company_score, company_sites, core, filter_review, outreach_drafts
 
 STATES = ("new", "saved", "contacted", "replied", "interview", "offer", "rejected", "skip")
 COMPANIES = """CREATE TABLE IF NOT EXISTS outreach_companies(
@@ -109,45 +109,11 @@ def listing(db, owner, body, *, compact=False):
             or not 1 <= limit <= 50 or not isinstance(query, str) or len(query) > 160
             or state not in ("", *STATES)):
         raise ValueError("Invalid directory filter")
-    # SQLite can scan an unindexed GROUP BY result once per company. Materialize
-    # once per connection with a primary key shared by the count and page queries.
-    db.execute("CREATE TEMP TABLE IF NOT EXISTS activity(company INTEGER PRIMARY KEY, latest INTEGER, contacted INTEGER)")
-    db.execute("DELETE FROM temp.activity")
-    db.execute("""INSERT INTO temp.activity SELECT company,max(id),max(state IN ('contacted','replied','interview','offer','rejected'))
-        FROM directory_events WHERE owner=? GROUP BY company""", (owner,))
-    sql = """ FROM outreach_companies c LEFT JOIN temp.activity ON activity.company=c.id
-        LEFT JOIN outreach_events e ON e.id=activity.latest
-        WHERE NOT EXISTS(SELECT 1 FROM company_alias WHERE alias=c.id)
-        AND (instr(c.identity,?) OR EXISTS(SELECT 1 FROM company_alias a
-        JOIN outreach_companies x ON x.id=a.alias WHERE a.target=c.id AND instr(x.identity,?))) AND (?='' OR coalesce(e.state,'new')=?)"""
-    args = (normalize(query), normalize(query), state, state)
-    total = db.execute("SELECT count(*)" + sql, args).fetchone()[0]
     ranked = body.get("ranked", False)
-    scores = company_score.rank(db, filter_review._profile(db, owner), body.get("internships", False)) if ranked else {}
-    if ranked:
-        db.execute("CREATE TEMP TABLE IF NOT EXISTS rating(id INTEGER PRIMARY KEY, score INTEGER)")
-        db.execute("DELETE FROM temp.rating")
-        db.executemany("INSERT INTO rating VALUES(?,?)", ((k, v["score"]) for k,v in scores.items()))
-    order = "coalesce((SELECT score FROM rating WHERE id=c.id),0) DESC," if ranked else ""
-    fields = ("c.id,substr(c.name,1,120) name,json_array_length(c.contacts) contacts"
-              if compact else "c.id,c.name,c.website,c.checked,c.contacts")
-    rows = db.execute("SELECT " + fields + """,
-        coalesce(e.state,'new') AS state,coalesce(e.id,0) AS revision,
-        coalesce(activity.contacted,0) AS contacted""" + sql +
-        " ORDER BY " + order + " c.identity LIMIT ? OFFSET ?", (*args, limit, offset))
-    items = [dict(r) for r in rows]
-    if not compact:
-        for item in items:
-            item["contacts"] = len(json.loads(item["contacts"]))
-    if items:
-        ids = [item["id"] for item in items]
-        slots = ",".join("?" for _ in ids)
-        counts = {cid: (jobs, applied) for cid, jobs, applied in db.execute(
-            f"""SELECT company,count(*),sum(applied) FROM directory_sources
-                WHERE company IN ({slots}) GROUP BY company""", ids)}
-        for item in items:
-            jobs, applied = counts.get(item["id"], (0, 0))
-            item.update(jobs=jobs, applied=applied if owner == 1 else 0)
+    if ranked and not db.in_transaction:
+        db.execute("BEGIN")
+    scores = company_score.rank(db, filter_review._profile(db, owner), body.get("internships", False)) if ranked else None
+    total, items = company_pages.page(db, owner, normalize(query), state, offset, limit, scores, compact)
     if ranked:
         for item in items:
             rating = scores.get(item["id"], company_score.empty())
