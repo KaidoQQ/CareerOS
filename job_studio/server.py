@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import attempts, batches, delivery, mail_accounts, outreach, outreach_api, filter_review, list_pages, linkedin, read_api, resume, workspace_api
+from . import schedule, attempts, batches, delivery, mail_accounts, outreach, outreach_api, filter_review, list_pages, linkedin, read_api, resume, workspace_api
 from .applications import (
     ApplicationRunner,
     applicant,
@@ -224,6 +224,8 @@ class Handler(BaseHTTPRequestHandler):
             value = json.loads(self.rfile.read(length) or "{}")
             if not isinstance(value, dict):
                 raise ValueError("Expected a JSON object")
+            if self.path == "/api/schedule":
+                return self.reply(schedule.handle(value))
             if self.path == "/api/queue-jobs":
                 return self.reply(workspace_api.queue_jobs(value["ids"]))
             elif self.path == "/api/linkedin/search":
@@ -364,6 +366,7 @@ def serve():
     DATA.mkdir(parents=True, exist_ok=True)
     endpoint = DATA / "endpoint.json"
     write_config(endpoint, {"url": url, "token": TOKEN, "tools": TOOL_VERSION}, private=True)
+    schedule_stop = schedule.start(RUNNER)
     print(url, flush=True)
     if "--no-browser" not in sys.argv:
         webbrowser.open(url + "/#studio=" + TOKEN)
@@ -372,6 +375,8 @@ def serve():
     except KeyboardInterrupt:
         RUNNER.stop.set()
     finally:
+        schedule_stop.set()
+        RUNNER.stop.set()
         with APPLICATIONS.lifecycle:
             BATCHES.closed = True
         APPLICATIONS.shutdown()

@@ -13,6 +13,7 @@ SCHEMA = (
     """CREATE TABLE IF NOT EXISTS csv_links(
     batch INTEGER,company INTEGER,website TEXT,PRIMARY KEY(batch,company))""",
     "CREATE INDEX IF NOT EXISTS csv_by_company ON csv_links(company)",
+    "CREATE TABLE IF NOT EXISTS import_sources(batch INTEGER PRIMARY KEY, source TEXT NOT NULL)",
     "CREATE TABLE IF NOT EXISTS csv_created(company INTEGER PRIMARY KEY)",
 )
 
@@ -49,6 +50,7 @@ def undo(db, owner, batch):
         raise ValueError("Импорт не найден")
     ids = [r[0] for r in db.execute("SELECT company FROM csv_links WHERE batch=?", (batch,))]
     db.execute("DELETE FROM csv_links WHERE batch=?", (batch,))
+    db.execute("DELETE FROM import_sources WHERE batch=?", (batch,))
     db.execute("DELETE FROM csv_batches WHERE id=?", (batch,))
     removed = 0
     for cid in ids:
@@ -65,16 +67,24 @@ def undo(db, owner, batch):
     return dict(removed=removed)
 
 
-def handle(db,owner,body):
+def prepare(text, source):
+    rows = parse(text)
+    content = json.dumps(sorted((k, v["website"]) for k, v in rows.items())).encode()
+    # Preserve the digest of batches imported before C22.
+    digest = hashlib.sha256(content if source == "csv" else source.encode() + b":" + content).hexdigest()
+    return rows, digest
+
+
+def handle(db,owner,body, *, source="csv"):
     op = body.get("operation")
     if op == "history":
-        return dict(items=[dict(r) for r in db.execute("""SELECT b.id,b.created,count(*) AS size
-            FROM csv_batches b JOIN csv_links l ON l.batch=b.id WHERE b.owner=? GROUP BY b.id ORDER BY b.id DESC""",(owner,))])
+        return dict(items=[dict(r) for r in db.execute("""SELECT b.id,b.created,count(*) AS size,
+            coalesce(s.source,'csv') AS source
+            FROM csv_batches b JOIN csv_links l ON l.batch=b.id LEFT JOIN import_sources s ON s.batch=b.id WHERE b.owner=? GROUP BY b.id ORDER BY b.id DESC""",(owner,))])
     if op == "undo" and body.get("confirmed") is True:
         db.execute("BEGIN IMMEDIATE")
         return undo(db,owner,body.get("batch"))
-    rows = parse(body.get("csv"))
-    digest = hashlib.sha256(json.dumps(sorted((k,v["website"]) for k,v in rows.items())).encode()).hexdigest()
+    rows, digest = prepare(body.get("csv"), source)
     if op == "preview":
         return dict(digest=digest,items=list(rows.values()))
     if op!="commit" or body.get("confirmed") is not True or body.get("digest")!=digest:
@@ -84,6 +94,7 @@ def handle(db,owner,body):
     if previous:
         return dict(batch=previous[0],added=0)
     batch = db.execute("INSERT INTO csv_batches(owner,digest,created) VALUES(?,?,?)",(owner,digest,time.time())).lastrowid
+    db.execute("INSERT INTO import_sources VALUES(?,?)", (batch,source))
     added = 0
     for key,item in rows.items():
         new = db.execute("INSERT OR IGNORE INTO outreach_companies(name,identity) VALUES(?,?)",(item["name"],key))
