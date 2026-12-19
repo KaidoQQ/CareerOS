@@ -51,15 +51,40 @@ def mismatch(job, inputs):
     return None
 
 
-def scored_deferral(job, result, inputs=None):
+def design_mismatch(job, inputs):
+    """Distinguish design-led roles from engineering roles that mention design."""
+    roles = inputs.get("profile", {}).get("target_roles", {}).get("primary", [])
+    technical = r"\b(?:developer|engineer|programmer|data scientist)\b"
+    title = job["title"].casefold()
+    return (bool(roles) and all(re.search(technical, r.casefold()) and "design" not in r.casefold()
+                                for r in roles)
+            and re.match(r"^(?:(?:junior|senior|lead|mid) )?(?:ux/ui|ui/ux|ux|ui|product|graphic) designer\b", title)
+            and not re.search(technical, title))
+
+
+def scored_deferral(job, result, inputs=None, *, legacy=False):
     if TRAINING_TITLE.search(job["title"]):
         return None
     if inputs:
+        if not legacy and design_mismatch(job, inputs):
+            return "design role outside engineering targets"
         reason = mismatch(job, inputs)
         if reason:
             return reason
     if result["verdict"] == "skip" and not result["signals"]["requirements"]["unknown"]:
         signal = result["signals"]["requirements"]
+        # A weak title match alone should not veto moderate skills in a related field.
+        domain = result["signals"].get("domain", {})
+        transferable = re.search(
+            r"\b(?:equivalent project experience|równoważne doświadczenie projektowe)\b",
+            job.get("description", ""), re.I)
+        negated = re.search(r"\b(?:not|no|cannot|nie|bez)\b.{0,50}(?:equivalent project|równoważne doświadczenie)|"
+                            r"(?:project experience|doświadczenie projektowe).{0,30}\b(?:not|nie)\b",
+                            job.get("description", ""), re.I)
+        minimum = 2 if transferable and not negated else 3
+        if (not legacy and signal.get("score", 0) >= minimum and not domain.get("unknown", True)
+                and domain.get("score", 0) >= 4):
+            return None
         return f"{result['score']}/5; {signal['evidence']}"
     return None
 

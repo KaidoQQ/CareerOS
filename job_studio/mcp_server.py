@@ -1,9 +1,11 @@
 """Compact stdio MCP adapter to the running Job Studio HTTP service."""
 
 import asyncio
+import time
+from http.client import HTTPException
 import json
 from typing import Literal
-from urllib.error import HTTPError, URLError
+from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
@@ -11,7 +13,9 @@ from mcp.server.fastmcp import FastMCP
 from pydantic import StrictBool, StrictInt
 
 from .core import DATA
-from .endpoint import read_endpoint
+from .endpoint import live_endpoint, read_endpoint, tool_version
+
+TOOL_VERSION = tool_version()
 
 mcp = FastMCP(
     "Job Studio",
@@ -25,9 +29,49 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 def request(path, payload=None, *, timeout=10):
-    endpoint = read_endpoint(DATA / "endpoint.json")
+    file = DATA / "endpoint.json"
+    endpoint = read_endpoint(file)
+    if not endpoint:
+        endpoint = _replacement(file, {})
     if not endpoint:
         raise ValueError("Start or restart Job Studio using start_job_studio.bat first")
+    deadline = time.monotonic() + timeout
+    for attempt in range(2):
+        if endpoint.get("tools", TOOL_VERSION) != TOOL_VERSION:
+            raise ValueError("Studio tools changed. Refresh the MCP tool list before continuing.")
+        try:
+            return _exchange(endpoint, path, payload, max(0.01, deadline - time.monotonic()))
+        except HTTPError as exc:
+            with exc:
+                try:
+                    message = json.load(exc).get("error", "Request rejected")
+                except (ValueError, AttributeError, OSError, HTTPException):
+                    message = "Request rejected"
+            if exc.code not in (401, 403) or payload is not None:
+                raise ValueError(message) from None
+        except (OSError, HTTPException, json.JSONDecodeError):
+            message = "Job Studio is unavailable. Restart it."
+            if payload is not None:
+                raise ValueError(message + " Outcome unknown. Check status before retrying.") from None
+        # Never replay a POST, even when it looks like a read-only tool.
+        if attempt or time.monotonic() >= deadline:
+            raise ValueError(message)
+        endpoint = _replacement(file, endpoint)
+        if not endpoint or time.monotonic() >= deadline:
+            raise ValueError(message)
+
+
+def _replacement(file, previous):
+    for delay in (0, 0.1, 0.2, 0.4):
+        if delay:
+            time.sleep(delay)
+        candidate = read_endpoint(file)
+        if candidate and candidate != previous and live_endpoint(file) == candidate:
+            return candidate
+    return None
+
+
+def _exchange(endpoint, path, payload, timeout):
     req = Request(
         endpoint["url"] + path,
         data=None if payload is None else json.dumps(payload, ensure_ascii=False).encode(),
@@ -36,21 +80,8 @@ def request(path, payload=None, *, timeout=10):
             "Content-Type": "application/json",
         },
     )
-    try:
-        with build_opener(ProxyHandler({}), NoRedirect()).open(
-            req, timeout=timeout
-        ) as response:
-            return json.load(response)
-    except HTTPError as exc:
-        try:
-            message = json.load(exc).get("error", "Request rejected")
-        except ValueError:
-            message = "Request rejected"
-        raise ValueError(message) from None
-    except (URLError, TimeoutError):
-        raise ValueError(
-            "Job Studio is unavailable. Restart it. Do not retry a submission until its status is checked."
-        ) from None
+    with build_opener(ProxyHandler({}), NoRedirect()).open(req, timeout=timeout) as response:
+        return json.load(response)
 
 
 @mcp.tool()
@@ -343,5 +374,10 @@ def stop_collection() -> dict:
     return request("/api/stop", {})
 
 
+def main():
+    from .mcp_stdio import run
+    run(mcp, TOOL_VERSION, DATA / "endpoint.json")
+
+
 if __name__ == "__main__":
-    mcp.run(transport="stdio")
+    main()

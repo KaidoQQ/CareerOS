@@ -16,13 +16,13 @@ export default function About() {
         </p>
         <a
           className="btn"
-          href="https://github.com/KaidoQQ/job-studio-web/archive/refs/heads/main.zip"
+          href="https://github.com/KaidoQQ/CareerOS/archive/refs/heads/main.zip"
         >
           Download CareerOS
         </a>{" "}
         <a
           className="btn secondary"
-          href="https://github.com/KaidoQQ/job-studio-web"
+          href="https://github.com/KaidoQQ/CareerOS"
           target="_blank"
           rel="noreferrer"
         >

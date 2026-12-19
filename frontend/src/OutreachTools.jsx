@@ -11,14 +11,37 @@ function localDay(ago) {
 const labels={sent:"Отправлено",reply:"Ответили",interview:"Собеседования",offer:"Офферы",
   rejected:"Отказы",auto:"Автоответы",bounce:"Возвраты",unknown:"Нужно проверить"};
 
-export function Analytics({owner}) {
+const pauseLabels = {captcha:"CAPTCHA",login:"Вход в аккаунт",linkedin:"Переход в LinkedIn",
+  upwork:"Подтверждение в Upwork",unsupported:"Неподдерживаемый сайт",fields:"Вопросы и поля формы",
+  form:"Форма не найдена",submit:"Кнопка отправки",confirmation:"Проверка отправки",
+  opening:"Открытие формы",other:"Прочее"};
+
+function Pauses({stats}) {
+  return <section>
+    <h2>Ручные остановки на сайтах</h2>
+    <p className="muted">По дате остановки за выбранный период. Учитываются сохранённые события основного профиля.
+      Повторные остановки одной вакансии считаются отдельно.</p>
+    <div className="metric-grid">
+      <div>Остановки<strong>{stats.total}</strong></div>
+      <div>Вакансии с остановками<strong>{stats.jobs}</strong></div>
+    </div>
+    {stats.total>0 && <>
+      <h3>Причины</h3>
+      {stats.reasons.map(([key,n])=><p key={key}>{pauseLabels[key]} · {n}</p>)}
+      <h3>Сайты с наибольшим числом остановок</h3>
+      {stats.sites.map(([key,n])=><p key={key} style={{overflowWrap:"anywhere"}}>{key==="unknown"?"Сайт неизвестен":key} · {n}</p>)}
+    </>}
+  </section>;
+}
+
+export function Analytics({owner,openLetters}) {
   const [start,from]=useState(()=>localDay(29)), [end,to]=useState(()=>localDay(0));
   const [data,set]=useState(null), [error,fail]=useState(""), [epoch,reload]=useState(0);
   const timezone=Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Warsaw";
   useEffect(()=>{
     const ctl=new AbortController();
     set(null);fail("");
-    post("outreach/metrics",{owner,start,end,timezone},ctl.signal)
+    post("outreach/metrics",{owner,start,end,timezone,include_pauses:true},ctl.signal)
       .then(r=>{if(!ctl.signal.aborted)set(r)})
       .catch(e=>{if(!ctl.signal.aborted)fail(e.message)});
     return ()=>ctl.abort();
@@ -28,7 +51,7 @@ export function Analytics({owner}) {
   return <section className="panel section">
     <div className="actions"><h2>Результаты писем</h2><Button onClick={()=>reload(epoch+1)}>Обновить</Button></div>
     <div className="actions">
-      <Field label="Отправлены с"><input type="date" value={start} onChange={e=>from(e.target.value)}/></Field>
+      <Field label="Период с"><input type="date" value={start} onChange={e=>from(e.target.value)}/></Field>
       <Field label="По"><input type="date" value={end} onChange={e=>to(e.target.value)}/></Field>
       <small>{timezone}</small>
     </div>
@@ -36,10 +59,15 @@ export function Analytics({owner}) {
       <div className="metric-grid">{Object.entries(labels).map(([k,label])=><div key={k}>
         {label}<strong>{data.totals[k]}</strong>{data.rates[k]!=null && <small>{data.rates[k]}%</small>}
       </div>)}</div>
-      <p className="muted">Доли от отправленных через Studio писем. Ответы — по проверенным цепочкам Gmail, этапы найма — по отметкам в истории компании. Одно письмо может пройти несколько этапов.</p>
+      <p className="muted">Доли от отправленных через Studio писем. Учитываем ответы Gmail и ручные отметки «Ответили» после отправки. Каждое письмо с ответом учитываем один раз. Одно письмо может пройти несколько этапов.</p>
+      {data.totals.sent>0 && <div className="actions">
+        <Button onClick={()=>openLetters(start,end,"sent")}>Письма за период</Button>
+        <Button onClick={()=>openLetters(start,end,"reply")}>Письма с ответом</Button>
+      </div>}
       {days.length ? <><h3>По дате отправки</h3>{days.reverse().map(([day,v])=>
         <div className="metric-day" key={day}><time>{day}</time><progress value={v.sent} max={peak}/>
           <span>{v.sent} писем · ответили {v.reply}</span></div>)}</> : <p>За эти даты нет подтверждённых отправок.</p>}
+      {data.pauses && owner===1 && <Pauses stats={data.pauses}/>}
     </>}
   </section>;
 }

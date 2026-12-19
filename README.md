@@ -110,12 +110,12 @@ Scoring runs locally on demand using Node.js 24. It requires no model key or npm
 
 By default, the score is advisory. In **Settings → Letter generation**, you can enable filtering for bulk drafts. This requires target roles and verified experience.
 
-- When Career-Ops returns `skip` and identifies mandatory requirements, the job stays **New**. The run log explains why drafting was deferred.
+- When Career-Ops returns `skip` and identifies mandatory requirements, the job normally stays **New**. A strong domain match can keep a partial skills match eligible, especially when equivalent project experience is accepted. The run log explains why drafting was deferred.
 - Recognized internship and trainee titles remain eligible. Additional English-language rules defer explicit conflicts involving seniority, relocation or a small set of unrelated occupations.
 - If the profile is incomplete or scoring fails, choose **Continue without filtering** (default), **Stop generation** or **Ask me** in Settings. Ask mode pauses the current run for up to five minutes. A timeout stops drafting and keeps collected jobs.
 - To draft a deferred job immediately, paste its link into **Parse Plus**.
 
-Run `python -m benchmarks.prescore_filter` to compare two runs with the same profile, test provider, and [24 synthetic jobs](benchmarks/prescore_cases.json). In the recorded comparison, filtering reduced provider calls from 24 to 14. All 14 jobs labeled suitable received letters. The fixture includes labels and reasons for review. These counts do not measure actual token costs. To compare the previous and current rules on locally rated cards, run `python -m benchmarks.review_replay --owner 1` with your profile ID. This uses the current profile, reads the database in read-only mode and prints aggregate counts without generating letters.
+Run `python -m benchmarks.prescore_filter` to compare two runs with the same profile, test provider, and [24 synthetic jobs](benchmarks/prescore_cases.json). In the recorded comparison, filtering reduced provider calls from 24 to 14. All 14 jobs labeled suitable received letters. The fixture includes labels and reasons for review. These counts do not measure actual token costs. To compare the D9 and D9.1 rules on locally rated cards, run `python -m benchmarks.review_replay --owner 1` with your profile ID. This uses the current profile, reads the database in read-only mode and prints aggregate counts without generating letters.
 
 ### Check the filter against your own results
 
@@ -221,7 +221,9 @@ command = 'C:\Projects\job-studio-web\.venv\Scripts\python.exe'
 args = ['C:\Projects\job-studio-web\job_studio\mcp_entry.py']
 ```
 
-MCP uses stdio and finds the active web server through the local `endpoint.json` file. Both processes must use the same data directory.
+MCP uses stdio and finds the active web server through the local `endpoint.json` file. Both processes must use the same data directory and checkout.
+
+After an HTTP restart, the next MCP call reads the new address and token. An interrupted GET can retry once against a changed endpoint after a challenge check. A POST is never replayed automatically. Check the original operation's status before retrying. When tool definitions change, the next call signals a catalog change and stops before dispatch. Refresh `tools/list` or restart the MCP client if it caches tools. After updating the stdio transport itself, restart the client once.
 
 If tools are missing after an update, restart Studio and reconnect your MCP client. From the project root, run `python -m job_studio.mcp_client` to check the tools advertised by a fresh copy. This checks discovery only. To exercise the running server from a shell, pipe UTF-8 JSON with your profile ID to one of the 14 Outreach tools. For example, in PowerShell run the following command.
 
@@ -390,7 +392,7 @@ python -m benchmarks.domain_coverage
 python -m benchmarks.list_pages
 ```
 
-The offline workflow check uses a temporary database and a fixed provider. The UI test covers navigation, profile settings, and letter editing. The browser suites exercise local application forms, process cleanup, and recovery after interruptions. M0 runs a synthetic MCP workload with fixed provider responses.
+The offline workflow check uses a temporary database and a fixed provider. The UI test covers navigation, profile settings, and letter editing. The browser suites exercise local application forms, process cleanup, and recovery after interruptions. M0 runs a synthetic MCP workload with fixed provider responses. The [Outreach audit](docs/OUTREACH_TASKS.md#database-and-analytics-d6d7) counts SQL during connection setup and normal requests, then checks analytics against 10,000 synthetic sent messages, replies and interviews.
 
 On pushes and pull requests, GitHub Actions runs Python and MCP tests, rebuilds React, checks that the bundle matches the committed version, and runs the browser suites, M0 and the [Outreach JSON size checks](docs/OUTREACH_TASKS.md#c13-measurements). Open the failed step in the **Actions** tab for details.
 

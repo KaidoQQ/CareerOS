@@ -94,8 +94,14 @@ Document limitations in the PR. Test the previous client, input validation, conc
 
 - [x] D8. Search hints use the current alias group, checked sites and active vacancy evidence. Unmerging drops the alias hint. Search results still require review. Run `python -m benchmarks.domain_coverage`. The expanded synthetic fixture supplies hints for 75 of 100 short names and 75 of 100 aliases. Matching rises from 200 to 350 out of 400 with zero false positives among 1,200 distractors. This measures recognition of supplied candidates only.
 - [x] D9. Test explicit role, relocation and seniority conflicts in both review and bulk drafting. Run `python -m benchmarks.prescore_filter` for fixture calls and `python -m benchmarks.review_replay --owner 1` for local decisions with the current profile. Replace 1 with the intended profile ID. The replay reads labelled snapshots locally and prints counts only. Uncertain votes are excluded.
-- [ ] D9 follow-up. Review postings with unknown requirements and validate on independent labels. Compare relevant jobs missed and unwanted drafts together. Measure actual provider usage and letter quality only in a separately authorized evaluation. Keep personal samples and results out of Git.
+- [x] D9.1. Compare D9 with localized headings and the updated bulk rules on the same snapshots. Replay reports missing requirements, missed matches, unwanted drafts and total projected drafts. Review labels are evaluation data only.
+- [ ] Validate on fresh independent labels. Compare relevant jobs missed and unwanted drafts together. Measure actual provider usage and letter quality only in a separately authorized evaluation. Keep personal samples and results out of Git.
 - [x] D10. Verify incomplete profiles and scorer errors, saved policy, duplicate and expired decisions, and timeout. The default continues without filtering. Ask mode requires an explicit yes within five minutes.
+
+## Server restart D17
+
+- [x] D17.1. Run `python -m unittest tests.test_mcp_restart` and `python -m job_studio.mcp_client`. Verify two endpoints on one stdio connection, a token rotation during a GET, loss of a POST response without replay, and tool catalog invalidation. The endpoint publishes a fingerprint of the installed adapter. Only the local package supplies code.
+- [ ] D17.2. The frontend owner handles stale tabs, reconnect messaging and state restoration. A new web session must still authenticate.
 
 ## Verification
 
@@ -103,9 +109,16 @@ Run `python -m unittest tests.test_outreach_cycle` for cohort boundaries across 
 
 **C4.2** Run `python -m benchmarks.domain_coverage`. Twelve synthetic companies each have one expected domain and three distractors. Before the change the brand hint matched 4/12 and flagged 4/36 distractors. After suffix handling and rejecting misleading subdomain matches, it matched 7/12 and flagged 0/36 distractors. Matches by group are 3/3 plain names, 3/3 legal suffixes, 1/3 aliases and 0/3 short names. These are deterministic examples of the local brand hint. Search engine ranking, domain ownership and production precision remain unmeasured.
 
-**C14** Run `python -m benchmarks.outreach_audit` from the repository root. CI uses a temporary SQLite directory with 10,000 employers, 20,000 distinct profile events and two simultaneous stdio clients. Each client reads 20 pages at different offsets and one analytics summary. The fixture checks every returned status. Timings cover tool round trips, excluding startup. HTTP and MCP metrics follow C13. SQL counts cover traced statements after each connection opens, excluding connection setup. No statement text is logged.
+**C14** Run `python -m benchmarks.outreach_audit` from the repository root. CI uses a temporary SQLite directory with 10,000 employers, 20,000 distinct profile events and two simultaneous stdio clients. Each client reads 20 pages at different offsets and one analytics summary. The fixture checks every returned status. Timings cover tool round trips, excluding startup. HTTP and MCP metrics follow C13. D6 separates statements issued during connection setup (`sql_on_open`) from subsequent work (`sql_after_open`). The counters cover Python's SQLite trace callbacks, excluding SQLite internals. No statement text is logged.
 
-The final local run of 42 calls measured 30.69 ms median and 42.24 ms p95 (nearest rank), 1,666 traced SQL statements, 110,679 HTTP JSON bytes and 188,703 MCP JSON bytes. Re-measure on the target machine. The separate fault scenario runs startup recovery against persisted queue states, then two delivery workers compete for one approved item. A simulated timeout after one mock POST leaves the state unknown. Recovery never replays it. Duplicate POSTs were zero. This exercises the recovery routine, not an actual operating-system crash or live Gmail.
+The historical C14 run before D1–D7 (42 calls) measured 30.69 ms median and 42.24 ms p95 (nearest rank), 1,666 traced SQL statements, 110,679 HTTP JSON bytes and 188,703 MCP JSON bytes. Re-measure on the target machine. The separate fault scenario runs startup recovery against persisted queue states, then two delivery workers compete for one approved item. A simulated timeout after one mock POST leaves the state unknown. Recovery never replays it. Duplicate POSTs were zero. This exercises the recovery routine, not an actual operating-system crash or live Gmail.
+
+## Database and analytics D6–D7
+
+- [x] D6. Run `python -m unittest tests.test_outreach_migration tests.test_outreach_cycle`. Outreach reserves SQLite `user_version` 1. Each schema declaration must name one object using `IF NOT EXISTS`. Add explicit migration code and bump the version for changes to existing definitions. Check the version and object inventory again under the write lock. Never lower a newer version.
+- [x] D7. The C14 command also times seven direct calls to `outreach_metrics.report` per scenario, separately from MCP. The temporary fixture adds 10,000 sent messages, replies and interview events, checks the daily counts, totals and reply rate, then rolls back. The previous day and second profile must remain empty. With seven samples nearest-rank p95 is the slowest sample. Timings are diagnostic and vary by machine.
+
+On the same 42-call fixture, D6 reduced traced statements after setup from 1,708 to 490. Both runs also used 42 setup statements. The 40 temporary tables used for paging remain. CI rejects any persistent CREATE during this workload. The partial index `mail_sent_period` covers sent and unknown attempts by owner and time.
 
 ## Stabilization D1–D5
 

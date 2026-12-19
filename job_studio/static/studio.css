@@ -710,7 +710,7 @@ small.muted {
 .directory-tools > *, .company-detail { min-width:0 }
 .company-row { width:100%; height:auto; display:flex; text-align:left; justify-content:space-between; margin-bottom:10px; padding:16px; white-space:normal; overflow-wrap:anywhere }
 .company-row[aria-pressed=true] { border-color:#fdba74; background:#382a20 }
-.company-row span:last-child { color:#fdba74; flex-shrink:0 }
+.company-row span:last-child { color:#fdba74; min-width:0; max-width:100%; overflow-wrap:anywhere }
 .company-row small { display:block; margin-top:7px; color:var(--muted) }
 .company-detail { overflow-wrap:anywhere; display:grid; gap:12px; grid-template-columns:minmax(0,1fr) }
 .company-detail article, .company-detail h3 { border-top:1px solid #ffffff20; padding-top:14px }

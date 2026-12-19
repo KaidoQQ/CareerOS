@@ -13,6 +13,8 @@ SCHEMA = (
     *company_sources.SCHEMA, *company_identity.SCHEMA, *delivery.SCHEMA, outreach_drafts.SCHEMA,
     "CREATE INDEX IF NOT EXISTS outreach_versions ON outreach_drafts(owner,company,revision DESC)",
     COMPANIES,
+    """CREATE INDEX IF NOT EXISTS mail_sent_period ON mail_queue(owner,attempted)
+        WHERE state IN ('sent','unknown')""",
     """CREATE TABLE IF NOT EXISTS outreach_sources(
         job_id TEXT PRIMARY KEY, company INTEGER NOT NULL, candidate TEXT, applied INTEGER NOT NULL)""",
     "CREATE INDEX IF NOT EXISTS outreach_source_company ON outreach_sources(company)",
@@ -33,22 +35,49 @@ def install(db, owner):
         "SELECT 1 FROM review_profiles WHERE id=?", (owner,)
     ).fetchone():
         raise ValueError("Unknown profile")
-    # Older databases recycled the highest company ID after CSV undo.
-    def legacy():
-        row = db.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='outreach_companies'").fetchone()
-        return row and "AUTOINCREMENT" not in row[0].upper()
+    if _current(db):
+        return
+    # Acquire the lock before entering the commit/rollback context so a
+    # failed BEGIN cannot roll back a caller's existing transaction.
+    db.execute("BEGIN IMMEDIATE")
+    with db:
+        # A concurrent opener may have completed the migration while we waited.
+        if not _current(db):
+            _migrate(db)
 
-    if legacy():
-        db.execute("BEGIN IMMEDIATE")
-        if legacy():
-            db.execute("ALTER TABLE outreach_companies RENAME TO outreach_companies_legacy")
-            db.execute(COMPANIES)
-            db.execute("""INSERT INTO outreach_companies(id,name,identity,website,contacts,checked)
-                SELECT id,name,identity,website,contacts,checked FROM outreach_companies_legacy""")
-            db.execute("DROP TABLE outreach_companies_legacy")
-        db.commit()
+
+# The first user_version migration covers Outreach. All other store components
+# keep their own markers. Bump this for changes to existing object definitions.
+SCHEMA_VERSION = 1
+# Every statement in SCHEMA declares one named object with IF NOT EXISTS.
+_OBJECTS = tuple(sql.split("IF NOT EXISTS ", 1)[1].split("(", 1)[0].split()[0] for sql in SCHEMA)
+_CHECK = f"""SELECT count(*), max(name='outreach_companies' AND instr(upper(sql),'AUTOINCREMENT')>0)
+             FROM sqlite_master WHERE name IN ({','.join('?' for _ in _OBJECTS)})"""
+
+
+def _current(db):
+    version = db.execute("PRAGMA user_version").fetchone()[0]
+    if version > SCHEMA_VERSION:
+        raise ValueError("Database is newer than this version of Job Studio")
+    if version < SCHEMA_VERSION:
+        return False
+    # A restored or partially rebuilt DB can retain the version number.
+    count, durable_ids = db.execute(_CHECK, _OBJECTS).fetchone()
+    return count == len(_OBJECTS) and bool(durable_ids)
+
+
+def _migrate(db):
+    # Older databases recycled the highest company ID after CSV undo.
+    row = db.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='outreach_companies'").fetchone()
+    if row and "AUTOINCREMENT" not in row[0].upper():
+        db.execute("ALTER TABLE outreach_companies RENAME TO outreach_companies_legacy")
+        db.execute(COMPANIES)
+        db.execute("""INSERT INTO outreach_companies(id,name,identity,website,contacts,checked)
+            SELECT id,name,identity,website,contacts,checked FROM outreach_companies_legacy""")
+        db.execute("DROP TABLE outreach_companies_legacy")
     for statement in SCHEMA:
         db.execute(statement)
+    db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
 
 
 def discover(db):
