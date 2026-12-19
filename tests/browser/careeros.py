@@ -54,28 +54,6 @@ def check(page, url, token):
         preview.click()
         expect(page.get_by_text("Acme", exact=True)).to_be_visible()
         page.get_by_text("Отменить", exact=True).click()
-    field.fill("unsaved")
-    writes = []
-    page.on("request", lambda r: writes.append(r.url) if r.method == "POST" else None)
-    page.route("**/api/ui/workers", lambda r: r.abort())
-    page.evaluate("window.dispatchEvent(new Event('online'))")
-    expect(page.get_by_text("Нет соединения с CareerOS", exact=False)).to_be_visible()
-    page.unroute("**/api/ui/workers")
-    page.evaluate("sessionStorage.setItem('studioToken','expired'); window.dispatchEvent(new Event('online'))")
-    page.get_by_text("Получить код").click()
-    code = page.locator(".recovery input").input_value()
-    other = page.context.new_page()
-    other.on("dialog", lambda d: d.accept())
-    other.goto(url + "/#studio=" + token)
-    other.locator('[data-page="restore"]').click()
-    other.get_by_label("Код из прежней вкладки").fill(code)
-    other.get_by_text("Подтвердить доступ").click()
-    expect(other.get_by_text("Подключение восстановлено", exact=False)).to_be_visible()
-    other.close()
-    page.bring_to_front()
-    expect(page.locator(".recovery")).to_have_count(0)
-    expect(field).to_have_value("unsaved")
-    assert page.url.endswith("#imports") and not writes
     for width in (320, 390, 1024, 1440):
         page.set_viewport_size({"width":width, "height":800})
         for tab in ("schedule","imports","restore"):

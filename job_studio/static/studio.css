@@ -933,3 +933,15 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 14px 0; }
 .import-row small { display: block; }
 .recovery { margin-bottom: 14px; border-color: var(--primary); }
 .recovery input { font: 14px monospace; }
+
+dialog.recovery {
+  width: min(580px, 94vw);
+  max-height: 90dvh;
+  overflow: auto;
+  margin: auto;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+dialog.recovery::backdrop { background: rgb(0 0 0 / 72%); }
+.recovery button, .view-restore .narrow button { margin: 4px; max-width: 100%; }
+.view-restore textarea { font: 14px/1.5 monospace; overflow-wrap: anywhere; }

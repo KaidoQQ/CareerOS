@@ -1,19 +1,26 @@
+import { useTransferField } from "./Recovery";
 import React, { useEffect, useRef, useState } from "react";
 import { post } from "./studio";
 import { Button } from "./ui";
 
-export default function ResumeEditor({ owner, jobId, title, close }) {
+export default function ResumeEditor({ owner, jobId, title, close, initial }) {
   const dialog = useRef(null);
   const [cv, setCv] = useState(null);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(true);
   const [message, setMessage] = useState("");
+  useTransferField("cv",owner,cv && cv.text!==text ? {id:jobId,text,revision:cv.revision} : null);
   const target = { owner, job_id: jobId };
   useEffect(() => {
     dialog.current.showModal();
     let active = true;
     post("cv/read", { owner, job_id: jobId }).then(result => {
-      if (active) { setCv(result); setText(result.text); }
+      if (active) { setCv(result);
+        if (initial?.id===jobId && initial.revision===result.revision) setText(initial.text);
+        else {
+          setText(result.text);
+          if(initial?.id===jobId) setMessage("Версия CV изменилась. Сверьте текст с прежней вкладкой.");
+        } }
     }).catch(err => { if (active) setMessage(err.message); })
       .finally(() => { if (active) setBusy(false); });
     return () => { active = false; };

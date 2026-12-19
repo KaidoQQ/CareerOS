@@ -41,7 +41,7 @@ The launcher starts the server on an available port on `127.0.0.1` and opens an 
 
 To run the server without opening a browser, use `.\.venv\Scripts\python.exe -m job_studio.server --no-browser`. Run `.\start_job_studio.bat` again to open the interface. The launcher verifies the running instance before opening a new tab.
 
-**Keep launch links containing `#studio=` and the local `endpoint.json` file private.** The app removes the fragment from the address bar and keeps the session token in the current tab. The port address alone does not grant access.
+**Keep launch links, recovery codes, `recovery-key.json` and `endpoint.json` private.** The launcher tries the last port first and opens a tab with a single-use ticket valid for 60 seconds. If the port is occupied, run the launcher to find the current address. See [browser recovery](docs/SESSION_RECOVERY.md) for the transfer protocol.
 
 ## First search
 

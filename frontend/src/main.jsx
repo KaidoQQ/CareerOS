@@ -10,7 +10,7 @@ import ResumeEditor from "./ResumeEditor";
 import ParsePlus from "./ParsePlus";
 import Application from "./Application";
 import { Icon, Button } from "./ui";
-import { post, useStudio } from "./studio";
+import { post, useStudio, useDisconnected } from "./studio";
 
 import { Overview, Pipeline } from "./Overview";
 
@@ -52,6 +52,8 @@ function Activity({ state }) {
 }
 
 function App() {
+  const offline = useDisconnected();
+  const [transfer,setTransfer] = useState(null);
   const [owner, setOwner] = useState(() => {
     const saved = Number(localStorage.getItem("reviewOwner"));
     return Number.isSafeInteger(saved) && saved > 0 ? saved : 1;
@@ -67,8 +69,18 @@ function App() {
   const [route, sub] = hash.slice(1).split("/");
   const page = pages.some(([id]) => id === route) ? route : route === "review" ? "settings" : "inbox";
   function setPage(target) { location.hash = target; }
-  const { selected, choose, edit, setEdit, filters, setFilters, offset, setOffset, cursor, resetPage } =
+  const { selected, choose, edit, setEdit, filters, setFilters, offset, setOffset, cursor, resetPage, restore } =
     useWorkspace(owner);
+  function receive(value) {
+    restore(value.owner,value);
+    discovery.restore(value.owner,{filters:value.discovery});
+    localStorage.setItem("reviewOwner", String(value.owner));
+    setOwner(value.owner);
+    setTransfer(value);
+    setCvJob(value.cv?.id ?? null);
+    setPage(value.tab);
+  }
+  const recovered = transfer?.owner===owner ? transfer : null;
   const board = useWorkspace(owner);
   const discovery = useWorkspace(owner);
   const activeWorkspace = page === "discovery" ? discovery : page === "pipeline" ? board : null;
@@ -186,7 +198,12 @@ function App() {
           </div>
         </header>
         {page === "overview" && <p className="subtitle">Ваши вакансии, отклики и рекомендации.</p>}
-        <Recovery expired={expired} owner={owner} retry={retry}/>
+        {offline && <Recovery owner={owner} selected={selected} edit={edit} filters={filters}
+          tab={page==="outreach" && sub ? "outreach/"+sub : page} discovery={discovery.filters}/>}
+        {recovered && page!=="restore" && <div className="panel recovery" role="status">
+          Проверьте перенесённые данные и историю отправок. Черновики не сохранены на сервере.
+          <Button onClick={()=>setTransfer(null)}>Проверено</Button>
+        </div>}
         <div className="progress" hidden={!!state && !error && !state.run.running && !state.application.running && !state.application.waiting}>
           <Icon name="activity" />
           <span role="status">
@@ -215,20 +232,23 @@ function App() {
             {page === "assistant" && <Guide open={open} job={state.job} openCv={setCvJob}/>}
             {page === "setup" && <Setup key={owner} action={profileAction} busy={busy}/>}
             {page === "schedule" && <Schedule key={owner} owner={owner}/>}
-            {page === "imports" && <Imports key={owner} owner={owner}/>}
-            {page === "restore" && !expired && <Authorize/>}
+            {page === "imports" && <Imports key={owner} owner={owner} initial={recovered?.importText}/>}
+            {page === "restore" && !expired && <Authorize restore={receive} pages={[
+              ...pages.map(([id])=>id).filter(id=>id!=="restore"),
+              ...["companies","review","sent","gmail","stats","csv"].map(id=>"outreach/"+id)
+            ]}/>}
             {page === "about" && <About/>}
             {page === "overview" && <Overview state={state} open={open} />}
             {page === "pipeline" && <Pipeline showStatus={status => {
               setFilters({ ...defaults, scope: "all", status });
               setPage("inbox");
             }} list={state.list} open={open} offset={board.offset} setOffset={board.setOffset} />}
-            {page === "outreach" && <Outreach view={sub || "companies"} navigate={tab=>setPage("outreach/"+tab)} key={owner} owner={owner} switchProfile={id => profileAction("state", { owner: id })} open={open} />}
+            {page === "outreach" && <Outreach directory={recovered?.directory} initial={recovered?.company} view={sub || "companies"} navigate={tab=>setPage("outreach/"+tab)} key={owner} owner={owner} switchProfile={id => profileAction("state", { owner: id })} open={open} />}
             {page === "inbox" && <div className="panel search-profile">
               <ReviewSettings key={owner} data={state.search} busy={busy} action={profileAction} />
               <Button icon="file" onClick={() => setCvJob("")}>Моё CV</Button>
             </div>}
-            {cvJob !== null && <ResumeEditor owner={owner} jobId={cvJob} title={state.job?.id === cvJob ? state.job.title : ""} close={() => setCvJob(null)} />}
+            {cvJob !== null && <ResumeEditor initial={recovered?.cv} owner={owner} jobId={cvJob} title={state.job?.id === cvJob ? state.job.title : ""} close={() => setCvJob(null)} />}
             {page === "inbox" && <Inbox openCv={setCvJob}
                 {...{
                   state,

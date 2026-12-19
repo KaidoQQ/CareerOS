@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import page_format, schedule, attempts, batches, delivery, mail_accounts, outreach, outreach_api, filter_review, list_pages, linkedin, read_api, resume, workspace_api
+from . import page_format, recovery, schedule, attempts, batches, delivery, mail_accounts, outreach, outreach_api, filter_review, list_pages, linkedin, read_api, resume, workspace_api
 from .applications import (
     ApplicationRunner,
     applicant,
@@ -46,6 +46,12 @@ PARSE_PLUS = ParsePlus(APPLICATIONS)
 
 
 class Handler(BaseHTTPRequestHandler):
+    def authorized(self):
+        value = self.headers.get("X-Studio-Token")
+        return value == TOKEN or (
+            hasattr(self.server, "recovery") and self.server.recovery.authorized(value, TOKEN)
+        )
+
     def log_message(self, *_):
         pass
 
@@ -73,6 +79,15 @@ class Handler(BaseHTTPRequestHandler):
     def _get(self):
         if self.headers.get("Host") != f"127.0.0.1:{self.server.server_port}":
             return self.reply({"error": "Invalid host"}, 403)
+        if self.path == "/launch":
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.end_headers()
+            self.wfile.write(b'<meta charset="utf-8"><body>Opening CareerOS...<script src="/launch.js"></script>')
+            return
         if urlsplit(self.path).path == "/oauth/google":
             try:
                 mail_accounts.finish(parse_qs(urlsplit(self.path).query))
@@ -91,8 +106,11 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("X-Frame-Options", "DENY")
             self.end_headers()
             self.wfile.write(body)
-        elif self.path in ("/studio.css", "/studio.js"):
+        elif self.path in ("/studio.css", "/studio.js", "/launch.js", "/recovery.js"):
             body = (STATIC / self.path[1:]).read_bytes()
+            if self.path == "/recovery.js":
+                public = self.server.recovery.signer.public_key().public_bytes_raw()
+                body = body.replace(b"__PUBLIC_KEY__", public.hex().encode())
             self.send_response(200)
             self.send_header(
                 "Content-Type",
@@ -109,7 +127,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply({"proof": hmac.digest(TOKEN.encode(), challenge.encode(), "sha256").hex()})
             self.reply({"service": "job-studio", "version": 1})
         elif self.path.startswith(("/api/mcp/", "/api/ui/")):
-            if self.headers.get("X-Studio-Token") != TOKEN:
+            if not self.authorized():
                 return self.reply({"error": "Forbidden"}, 403)
             target = urlsplit(self.path)
             params = parse_qs(target.query, keep_blank_values=True)
@@ -175,7 +193,7 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError as exc:
                 self.reply({"error": str(exc)}, 400)
         elif urlsplit(self.path).path == "/api/state":
-            if self.headers.get("X-Studio-Token") != TOKEN:
+            if not self.authorized():
                 return self.reply({"error": "Forbidden"}, 403)
             query = parse_qs(urlsplit(self.path).query)
             workspace = {}
@@ -213,10 +231,10 @@ class Handler(BaseHTTPRequestHandler):
             self.reply({"error": "Not found"}, 404)
 
     def do_POST(self):
-        if (
-            self.headers.get("X-Studio-Token") != TOKEN
-            or self.headers.get("Host") != f"127.0.0.1:{self.server.server_port}"
-        ):
+        action = self.path.removeprefix("/api/recovery/") if self.path.startswith("/api/recovery/") else ""
+        if self.headers.get("Host") != f"127.0.0.1:{self.server.server_port}":
+            return self.reply({"error": "Invalid host"}, 403)
+        if action not in ("login", "deposit") and not self.authorized():
             return self.reply({"error": "Forbidden"}, 403)
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -225,6 +243,27 @@ class Handler(BaseHTTPRequestHandler):
             value = json.loads(self.rfile.read(length) or "{}")
             if not isinstance(value, dict):
                 raise ValueError("Expected a JSON object")
+            if action:
+                origin = self.headers.get("Origin", "")
+                manager = self.server.recovery
+                if action == "deposit":
+                    if (not re.fullmatch(r"http://127\.0\.0\.1:[1-9][0-9]{0,4}", origin)
+                            or int(origin.rsplit(":", 1)[1]) > 65535):
+                        return self.reply({"error": "Invalid origin"}, 403)
+                elif origin != manager.origin:
+                    return self.reply({"error": "Invalid origin"}, 403)
+                if action == "login":
+                    result = manager.login(value.get("ticket"), TOKEN)
+                else:
+                    result = manager.transfer(action, value, self.headers.get("X-Studio-Token"), origin)
+                if result is None:
+                    return self.reply({"error": "Invalid or expired confirmation"}, 403)
+                if action == "deposit":
+                    self.send_response(204)
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    return
+                return self.reply(result)
             if self.path == "/api/schedule":
                 return self.reply(schedule.handle(value))
             if self.path == "/api/queue-jobs":
@@ -361,13 +400,24 @@ class Handler(BaseHTTPRequestHandler):
 class StudioServer(ThreadingHTTPServer):
     request_queue_size = 64
 
+    def server_bind(self):
+        import socket
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.allow_reuse_address = False
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+        self.recovery = recovery.Recovery(self.server_port)
+
 
 def serve():
     from . import backup
     recover_interrupted_submissions()
     delivery.recover()
     backup.schedule(DATA)
-    server = StudioServer(("127.0.0.1", 0), Handler)
+    signer = recovery.signing_key(DATA, write_config)
+    server = recovery.bind(StudioServer, Handler, DATA)
+    server.recovery.signer = signer
+    write_config(DATA / "last-port.json", {"port": server.server_port})
     url = f"http://127.0.0.1:{server.server_port}"
     DATA.mkdir(parents=True, exist_ok=True)
     endpoint = DATA / "endpoint.json"
@@ -375,7 +425,7 @@ def serve():
     schedule_stop = schedule.start(RUNNER)
     print(url, flush=True)
     if "--no-browser" not in sys.argv:
-        webbrowser.open(url + "/#studio=" + TOKEN)
+        webbrowser.open(recovery.launch_url(url, TOKEN))
     try:
         server.serve_forever()
     except KeyboardInterrupt:
@@ -405,7 +455,7 @@ def main():
             url = active["url"]
             print(url, flush=True)
             if "--no-browser" not in sys.argv:
-                webbrowser.open(url + "/#studio=" + active["token"])
+                webbrowser.open(recovery.launch_url(url, active["token"]))
         else:
             print("CareerOS is starting; try again shortly.", file=sys.stderr)
 

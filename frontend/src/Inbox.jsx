@@ -137,10 +137,10 @@ function Detail({ job, state, edit, setEdit, act, busy, openCv }) {
       throw e;
     } finally { setGenerating(false); }
   }
-  const change = (values) => setEdit({ draft, status, revision: edit?.revision ?? job.revision, ...values });
-  const save = async () => {
-    await post("job", { id: job.id, draft, status, revision: edit?.revision ?? job.revision });
-    setEdit(null);
+  const change = (values) => setEdit({ draft, status, recovered:edit?.recovered, revision: edit?.revision ?? job.revision, ...values });
+  const save = async (keepDraft = false) => {
+    const saved = await post("job", { id: job.id, draft, status, revision: edit?.revision ?? job.revision });
+    setEdit(keepDraft ? {draft,status,revision:saved.revision} : null);
   };
   return (
     <>
@@ -157,9 +157,10 @@ function Detail({ job, state, edit, setEdit, act, busy, openCv }) {
         {[job.company, workplace(job)].filter(Boolean).join(" · ")}
       </p>
       <Button icon="file" onClick={() => openCv(job.id)}>CV под вакансию</Button>
-      <Prescore key={state.search.owner + job.id} jobId={job.id} owner={state.search.owner} />
+      {!edit?.recovered && <Prescore key={state.search.owner + job.id} jobId={job.id} owner={state.search.owner} />}
       {state.search.owner === 1 && <>
       {job.error && <p>{job.error}</p>}
+      {edit?.recovered && <p role="status">Черновик перенесён. Сверьте историю и сохраните письмо вручную перед откликом.</p>}
       {edit && edit.revision !== job.revision && <div role="alert">
         Версия на сервере изменилась. Скопируй черновик, если хочешь сохранить свой текст.
         <Button onClick={() => setEdit(null)}>Загрузить сохранённое письмо</Button>
@@ -185,7 +186,7 @@ function Detail({ job, state, edit, setEdit, act, busy, openCv }) {
           icon="send"
           className="primary"
           disabled={
-            busy || !draft.trim() ||
+            busy || edit?.recovered || !draft.trim() ||
             (attempt && !["failed","cancelled"].includes(attempt.state)) ||
             state.application.running ||
             job.status === "applied" ||
@@ -193,8 +194,9 @@ function Detail({ job, state, edit, setEdit, act, busy, openCv }) {
           }
           onClick={() =>
             act(async () => {
-              await save();
+              await save(true);
               await post("apply", { id: job.id });
+              setEdit(null);
             }, "Открываю форму отклика")
           }
         >

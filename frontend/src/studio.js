@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 const launch = new URLSearchParams(location.hash.slice(1)).get("studio");
 if (launch) {
@@ -21,11 +21,38 @@ async function decode(response) {
   return data;
 }
 
-export async function post(path, data = {}, signal) {
-  return decode(await fetch("/api/" + path, {
-    method: "POST", headers: { ...headers(), "Content-Type": "application/json" },
-    body: JSON.stringify(data), signal,
-  }));
+// A failed transport ends trust in this listener for the lifetime of the tab.
+// Do not probe a replacement listener with a stale credential.
+let disconnected = false;
+const listeners = new Set();
+const subscribe = fn => { listeners.add(fn); return () => listeners.delete(fn); };
+export function useDisconnected() {
+  return useSyncExternalStore(subscribe, () => disconnected);
+}
+function freeze() {
+  disconnected = true;
+  listeners.forEach(fn => fn());
+}
+export async function readOnly(path, signal) {
+  return request(path, {signal, cache: "no-store"});
+}
+async function request(path, options) {
+  if (disconnected) throw Error("Связь прервана. Запрос не отправлен.");
+  try {
+    return await decode(await fetch("/api/" + path, {
+      ...options, redirect:"error", credentials:"omit",
+      headers:{...headers(), ...options.headers},
+    }));
+  } catch (error) {
+    if (error.status === 403 || (!error.status && error.name !== "AbortError")) freeze();
+    throw error;
+  }
+}
+export function post(path, data = {}, signal) {
+  return request(path, {
+    method:"POST", headers:{"Content-Type":"application/json"},
+    body:JSON.stringify(data), signal,
+  });
 }
 
 // A resource keeps its last successful value during an outage. A result for
@@ -36,15 +63,13 @@ function useRead(path, version, { poll = false, focus = false } = {}) {
     if (!path) return;
     let active = true, retry, pending, failures = 0, loaded = false;
     async function read() {
-      if (!active || pending || document.hidden) return;
+      if (disconnected || !active || pending || document.hidden) return;
       clearTimeout(retry);
       pending = new AbortController();
       const controller = pending;
-      const timeout = setTimeout(() => controller.abort(), READ_TIMEOUT);
+      const timeout = setTimeout(() => { freeze(); controller.abort(); }, READ_TIMEOUT);
       try {
-        const data = await decode(await fetch("/api/" + path, {
-          headers: headers(), cache: "no-store", signal: controller.signal,
-        }));
+        const data = await readOnly(path, controller.signal);
         if (active) {
           loaded = true;
           failures = 0;
@@ -57,13 +82,13 @@ function useRead(path, version, { poll = false, focus = false } = {}) {
             ...(previous?.path === path ? previous : {}), path,
             code: error.code, status: error.status,
             error: controller.signal.aborted ? "Ответ сервера не получен вовремя" :
-              error.status ? error.message : "Нет соединения с CareerOS. Не закрывайте вкладку. Подключение восстановится автоматически. Перед повторной отправкой проверьте историю.",
+              error.status ? error.message : "Нет соединения с CareerOS. Не закрывайте вкладку. Для восстановления заново запустите CareerOS. Перед повторной отправкой проверьте историю.",
           }));
         }
       } finally {
         clearTimeout(timeout);
         pending = null;
-        if (active && !document.hidden && (poll || failures))
+        if (!disconnected && active && !document.hidden && (poll || failures))
           retry = setTimeout(read, failures ? Math.min(POLL * 2 ** (failures - 1), 30000) : POLL);
       }
     }
