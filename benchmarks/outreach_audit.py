@@ -93,7 +93,7 @@ def analytics(folder, size=10_000, repeats=7):
     return result
 
 
-def run(folder):
+def run(folder, *, compact=False):
     from job_studio import core, filter_review, outreach, server
     from job_studio.mcp_client import ENTRY
     if core.DATA.resolve()!=folder.resolve():
@@ -148,7 +148,11 @@ def run(folder):
         with Client(m,args=[str(ENTRY)]) as client:
             barrier.wait()
             for page in range(20):
-                result=client.call("list_companies",owner=owner,offset=page*500,limit=20)
+                options = {"layout": "rows"} if compact else {}
+                result=client.call("list_companies",owner=owner,offset=page*500,limit=20,**options)
+                if compact:
+                    result["items"] = [dict(zip(result["columns"], row)) for row in result["rows"]]
+                assert [r["id"] for r in result["items"]] == list(range(page*500+1, page*500+21))
                 assert result["total"]==10000 and len(result["items"])==20
                 assert all(row["state"]==("saved" if owner==1 else "skip") for row in result["items"])
             stats=client.call("outreach_metrics",owner=owner,start="2026-01-01",end="2026-01-31")
@@ -167,14 +171,20 @@ def run(folder):
     timings=sorted(t for m in results for t in m["latencies"])
     assert len(timings)==42 and counts["http_json_bytes"] and counts["sql_after_open"]
     assert counts["connections"] and counts["sql_on_open"]
+    counts.setdefault("create_statements", 0)
+    assert counts["create_statements"] == 0, "Warm directory reads should not create tables"
     counts.setdefault("persistent_creates", 0)
     assert counts["persistent_creates"] == 0, "Warm reads should not reinstall the schema"
-    print(json.dumps(dict(counts,analytics=analytics(folder),companies=10000,profiles=2,calls=len(timings),
+    print(json.dumps(dict(counts,layout="rows" if compact else "objects",analytics=analytics(folder),companies=10000,profiles=2,calls=len(timings),
           median_ms=round(statistics.median(timings),2),p95_ms=round(timings[math.ceil(.95*len(timings))-1],2),
           mcp_json_bytes=sum(m["mcp_bytes"] for m in results),faults=failures()),indent=2))
 
 
 if __name__=="__main__":
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--rows", action="store_true", help="Request the compact company page layout")
+    args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         os.environ.update(JOB_STUDIO_DATA=tmp,PYTHON_DOTENV_DISABLED="1")
-        run(Path(tmp))
+        run(Path(tmp), compact=args.rows)
