@@ -98,6 +98,34 @@ For an individual MCP search, call `collect_linkedin_jobs(url, limit)` with a li
 
 Start an application separately with `start_application`. Complete LinkedIn Easy Apply yourself. For an external application form, open the employer's form from the listing and select **Continue** in CareerOS.
 
+## Scheduled collection and company imports
+
+Use the MCP tools or the commands below with a running Studio server. The examples use PowerShell and profile 1. The redesign will add dedicated controls later.
+
+**Scheduled search** is off by default. Each profile can have one schedule. The server checks every 30 seconds, using that profile's keywords and the workspace's enabled sources, exclusion terms and limits. Results go into the shared vacancy archive. Scheduled runs never generate letters, send email or submit applications.
+
+```powershell
+# Check the schedule without changing it
+'{"owner":1}' | python -m job_studio.mcp_client collection_schedule -
+# Set 09:00 Warsaw time, Monday through Friday
+'{"owner":1,"operation":"set","at":"09:00","zone":"Europe/Warsaw","days":[1,2,3,4,5],"confirmed":true}' | python -m job_studio.mcp_client collection_schedule -
+# Disable future runs
+'{"owner":1,"operation":"disable","confirmed":true}' | python -m job_studio.mcp_client collection_schedule -
+```
+
+The server must be running. It catches up within one hour of the planned time. It skips nonexistent local times during spring clock changes and runs once at the first occurrence of repeated times in autumn. Disabling a schedule leaves a running job alone. Use the existing stop action to cancel it.
+
+**Company discovery** accepts CSV with a `name,website` header, a JSON array of companies with a name and optional HTTPS website, or JSON-LD Organization, Corporation and JobPosting records (including an `@graph`). Use up to 500 records and 64 KiB of input and normalized CSV. The [Arbeitnow public feed](https://www.arbeitnow.com/blog/job-board-api) provides employer names without an API key. Only the page number is sent to Arbeitnow. Filters run locally on that page. A remote flag does not establish eligibility to work from a specific country.
+
+```powershell
+# Local JSON preview
+'{"owner":1,"operation":"preview","source":"json","text":"[{\"name\":\"Example Labs\"}]"}' | python -m job_studio.mcp_client company_import -
+# Separate external preview, only when authorized
+'{"owner":1,"operation":"preview","source":"arbeitnow","page":1,"query":"python","remote":true,"authorized":true}' | python -m job_studio.mcp_client company_import -
+```
+
+Review all pages before confirming. A preview token is scoped to one profile and valid for up to ten minutes, until server restart or eviction from the last 32 previews. Commit uses the frozen preview and makes no network call. The same source and normalized records reuse the existing batch. Use the [operation reference](docs/OUTREACH_TASKS.md#schedule-and-company-imports) for paging, confirmation, history and undo.
+
 ## Career-Ops scoring
 
 Enter target roles and verified experience in Settings. You can attach a PDF with selectable text and specify a minimum annual salary in PLN. Enter the annual amount directly. CareerOS does not convert hourly or monthly figures.
@@ -225,7 +253,7 @@ MCP uses stdio and finds the active web server through the local `endpoint.json`
 
 After an HTTP restart, the next MCP call reads the new address and token. An interrupted GET can retry once against a changed endpoint after a challenge check. A POST is never replayed automatically. Check the original operation's status before retrying. When tool definitions change, the next call signals a catalog change and stops before dispatch. Refresh `tools/list` or restart the MCP client if it caches tools. After updating the stdio transport itself, restart the client once.
 
-If tools are missing after an update, restart Studio and reconnect your MCP client. From the project root, run `python -m job_studio.mcp_client` to check the tools advertised by a fresh copy. This checks discovery only. To exercise the running server from a shell, pipe UTF-8 JSON with your profile ID to one of the 14 Outreach tools. For example, in PowerShell run the following command.
+If tools are missing after an update, restart Studio and reconnect your MCP client. From the project root, run `python -m job_studio.mcp_client` to check the tools advertised by a fresh copy. This checks discovery only. To exercise the running server from a shell, pipe UTF-8 JSON with your profile ID to one of the 15 Outreach tools or the schedule tool. For example, in PowerShell run the following command.
 
 ```powershell
 '{"owner":1,"limit":5}' | python -m job_studio.mcp_client outreach_queue_status -
@@ -243,6 +271,7 @@ Start with a compact list. Fetch details only for selected IDs. Save the job ID 
 | `application_diagnostics` | Read the full message and form diagnostics during a manual pause. |
 | `list_search_profiles` | Find a profile and its owner ID. |
 | `search_vacancies` | View profile criteria and matches or refresh sources. |
+| `collection_schedule` | Check, set or disable recurring collection by profile. |
 | `collect_vacancies` | Start collection. Pass `generate_letters=false` to shortlist jobs first. |
 | `collect_linkedin_jobs` | Run an individual LinkedIn search. |
 | `stop_collection` | Stop collection while leaving the separate application workflow running. |
@@ -272,6 +301,7 @@ Pass the numeric profile `owner` on every call. Supply `authorized=true` only wi
 
 | Tool | When to use it |
 |---|---|
+| `company_import` | Preview local files or Arbeitnow, confirm a batch, list history or undo. |
 | `discover_companies` | Import employers from saved vacancies locally. |
 | `list_companies` | Check contact history and application flags. Continue with `next_offset` as `offset`. |
 | `score_companies` | Rank locally with the same filters and optional internship preference. |
