@@ -40,6 +40,8 @@ jobs:
       - run: python -m pip install -r requirements.txt
       - run: python -m playwright install --with-deps chromium
       - run: python -m tests.browser.ui
+      - run: python -m tests.browser.outreach_history
+      - run: python -m tests.browser.careeros
       - run: python -m tests.browser.applications
       - run: python -m tests.browser.worker
       - name: Run synthetic MCP workload

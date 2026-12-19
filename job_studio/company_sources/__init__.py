@@ -59,6 +59,7 @@ def undo(db, owner, batch):
             AND id IN (SELECT company FROM csv_created)
             AND NOT EXISTS(SELECT 1 FROM csv_links WHERE company=:id)
             AND NOT EXISTS(SELECT 1 FROM outreach_sources WHERE company=:id)
+            AND NOT EXISTS(SELECT 1 FROM career_events WHERE company=:id)
             AND NOT EXISTS(SELECT 1 FROM outreach_events WHERE company=:id)
             AND NOT EXISTS(SELECT 1 FROM outreach_drafts WHERE company=:id)
             AND NOT EXISTS(SELECT 1 FROM mail_queue WHERE company=:id)

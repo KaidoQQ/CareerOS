@@ -98,7 +98,14 @@ def run_session(core, data):
 
 def check_mail_review(page):
     approved = []
+    classified = []
     def fixture(route):
+        if route.request.url.endswith("/reply-review"):
+            body = route.request.post_data_json
+            if body["operation"] == "pending":
+                return route.fulfill(json={"items": [{"mid":"reply-42","address":"jobs@example.org"}]})
+            classified.append(body)
+            return route.fulfill(json={"ok":True})
         if route.request.url.endswith("/approve"):
             approved.append(route.request.post_data_json)
             return route.fulfill(json={"ok": True})
@@ -110,7 +117,8 @@ def check_mail_review(page):
         if approved:
             return route.fulfill(json=dict(address="user@example.org",metadata=True,items=[
                 dict(id=42,state="sent",sender="user@example.org",recipient="jobs@example.org",
-                     name="Example",subject="Test",has_thread=True,result="receipt")]))
+                     name="Example",subject="Test",has_thread=True,result="receipt",
+                     outcomes="reply" if classified else "uncertain")]))
         items = [dict(id=i, name=f"Example {i}", sender="user@example.org", recipient=f"jobs{i}@example.org",
                       state="review", subject="Internship", body="Test only") for i in range(42, 54)]
         items[0].update(filename="CV.pdf", size=1024, digest="a"*64)
@@ -142,6 +150,18 @@ def check_mail_review(page):
     page.get_by_text("Отправленные", exact=True).click()
     page.get_by_text("Проверить ответы",exact=True).click()
     expect(page.get_by_text("Новых ответов нет",exact=False)).to_be_visible()
+    page.get_by_text("Другие цепочки и спорные ответы").click()
+    page.get_by_text("Уточнить тип ответа").click()
+    answer = page.get_by_role("button", name="Ответ", exact=True)
+    page.once("dialog", lambda dialog: dialog.dismiss())
+    answer.click()
+    assert not classified
+    page.once("dialog", lambda dialog: dialog.accept())
+    answer.click()
+    expect(page.locator(".mail-tags").get_by_text("Ответ", exact=True)).to_be_visible()
+    assert len(classified) == 1
+    assert classified[0]["operation"] == "resolve" and classified[0]["confirmed"] is True
+    assert classified[0]["kind"] == "reply" and classified[0]["mid"] == "reply-42"
     page.locator('[data-page="inbox"]').click()
     page.go_back()
     expect(page.locator(".mail-entry")).to_be_visible()
@@ -153,6 +173,37 @@ def check_mail_review(page):
 
 def check_workspace(page, url, token, core):
     page.goto(url + "/#studio=" + token, wait_until="domcontentloaded")
+    sidebar = page.locator(".shell > aside")
+    initial_bounds = sidebar.bounding_box()
+    assert initial_bounds["width"] == 220
+    page.locator('[data-page="overview"]').click()
+    expect(page.locator(".metrics strong").first).to_have_text("1")
+    expect(page.locator(".bars > div")).to_have_count(7)
+    assert sidebar.bounding_box() == initial_bounds
+    page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
+    assert sidebar.bounding_box() == initial_bounds
+    page.locator('[data-page="pipeline"]').click()
+    expect(page.locator(".pipeline button").first).to_contain_text("Python Engineer")
+    assert sidebar.bounding_box() == initial_bounds
+    page.locator('[data-page="discovery"]').click()
+    expect(page.locator(".discovery article h2")).to_have_text("Python Engineer")
+    signals = page.locator(".discovery details")
+    expect(signals.first).to_be_visible(timeout=15000)
+    signals.first.locator("summary").click()
+    expect(signals.first.locator("p")).to_be_visible()
+    page.locator('[data-page="assistant"]').click()
+    page.get_by_label("Найти действие").fill("резюме")
+    expect(page.locator(".narrow button.field")).to_have_count(1)
+    page.locator('[data-page="about"]').click()
+    expect(page.locator(".poster")).to_have_count(4)
+    page.locator('[data-page="setup"]').click()
+    page.get_by_label("Название профиля").fill("Test profile")
+    page.get_by_text("Продолжить →").click()
+    expect(page.get_by_text("Шаг 2 из 5")).to_be_visible()
+    page.get_by_role("button", name="Гибрид", exact=True).click()
+    expect(page.get_by_label("Города для гибридной работы")).to_be_visible()
+    page.keyboard.press("Control+k")
+    expect(page.locator("#inbox .toolbar input")).to_be_focused()
     page.get_by_role("button", name="Настройки", exact=True).click()
     profile = page.get_by_label("Подтверждённый опыт для генерации писем")
     bulk_filter = page.get_by_role("checkbox", name="Пропускать слабые совпадения", exact=False)

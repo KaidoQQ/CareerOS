@@ -141,6 +141,6 @@ def supervise(runner, job, target=_session):
             runner.state["message"] = f"{reason} ({state})"
         except Exception:
             logging.exception("Could not reconcile browser attempt")
-            runner.state["message"] = "Restart Job Studio to verify this application"
+            runner.state["message"] = "Restart CareerOS to verify this application"
     finally:
         runner._finished()

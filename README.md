@@ -1,10 +1,23 @@
-# Job Studio
+![CareerOS fox logo and wordmark](docs/careeros-banner.png)
 
-Job Studio is a local web app for finding jobs, reviewing matches, drafting cover letters, tailoring CVs, and submitting applications through a visible browser. Its built-in Model Context Protocol (MCP) server gives agents such as Codex and Claude access to the same local workspace.
+# CareerOS
 
-**Start with a search or a draft.** Clicking **Apply** or calling `start_application` can send your CV and personal details to an employer. If a submission has no confirmation, [verify the outcome](#application-recovery) before trying again.
+Search for jobs, compare matches, tailor your CV and track applications in one local workspace. CareerOS was previously called Job Studio. The Python package and launcher still use the original name.
 
-[Windows setup](#windows-setup) · [AI providers](#configure-ai-providers) · [Job sources](#job-sources) · [MCP tools](#mcp-tool-reference) · [Development](#development) · [License](#license)
+[Install on Windows](#windows-setup) · [Run your first search](#first-search) · [Connect an AI provider](#configure-ai-providers) · [Development](#development) · [License](#license)
+
+## Choose a workflow
+
+| Goal | Where to start |
+| --- | --- |
+| Find relevant roles | [Job sources](#job-sources) and [match scoring](#career-ops-scoring) |
+| Prepare an application | [Tailor your CV](#create-and-tailor-a-cv) and [draft outreach](#outreach) |
+| Submit and review | [Apply in a visible browser](#apply-for-a-job) and [recover an interrupted submission](#application-recovery) |
+| Work with an agent | [Connect Codex or another MCP client](#connect-codex-or-another-mcp-client) and [explore the tools](#mcp-tool-reference) |
+| Understand data storage | [Local data and external services](#local-data-and-external-services) |
+
+> [!IMPORTANT]
+> Clicking **Apply** or calling `start_application` can send your CV and personal details to an employer. If a submission has no confirmation, [verify the outcome](#application-recovery) before trying again.
 
 ## Windows setup
 
@@ -38,11 +51,11 @@ To run the server without opening a browser, use `.\.venv\Scripts\python.exe -m 
 4. Choose **By profile** to filter by city, work arrangement, posting age, and keywords. Choose **All saved** to search the archive. Filter by text or status. Jobs with known publication dates appear newest first.
 5. Open a job to review the original posting and its local Career-Ops score. For a single URL, use **Parse Plus** and choose whether to prepare a letter or also start an application.
 
-Job Studio stores listings in SQLite and identifies repeat postings by publisher ID or canonical URL. Separate openings can share a title and employer.
+CareerOS stores listings in SQLite and identifies repeat postings by publisher ID or canonical URL. Separate openings can share a title and employer.
 
 ## Configure AI providers
 
-Job Studio calls hosted models through their APIs. Each contributor should use their own keys. After installing the Python dependencies, create a local configuration in the repository root. Skip the copy step if you already have an `.env` file.
+CareerOS calls hosted models through their APIs. Each contributor should use their own keys. After installing the Python dependencies, create a local configuration in the repository root. Skip the copy step if you already have an `.env` file.
 
 ```powershell
 Copy-Item .env.example .env
@@ -63,27 +76,27 @@ To switch models, enter a text model ID available to your account. Restart the w
 .\.venv\Scripts\python.exe -m job_studio.check_ai gemini
 ```
 
-In **Settings → Letter generation**, select the provider and save. Disable fallback if you have only one key. With both keys configured and fallback enabled, Job Studio tries the second provider if the first request fails. Add verified experience and the path to your PDF in the profile settings.
+In **Settings → Letter generation**, select the provider and save. Disable fallback if you have only one key. With both keys configured and fallback enabled, CareerOS tries the second provider if the first request fails. Add verified experience and the path to your PDF in the profile settings.
 
-Job Studio reads `.env` next to this README regardless of the working directory. Process environment variables take precedence. Keys can also come from the system keyring under `UpWorkAITool`. The interface can save your Infercom key there. Git ignores the local `.env` file. MCP clients use the running server's provider configuration.
+CareerOS reads `.env` next to this README regardless of the working directory. Process environment variables take precedence. Keys can also come from the system keyring under `UpWorkAITool`. The interface can save your Infercom key there. Git ignores the local `.env` file. MCP clients use the running server's provider configuration.
 
 ## Job sources
 
-Job Studio reads public employer feeds from Ashby and Workable. For HTML listings, it extracts links and available `JobPosting` fields such as employer, description, city, publication date, and closing date. The default configuration includes Just Join IT, No Fluff Jobs, and several employer career pages. Coverage depends on what each source exposes.
+CareerOS reads public employer feeds from Ashby and Workable. For HTML listings, it extracts links and available `JobPosting` fields such as employer, description, city, publication date, and closing date. The default configuration includes Just Join IT, No Fluff Jobs, and several employer career pages. Coverage depends on what each source exposes.
 
 ### Upwork
 
-Job Studio has separate adapters for individual jobs and [Best Matches](https://www.upwork.com/nx/find-work/best-matches). Add the Best Matches URL to your sources to collect listings. The collector filters titles and known links before opening individual jobs. Use **Parse Plus** for a single link. A known URL reopens its saved job. Parsing and applying are separate actions.
+CareerOS has separate adapters for individual jobs and [Best Matches](https://www.upwork.com/nx/find-work/best-matches). Add the Best Matches URL to your sources to collect listings. The collector filters titles and known links before opening individual jobs. Use **Parse Plus** for a single link. A known URL reopens its saved job. Parsing and applying are separate actions.
 
 ### LinkedIn Jobs
 
 In **Settings → LinkedIn Jobs**, paste a filtered search URL such as `https://www.linkedin.com/jobs/search/…` and select **Collect from LinkedIn**. Save the settings to include this search in future collection runs. With no URL, the one-time search looks for backend internships and entry-level roles in Poland posted in the last seven days.
 
-The collector reads one public results page sorted by date. It extracts the title, employer, location, link, and publication date when available. Numeric LinkedIn job IDs prevent duplicates across tracking URLs. Job Studio loads the full description when preparing a letter and reports access restrictions or sign-in pages.
+The collector reads one public results page sorted by date. It extracts the title, employer, location, link, and publication date when available. Numeric LinkedIn job IDs prevent duplicates across tracking URLs. CareerOS loads the full description when preparing a letter and reports access restrictions or sign-in pages.
 
 For an individual MCP search, call `collect_linkedin_jobs(url, limit)` with a limit of up to 100 results from one page. Use `list_vacancies(query="LinkedIn")` to browse and `parse_vacancy(url)` to prepare a letter. General collection through `collect_vacancies` includes the saved search.
 
-Start an application separately with `start_application`. Complete LinkedIn Easy Apply yourself. For an external application form, open the employer's form from the listing and select **Continue** in Job Studio.
+Start an application separately with `start_application`. Complete LinkedIn Easy Apply yourself. For an external application form, open the employer's form from the listing and select **Continue** in CareerOS.
 
 ## Scheduled collection and company imports
 
@@ -115,7 +128,7 @@ Review all pages before confirming. A preview token is scoped to one profile and
 
 ## Career-Ops scoring
 
-Enter target roles and verified experience in Settings. You can attach a PDF with selectable text and specify a minimum annual salary in PLN. Enter the annual amount directly. Job Studio does not convert hourly or monthly figures.
+Enter target roles and verified experience in Settings. You can attach a PDF with selectable text and specify a minimum annual salary in PLN. Enter the annual amount directly. CareerOS does not convert hourly or monthly figures.
 
 Each job shows a score from 0 to 5 with explanations for role fit, required skills, professional domain, and salary. **An unknown signal counts as 4 out of 5.** Read the explanations alongside the score, especially when a posting has limited information. Decide for yourself whether the work arrangement suits you.
 
@@ -146,7 +159,7 @@ Review requires verified experience and target roles. SQLite stores each batch, 
 
 ## Create and tailor a CV
 
-**My CV** opens the selected profile's editable base CV. On first use, Job Studio loads text from the PDF or verified experience. You can write it yourself or choose **Draft with AI**. Review the text, then select **Save CV** and **Download DOCX**.
+**My CV** opens the selected profile's editable base CV. On first use, CareerOS loads text from the PDF or verified experience. You can write it yourself or choose **Draft with AI**. Review the text, then select **Save CV** and **Download DOCX**.
 
 **CV for this job** opens a separate version. **Tailor with AI** sends the CV text, profile, and job description to the configured provider and returns an editable draft. You can edit and export manually without an API key.
 
@@ -213,7 +226,7 @@ Only start a batch when the user has authorized every employer. The primary prof
 
 1. Open the saved job and review the original listing and letter. Edit, save, or copy the draft. Letter generation uses the facts in your profile.
 2. Choose **Apply** to open a visible browser. The browser worker fills supported forms, including embedded dialogs, attaches the configured CV, and attempts submission. Unfamiliar layouts or redirects may require manual input.
-3. If a required answer is missing, Job Studio may suggest one using your profile and PDF text. Check the evidence and either confirm the suggestion or enter your own answer. You can save confirmed text answers for reuse. Consent choices apply only to the current form.
+3. If a required answer is missing, CareerOS may suggest one using your profile and PDF text. Check the evidence and either confirm the suggestion or enter your own answer. You can save confirmed text answers for reuse. Consent choices apply only to the current form.
 4. After a manual step, resume automation, cancel the attempt, or mark it as submitted manually once the site confirms receipt. The activity log records stages, errors, and outcomes.
 
 ### Application recovery
@@ -325,7 +338,7 @@ The checkpoint contains the reason, window boundaries, and the job ID and status
 
 ## Local data and external services
 
-By default, Job Studio stores jobs, letters, and history in `job_studio_data/jobs.sqlite3`. The data directory also holds settings, applicant details, server connection information, submission evidence, and browser profiles. The application CV is selected by its local file path.
+By default, CareerOS stores jobs, letters, and history in `job_studio_data/jobs.sqlite3`. The data directory also holds settings, applicant details, server connection information, submission evidence, and browser profiles. The application CV is selected by its local file path.
 
 To reuse an existing workspace, set `JOB_STUDIO_DATA` to its absolute directory path before starting both the web server and MCP. Only one web server can manage a data directory at a time. Each contributor should use their own profile, credentials, and database.
 
@@ -338,9 +351,9 @@ To reuse an existing workspace, set `JOB_STUDIO_DATA` to its absolute directory 
 
 ### Salary history and letter cache
 
-The server creates the SQLite tables and triggers when it first opens the database. A job card shows up to 20 recent salary observations. UTC timestamps show when Job Studio detected a change. The employer may have changed the posting earlier.
+The server creates the SQLite tables and triggers when it first opens the database. A job card shows up to 20 recent salary observations. UTC timestamps show when CareerOS detected a change. The employer may have changed the posting earlier.
 
-- Job Studio reads structured JSON-LD `baseSalary` data and public feeds, including Ashby. It ignores arbitrary amounts in description text. HTML listings with a known salary become eligible for another check after 24 hours during collection. Feed values are compared whenever a record reaches the database.
+- CareerOS reads structured JSON-LD `baseSalary` data and public feeds, including Ashby. It ignores arbitrary amounts in description text. HTML listings with a known salary become eligible for another check after 24 hours during collection. Feed values are compared whenever a record reaches the database.
 - Triggers record the first known amount and subsequent changes. A missing amount preserves the last observation. Currencies and pay periods stay in their original units. History starts with the first observation. Deleting a job removes its salary history and cached letter.
 - `letter_cache` stores the latest successfully generated letter per job and a hash of the prompt and model settings. Treat cached letters as personal data. Changes to relevant job fields or salary clear the cache. Changing the profile text or model changes the hash on the next request. Saved letters remain intact. The letter cache excludes consent choices and form answers.
 
@@ -426,4 +439,4 @@ On pushes and pull requests, GitHub Actions runs Python and MCP tests, rebuilds 
 
 ## License
 
-Job Studio is available under the [MIT License](LICENSE). The bundled Career-Ops code retains its [original MIT license and attribution](integrations/career-ops/LICENSE).
+CareerOS is available under the [MIT License](LICENSE). The bundled Career-Ops code retains its [original MIT license and attribution](integrations/career-ops/LICENSE).
