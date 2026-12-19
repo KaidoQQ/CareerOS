@@ -98,7 +98,14 @@ def run_session(core, data):
 
 def check_mail_review(page):
     approved = []
+    classified = []
     def fixture(route):
+        if route.request.url.endswith("/reply-review"):
+            body = route.request.post_data_json
+            if body["operation"] == "pending":
+                return route.fulfill(json={"items": [{"mid":"reply-42","address":"jobs@example.org"}]})
+            classified.append(body)
+            return route.fulfill(json={"ok":True})
         if route.request.url.endswith("/approve"):
             approved.append(route.request.post_data_json)
             return route.fulfill(json={"ok": True})
@@ -110,7 +117,8 @@ def check_mail_review(page):
         if approved:
             return route.fulfill(json=dict(address="user@example.org",metadata=True,items=[
                 dict(id=42,state="sent",sender="user@example.org",recipient="jobs@example.org",
-                     name="Example",subject="Test",has_thread=True,result="receipt")]))
+                     name="Example",subject="Test",has_thread=True,result="receipt",
+                     outcomes="reply" if classified else "uncertain")]))
         items = [dict(id=i, name=f"Example {i}", sender="user@example.org", recipient=f"jobs{i}@example.org",
                       state="review", subject="Internship", body="Test only") for i in range(42, 54)]
         items[0].update(filename="CV.pdf", size=1024, digest="a"*64)
@@ -142,6 +150,18 @@ def check_mail_review(page):
     page.get_by_text("Отправленные", exact=True).click()
     page.get_by_text("Проверить ответы",exact=True).click()
     expect(page.get_by_text("Новых ответов нет",exact=False)).to_be_visible()
+    page.get_by_text("Другие цепочки и спорные ответы").click()
+    page.get_by_text("Уточнить тип ответа").click()
+    answer = page.get_by_role("button", name="Ответ", exact=True)
+    page.once("dialog", lambda dialog: dialog.dismiss())
+    answer.click()
+    assert not classified
+    page.once("dialog", lambda dialog: dialog.accept())
+    answer.click()
+    expect(page.locator(".mail-tags").get_by_text("Ответ", exact=True)).to_be_visible()
+    assert len(classified) == 1
+    assert classified[0]["operation"] == "resolve" and classified[0]["confirmed"] is True
+    assert classified[0]["kind"] == "reply" and classified[0]["mid"] == "reply-42"
     page.locator('[data-page="inbox"]').click()
     page.go_back()
     expect(page.locator(".mail-entry")).to_be_visible()
