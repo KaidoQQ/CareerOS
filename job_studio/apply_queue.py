@@ -27,7 +27,7 @@ def run(selected):
             state = request("/api/mcp/status")
             current = state["application"]
             if current["job_id"] != job["id"]:
-                raise RuntimeError("Application changed in Job Studio")
+                raise RuntimeError("Application changed in CareerOS")
             if current["waiting"]:
                 print(
                     json.dumps(

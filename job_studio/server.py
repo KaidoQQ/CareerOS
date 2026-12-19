@@ -401,7 +401,7 @@ def main():
             if "--no-browser" not in sys.argv:
                 webbrowser.open(url + "/#studio=" + active["token"])
         else:
-            print("Job Studio is starting; try again shortly.", file=sys.stderr)
+            print("CareerOS is starting; try again shortly.", file=sys.stderr)
 
 
 if __name__ == "__main__":

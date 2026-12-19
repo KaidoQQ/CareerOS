@@ -14,6 +14,8 @@ import { post, useStudio } from "./studio";
 
 import { Overview, Pipeline } from "./Overview";
 
+import { Recovery, Authorize } from "./Recovery";
+import { Schedule, Imports } from "./Automation";
 import About from "./About";
 import { Discovery, Guide, Setup } from "./CareerTools";
 
@@ -22,12 +24,15 @@ const pages = [
   ["inbox", "Вакансии"],
   ["pipeline", "Доска вакансий"],
   ["discovery", "Подбор вакансий", "Поиск"],
+  ["schedule", "Расписание"],
+  ["imports", "Импорт компаний"],
   ["parseplus", "Parse plus"],
   ["outreach", "Outreach", "Инструменты"],
   ["assistant", "Ассистент"],
   ["setup", "Новый профиль", "Система"],
   ["settings", "Настройки"],
   ["activity", "Активность"],
+  ["restore", "Восстановить вкладку"],
   ["about", "О CareerOS"],
 ];
 
@@ -90,7 +95,7 @@ function App() {
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
   }, []);
-  const { state, error, staleCursor, missingProfile, lastLoaded, notice, act, busy, retry } = useStudio({
+  const { state, error, expired, staleCursor, missingProfile, lastLoaded, notice, act, busy, retry } = useStudio({
     owner, page, selected,
     filters: page === "pipeline" ? { ...defaults, scope: "all" } :
       page === "discovery" ? discovery.filters : summary ? defaults : filters,
@@ -181,6 +186,7 @@ function App() {
           </div>
         </header>
         {page === "overview" && <p className="subtitle">Ваши вакансии, отклики и рекомендации.</p>}
+        <Recovery expired={expired} owner={owner} retry={retry}/>
         <div className="progress" hidden={!!state && !error && !state.run.running && !state.application.running && !state.application.waiting}>
           <Icon name="activity" />
           <span role="status">
@@ -208,6 +214,9 @@ function App() {
             {page === "discovery" && <Discovery key={owner} state={state} workspace={discovery} open={open} openCv={setCvJob}/>}
             {page === "assistant" && <Guide open={open} job={state.job} openCv={setCvJob}/>}
             {page === "setup" && <Setup key={owner} action={profileAction} busy={busy}/>}
+            {page === "schedule" && <Schedule key={owner} owner={owner}/>}
+            {page === "imports" && <Imports key={owner} owner={owner}/>}
+            {page === "restore" && !expired && <Authorize/>}
             {page === "about" && <About/>}
             {page === "overview" && <Overview state={state} open={open} />}
             {page === "pipeline" && <Pipeline showStatus={status => {

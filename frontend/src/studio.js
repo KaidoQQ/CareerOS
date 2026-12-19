@@ -55,9 +55,9 @@ function useRead(path, version, { poll = false, focus = false } = {}) {
           failures++;
           setSnapshot(previous => ({
             ...(previous?.path === path ? previous : {}), path,
-            code: error.code,
+            code: error.code, status: error.status,
             error: controller.signal.aborted ? "Ответ сервера не получен вовремя" :
-              error.status ? error.message : "Нет соединения с приложением",
+              error.status ? error.message : "Нет соединения с CareerOS. Не закрывайте вкладку. Подключение восстановится автоматически. Перед повторной отправкой проверьте историю.",
           }));
         }
       } finally {
@@ -137,7 +137,8 @@ export function useStudio({ owner, page, selected, filters, offset, cursor }) {
   const resources = [legacyRead, revision, bootstrap, workers, list, detail, activity].filter(Boolean);
   const staleCursor = list?.code === "stale_cursor";
   const missingProfile = resources.some(r => r.code === "missing_profile");
-  const error = resources.find(r => r.error)?.error;
+  const expired = resources.some(r => r.error && r.status === 403);
+  const error = expired ? "Нужна повторная авторизация" : resources.find(r => r.error)?.error;
   const lastLoaded = Math.max(0, ...resources.map(r => r.at || 0));
   const state = legacy ? legacyRead?.data && legacyView(legacyRead.data, filters, selected, offset)
     : bootstrap?.data && workers?.data && {
@@ -169,5 +170,5 @@ export function useStudio({ owner, page, selected, filters, offset, cursor }) {
       setBusy(false);
     }
   }
-  return { state, error, staleCursor, missingProfile, lastLoaded, notice, act, busy, retry: () => setEpoch(value => value + 1) };
+  return { state, error, expired, staleCursor, missingProfile, lastLoaded, notice, act, busy, retry: () => setEpoch(value => value + 1) };
 }

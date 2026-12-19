@@ -921,3 +921,15 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 14px 0; }
   .narrow .actions { gap: 6px; }
   .narrow .actions button { font-size: 14px; padding-inline: 10px; }
 }
+
+.automation { display: grid; gap: 14px; grid-template-columns: minmax(0,1fr); }
+.automation fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.automation label { font-size: 14px; }
+.automation input, .automation textarea, .automation select { margin-top: 6px; min-width: 0; }
+.automation .actions button { padding: 8px 12px; }
+.automation [role=alert] { color: #ffb6aa; }
+.automation .metrics h3 { margin-top: 12px; }
+.import-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid var(--line); padding: 12px 0; }
+.import-row small { display: block; }
+.recovery { margin-bottom: 14px; border-color: var(--primary); }
+.recovery input { font: 14px monospace; }
