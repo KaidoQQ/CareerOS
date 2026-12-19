@@ -1,3 +1,4 @@
+import { useTransferField } from "./Recovery";
 import React, { useEffect, useState } from "react";
 import { post } from "./studio";
 import { Button, Field } from "./ui";
@@ -113,10 +114,11 @@ export default function MailQueue({tab,navigate,owner,mail,setMail,epoch,refresh
   const [checks,setChecks] = useState({});
   const [checking,setChecking] = useState(null);
   const [offline,setOffline] = useState("");
-  const [search,setSearch] = useState("");
-  const [filter,setFilter] = useState(historyView.state || "all");
+  const [search,setSearch] = useState(historyView.search || "");
+  const [filter,setFilter] = useState(["all","without",...Object.keys(outcomes),...Object.keys(names)].includes(historyView.state) ? historyView.state : "all");
   const [start,from] = useState(historyView.start || ""), [end,to] = useState(historyView.end || "");
   const [pages,setPages] = useState([0]);
+  useTransferField("mail",owner,{search,filter,start,end});
   const before = pages[pages.length-1];
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Warsaw";
   const requestKey = JSON.stringify([owner,search,filter,start,end,before,timezone]);

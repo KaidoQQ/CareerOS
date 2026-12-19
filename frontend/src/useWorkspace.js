@@ -29,6 +29,9 @@ export function useWorkspace(owner) {
   return {
     selected, choose, edit, filters, offset, setOffset,
     cursor: cursors[offset],
+    restore: (id, value) => setWorkspaces(previous => ({
+      ...previous, [id]: { ...firstPage, filters:value.filters, selected:value.selected, edit:value.edit },
+    })),
     resetPage: () => updateWorkspace(firstPage),
     setFilters: value => updateWorkspace({ filters: value, ...firstPage }),
     setEdit: value => updateWorkspace({ edit: value }),

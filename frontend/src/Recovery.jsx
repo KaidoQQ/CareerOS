@@ -1,140 +1,389 @@
-import React, { useEffect, useState } from "react";
-import { Button } from "./ui";
+import React, { useEffect, useRef, useState } from "react";
+import { readOnly, useDisconnected } from "./studio";
+import { Button, statuses } from "./ui";
 
-// An expiring, same-origin rendezvous. Only the requesting tab knows the
-// random channel name until the operator copies it to the authorized tab.
-export function Recovery({ expired, owner, retry }) {
+// This promise is created only once, while loading the trusted application.
+const bridge = import("/recovery.js").catch(() => null);
+const fields = new Map();
+export function useTransferField(name, owner, value) {
+  useEffect(() => {
+    fields.set(name, { owner, value });
+    return () => fields.delete(name);
+  }, [name, owner, value]);
+}
+function filtersOf(value) {
+  return {
+    query: typeof value?.query === "string" ? value.query : "",
+    scope: value?.scope === "all" ? "all" : "matches",
+    status: Object.hasOwn(statuses, value?.status) ? value.status : "",
+    days: ["1", "7"].includes(value?.days) ? value.days : "",
+  };
+}
+function snapshot({ owner, tab, filters, discovery, selected, edit }) {
+  const drafts = {};
+  const extraFilters = {};
+  if (owner === 1 && selected && edit)
+    drafts.letter = { id: selected, text: edit.draft, revision: edit.revision };
+  for (const [name, field] of fields) {
+    if (field.owner !== owner || !field.value) continue;
+    if (name === "directory" || name === "mail")
+      extraFilters[name] = field.value;
+    else if (["company", "cv", "importText"].includes(name))
+      drafts[name] = field.value;
+  }
+  return {
+    owner,
+    tab,
+    filters: {
+      ...filtersOf(filters),
+      ...extraFilters,
+      selected,
+      discovery: filtersOf(discovery),
+    },
+    drafts,
+  };
+}
+
+export function Recovery(props) {
+  const dialog = useRef(null);
   const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   useEffect(() => {
-    if (!expired) {
-      setCode("");
-      setMessage("");
+    dialog.current.showModal();
+  }, []);
+  async function deposit() {
+    if (
+      !window.confirm(
+        "Передать фильтры и тексты черновиков в новую вкладку CareerOS? Вложения, ключи настроек и очередь не переносятся.",
+      )
+    )
       return;
-    }
-    if (!code) return;
-    const channel = new BroadcastChannel("career-session-" + code);
-    const ctl = new AbortController();
-    const timeout = setTimeout(() => {
-      setCode("");
-      setMessage("Срок действия кода истёк. Создайте новый.");
-    }, 120000);
-    channel.onmessage = async ({ data }) => {
-      if (typeof data !== "string" || !data) return;
-      try {
-        const response = await fetch("/api/ui/revision?owner=" + owner, {
-          headers: { "X-Studio-Token": data },
-          signal: ctl.signal,
-          cache: "no-store",
-          redirect: "error",
-        });
-        if (!response.ok) throw Error();
-        await response.json();
-        if (ctl.signal.aborted) return;
-        sessionStorage.setItem("studioToken", data);
-        channel.postMessage({ accepted: true });
-        setCode("");
-        retry();
-        window.dispatchEvent(new Event("online"));
-      } catch {
-        if (!ctl.signal.aborted)
-          setMessage("Сервер не подтвердил новую сессию.");
+    setBusy(true);
+    try {
+      const api = await bridge;
+      if (!api) throw Error();
+      const data = snapshot(props);
+      if (new TextEncoder().encode(JSON.stringify(data)).length > 99000) {
+        setMessage(
+          "Объём данных больше 99 000 байт. Скопируйте черновики вручную.",
+        );
+        return;
       }
-    };
-    return () => {
-      clearTimeout(timeout);
-      ctl.abort();
-      channel.close();
-    };
-  }, [expired, owner, code]);
-  if (!expired) return null;
+      await api.deposit(code, data);
+      setMessage(
+        "Проверьте получение в новой вкладке. До проверки не закрывайте эту страницу.",
+      );
+    } catch {
+      setMessage(
+        "Не удалось передать данные. Проверьте код и установку CareerOS. Для новой попытки получите новый код.",
+      );
+    } finally {
+      setCode("");
+      setBusy(false);
+    }
+  }
   return (
-    <section className="panel recovery" role="alert">
-      <h3>Сессия CareerOS истекла</h3>
-      <p>
-        Оставьте вкладку открытой. Запустите start_job_studio.bat, проверьте
-        адрес {location.origin} и в новой вкладке выберите «Восстановить
-        вкладку» в меню «Система».
-      </p>
-      <p>
-        После входа проверьте историю отправок. Действия не повторяются
-        автоматически.
-      </p>
-      {code ? (
+    <>
+      <Button onClick={() => dialog.current.showModal()}>
+        Перенести данные в новую вкладку
+      </Button>
+      <dialog
+        className="panel recovery"
+        ref={dialog}
+        onCancel={(e) => e.preventDefault()}
+      >
+        <h2>Нет соединения с CareerOS</h2>
+        <p>
+          Оставьте вкладку открытой. Запустите start_job_studio.bat. В новой
+          вкладке откройте «Система → Восстановить вкладку» и скопируйте код.
+        </p>
+        <p>
+          Запросы остановлены. Результат прерванной отправки неизвестен.
+          Проверьте историю перед повтором.
+        </p>
         <label>
-          Одноразовый код на 2 минуты
-          <input readOnly value={code} onFocus={(e) => e.target.select()} />
+          Код из новой вкладки
+          <input
+            autoComplete="off"
+            disabled={busy}
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+          />
         </label>
-      ) : (
-        <Button onClick={() => setCode(crypto.randomUUID())}>
-          Получить код
+        <Button
+          className="primary"
+          disabled={busy || !code.trim()}
+          onClick={deposit}
+        >
+          Передать черновики
         </Button>
-      )}
-      {message && <p>{message}</p>}
-    </section>
+        <p role="status">{message}</p>
+        <Button onClick={() => dialog.current.close()}>
+          Просмотреть старую вкладку
+        </Button>
+      </dialog>
+    </>
   );
 }
 
-export function Authorize() {
-  const [code, setCode] = useState("");
-  const [pending, setPending] = useState("");
-  const [message, setMessage] = useState("");
-  useEffect(() => {
-    if (!pending) return;
-    const channel = new BroadcastChannel("career-session-" + pending);
-    const timeout = setTimeout(() => {
-      setPending("");
-      setMessage(
-        "Нет подтверждения. Проверьте код и совпадение адресов обеих вкладок.",
-      );
-    }, 10000);
-    channel.onmessage = ({ data }) => {
-      if (data?.accepted) {
-        setMessage("Подключение восстановлено. Вернитесь в прежнюю вкладку.");
-        setPending("");
-        setCode("");
-      }
-    };
-    channel.postMessage(sessionStorage.getItem("studioToken"));
-    return () => {
-      clearTimeout(timeout);
-      channel.close();
-    };
-  }, [pending]);
+function validId(id) {
+  return typeof id === "string" && id.length > 0 && id.length <= 512;
+}
+function validDraft(value) {
   return (
-    <form
-      className="panel narrow"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (
-          window.confirm(
-            "Предоставить доступ к этой сессии вашей прежней вкладке CareerOS?",
-          )
-        ) {
-          setMessage("");
-          setPending(code.trim());
+    typeof value?.text === "string" &&
+    Number.isSafeInteger(value.revision) &&
+    value.revision >= 0
+  );
+}
+async function reconcile(data, pages, signal) {
+  const { owner, tab, filters, drafts } = data;
+  if (
+    !Number.isSafeInteger(owner) ||
+    owner < 1 ||
+    typeof tab !== "string" ||
+    !pages.includes(tab) ||
+    !filters ||
+    !drafts
+  )
+    throw Error();
+  const bootstrap = await readOnly("ui/bootstrap?owner=" + owner, signal);
+  if (!bootstrap.search.profiles.some((p) => p.id === owner)) throw Error();
+  await readOnly("ui/activity", signal);
+  await readOnly("ui/workers", signal);
+  const selected = filters.selected;
+  if (selected != null && !validId(selected)) throw Error();
+  const job =
+    selected &&
+    (await readOnly("ui/vacancy?id=" + encodeURIComponent(selected), signal))
+      .job;
+  if (selected && job?.id !== selected) throw Error();
+  const { letter, company, cv, importText } = drafts;
+  const result = {
+    owner,
+    tab,
+    selected,
+    filters: filtersOf(filters),
+    discovery: filtersOf(filters.discovery),
+    edit: null,
+  };
+  if (tab.startsWith("outreach")) {
+    const { directory, mail } = filters;
+    const validDate = (s) =>
+      typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : "";
+    result.directory = {
+      query: typeof directory?.query === "string" ? directory.query : "",
+      state: typeof directory?.state === "string" ? directory.state : "",
+      order: ["name", "score", "intern"].includes(directory?.order)
+        ? directory.order
+        : "name",
+      search: typeof mail?.search === "string" ? mail.search.slice(0, 200) : "",
+      filter: typeof mail?.filter === "string" ? mail.filter : "all",
+      start: validDate(mail?.start),
+      end: validDate(mail?.end),
+    };
+  }
+  if (letter) {
+    if (owner !== 1 || !job || letter.id !== selected || !validDraft(letter))
+      throw Error();
+    result.edit = {
+      draft: letter.text,
+      revision: letter.revision,
+      status: job.status,
+      recovered: true,
+    };
+  }
+  if (company) {
+    if (
+      !tab.startsWith("outreach") ||
+      !Number.isSafeInteger(company.id) ||
+      company.id < 1 ||
+      !validDraft(company)
+    )
+      throw Error();
+    result.company = {
+      id: company.id,
+      text: company.text,
+      revision: company.revision,
+      internships: company.internships === true,
+    };
+  }
+  if (cv) {
+    if (!validDraft(cv) || (cv.id !== "" && !validId(cv.id))) throw Error();
+    if (
+      cv.id &&
+      (await readOnly("ui/vacancy?id=" + encodeURIComponent(cv.id), signal)).job
+        ?.id !== cv.id
+    )
+      throw Error();
+    result.cv = { id: cv.id, text: cv.text, revision: cv.revision };
+  }
+  if (
+    importText &&
+    tab === "imports" &&
+    ["csv", "json", "jsonld"].includes(importText.source) &&
+    typeof importText.text === "string"
+  ) {
+    result.importText = { source: importText.source, text: importText.text };
+  }
+  return result;
+}
+
+export function Authorize({ pages, restore }) {
+  const [ticket, setTicket] = useState(null);
+  const [left, setLeft] = useState(0);
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const offline = useDisconnected();
+  const [received, setReceived] = useState(null);
+  useEffect(() => {
+    if (offline) setTicket(null);
+  }, [offline]);
+  async function issue() {
+    setMessage("");
+    setBusy(true);
+    try {
+      const api = await bridge;
+      const start = Date.now();
+      const { id, code, ttl } = await api.issue();
+      if (!mounted.current) return;
+      const seconds = Math.min(ttl || 120, 120);
+      setLeft(seconds);
+      setTicket({ id, code, until: start + seconds * 1000 });
+    } catch {
+      setMessage(
+        "Не удалось получить код. Откройте CareerOS через файл запуска.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  useEffect(() => {
+    if (!ticket || offline) return;
+    const ctl = new AbortController();
+    let next;
+    function stop(text) {
+      ctl.abort();
+      setTicket(null);
+      setMessage(text);
+    }
+    const timer = setInterval(() => {
+      const seconds = Math.ceil((ticket.until - Date.now()) / 1000);
+      if (seconds <= 0)
+        stop("Срок действия кода истёк. Получение не подтверждено.");
+      else setLeft(seconds);
+    }, 500);
+    async function poll() {
+      if (ctl.signal.aborted || Date.now() >= ticket.until) return;
+      try {
+        const api = await bridge;
+        if (ctl.signal.aborted || Date.now() >= ticket.until) return;
+        const response = await api.take(ticket.id);
+        if (ctl.signal.aborted || Date.now() >= ticket.until) return;
+        if (response.status === "waiting") {
+          next = setTimeout(poll, 1500);
+          return;
         }
-      }}
-    >
-      <h2>Восстановить вкладку</h2>
+        if (response.status !== "ready") throw Error();
+        clearInterval(timer);
+        setReceived(response.state);
+        setTicket(null);
+        setMessage("");
+      } catch {
+        if (!ctl.signal.aborted)
+          stop("Получение не подтверждено. Запросите новый код.");
+      }
+    }
+    next = setTimeout(poll, 1200);
+    return () => {
+      ctl.abort();
+      clearTimeout(next);
+      clearInterval(timer);
+    };
+  }, [ticket, offline]);
+  const mounted = useRef(true);
+  useEffect(
+    () => () => {
+      mounted.current = false;
+    },
+    [],
+  );
+  async function apply() {
+    if (
+      !window.confirm(
+        "Проверить историю и заменить локальные фильтры и черновики выбранного профиля? Данные не будут отправлены работодателям.",
+      )
+    )
+      return;
+    setBusy(true);
+    try {
+      const value = await reconcile(
+        received,
+        pages,
+        AbortSignal.timeout(12000),
+      );
+      if (mounted.current) restore(value);
+    } catch {
+      setMessage(
+        "Не удалось проверить профиль, записи или историю. Оставьте прежнюю вкладку открытой.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (offline) return null;
+  return (
+    <section className="panel narrow">
+      <h2>Перенос из прежней вкладки</h2>
       <p>
-        Введите код только из своей вкладки CareerOS по адресу {location.origin}
-        . Не используйте коды, полученные от других людей.
+        Скопируйте одноразовый код в прежнюю вкладку CareerOS и подтвердите
+        передачу там. Не сообщайте код другим людям.
       </p>
-      <label>
-        Код из прежней вкладки
-        <input
-          required
-          autoComplete="off"
-          pattern="[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-        />
-      </label>
-      <button className="primary" disabled={!!pending}>
-        {pending ? "Проверка…" : "Подтвердить доступ"}
-      </button>
+      {received ? (
+        <>
+          <p>
+            Данные получены. Перед восстановлением проверьте профиль №
+            {Number.isSafeInteger(received.owner) ? received.owner : "—"}.
+          </p>
+          <Button disabled={busy} onClick={apply}>
+            Проверить и восстановить
+          </Button>
+          <Button disabled={busy} onClick={() => setReceived(null)}>
+            Отменить
+          </Button>
+        </>
+      ) : ticket ? (
+        <>
+          <label>
+            Одноразовый код · {left} с
+            <textarea
+              readOnly
+              rows={5}
+              value={ticket.code}
+              onFocus={(e) => e.target.select()}
+            />
+          </label>
+          <Button
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(ticket.code);
+                setMessage("Код скопирован.");
+              } catch {
+                setMessage("Выделите и скопируйте код вручную.");
+              }
+            }}
+          >
+            Скопировать код
+          </Button>
+          <Button onClick={() => setTicket(null)}>Прекратить ожидание</Button>
+        </>
+      ) : (
+        <Button className="primary" disabled={busy} onClick={issue}>
+          Получить код
+        </Button>
+      )}
       <p role="status">{message}</p>
-    </form>
+    </section>
   );
 }
