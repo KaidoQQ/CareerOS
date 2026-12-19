@@ -22,3 +22,5 @@ STAGE_*_REPORT.md
 client_secret*.json
 credentials.json
 token.json
+recovery-key.json
+last-port.json

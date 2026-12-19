@@ -1,3 +1,4 @@
+import { useTransferField } from "./Recovery";
 import React, { useEffect, useState } from "react";
 import { Button, Field } from "./ui";
 import { post } from "./studio";
@@ -238,10 +239,12 @@ function Pager({ data, offset, go, busy }) {
   );
 }
 
-export function Imports({ owner }) {
+export function Imports({ owner, initial }) {
   const { run, busy, error } = useOperation("outreach/import", owner);
-  const [source, setSource] = useState("csv");
-  const [text, setText] = useState("");
+  const [source, setSource] = useState(initial?.source || "csv");
+  const [text, setText] = useState(initial?.text || "");
+  const [fileInput,setFileInput] = useState(false);
+  useTransferField("importText",owner,!fileInput && text ? {text,source} : null);
   const [feed, setFeed] = useState({ page: 1, query: "", remote: false });
   const [preview, setPreview] = useState(null);
   const [filter, setFilter] = useState("");
@@ -330,6 +333,7 @@ export function Imports({ owner }) {
               onChange={(e) => {
                 setSource(e.target.value);
                 setText("");
+                setFileInput(false);
               }}
             >
               {Object.entries(formats).map(([id, label]) => (
@@ -382,6 +386,7 @@ export function Imports({ owner }) {
                   onChange={async (e) => {
                     const file = e.target.files[0];
                     if (!file) return;
+                    setFileInput(true);
                     setText("");
                     if (file.size > 65536) {
                       window.alert("Файл больше 64 КиБ");

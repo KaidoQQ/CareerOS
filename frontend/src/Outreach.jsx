@@ -1,3 +1,4 @@
+import { useTransferField } from "./Recovery";
 import React, { useEffect, useState } from "react";
 import {Analytics, ImportCSV} from "./OutreachTools";
 import CompanyIdentity from "./CompanyIdentity";
@@ -9,9 +10,10 @@ const labels = { new: "Без статуса", saved: "В планах", contact
 const options = Object.entries(labels).map(([key, text]) => <option key={key} value={key}>{text}</option>);
 const size = 15;
 
-function Draft({ data, owner, internships, update }) {
+function Draft({ data, owner, internships, update, initial }) {
   const draft = data.draft;
-  const [text, setText] = useState(draft?.body || "");
+  const [text, setText] = useState(initial?.revision===draft?.revision && initial ? initial.text : draft?.body || "");
+  useTransferField("company",owner,draft && text!==draft.body ? {id:data.id,revision:draft.revision,text,internships} : null);
   const [busy, setBusy] = useState(false);
   const [error,setError] = useState("");
   async function prepare(mode) {
@@ -42,7 +44,7 @@ function Draft({ data, owner, internships, update }) {
   </section>;
 }
 
-function Company({ data, owner, update, open, internships, sender, refresh }) {
+function Company({ initial, data, owner, update, open, internships, sender, refresh }) {
   const [results,setResults] = useState(null);
   const [advice, setAdvice] = useState("");
   const [site, setSite] = useState(data.website);
@@ -68,7 +70,7 @@ function Company({ data, owner, update, open, internships, sender, refresh }) {
     if (window.matchMedia("(max-width:950px)").matches)
       document.querySelector(".company-detail")?.scrollIntoView({block:"start"});
   }, [data.id]);
-  const [panel,setPanel] = useState("overview");
+  const [panel,setPanel] = useState(initial ? "draft" : "overview");
   return <section className="panel section company-detail">
     <h2>{data.name}</h2>
     <div className="studio-tabs">
@@ -115,7 +117,8 @@ function Company({ data, owner, update, open, internships, sender, refresh }) {
     {data.contacts.map(c => <p key={c.email}>{c.email} · <a href={c.source} target="_blank" rel="noreferrer">Источник ↗</a></p>)}
     </div>
     <div className="company-pane" hidden={panel!=="draft"}>
-    <Draft key={data.draft?.revision || 0} {...{data,owner,internships,update}} />
+    {initial && initial.revision!==data.draft?.revision && <p role="alert">Версия письма изменилась. Проверьте прежнюю вкладку.</p>}
+    <Draft initial={initial} key={data.draft?.revision || 0} {...{data,owner,internships,update}} />
     <Stage {...{data,owner,sender,refresh}} />
     </div>
     <div className="company-pane" hidden={panel!=="history"}>
@@ -127,23 +130,24 @@ function Company({ data, owner, update, open, internships, sender, refresh }) {
   </section>;
 }
 
-export default function Outreach({ owner, switchProfile, open, view, navigate }) {
+export default function Outreach({ directory, initial, owner, switchProfile, open, view, navigate }) {
   const [mail,setMail] = useState({address:"",items:[],loading:true});
   const tab = ["review","sent","gmail","stats","csv"].includes(view) ? view : "companies";
-  const [historyView,setHistoryView] = useState({version:0});
+  const [historyView,setHistoryView] = useState({version:0,search:directory?.search,start:directory?.start,end:directory?.end,state:directory?.filter});
   function openLetters(start,end,state) {
     setHistoryView(old=>({version:old.version+1,start,end,state}));
     navigate("sent");
   }
   const [mailEpoch,setMailEpoch] = useState(0);
   const refresh = () => setMailEpoch(v=>v+1);
-  const [order,setOrder] = useState("name");
+  const [order,setOrder] = useState(initial?.internships ? "intern" : directory?.order || "name");
   const internships = order === "intern";
   const [list, setList] = useState(null);
-  const [query, setQuery] = useState("");
-  const [state, setState] = useState("");
+  const [query, setQuery] = useState(directory?.query || "");
+  const [state, setState] = useState(Object.hasOwn(labels,directory?.state)?directory.state:"");
+  useTransferField("directory",owner,{query,state,order});
   const [offset, setOffset] = useState(0);
-  const [id, setId] = useState(null);
+  const [id, setId] = useState(initial?.id || null);
   const [detail, setDetail] = useState(null);
   const [epoch, setEpoch] = useState(0);
   const [error, setError] = useState("");
@@ -217,7 +221,7 @@ export default function Outreach({ owner, switchProfile, open, view, navigate })
         {list?.total > size && <div className="actions"><Button disabled={!offset} onClick={()=>setOffset(offset-size)}>Назад</Button>
           {offset+1}–{offset+list.items.length} <Button disabled={offset+size>=list.total} onClick={()=>setOffset(offset+size)}>Далее</Button></div>}
       </section>
-      {id && id===detail?.id ? <Company key={id} data={detail} sender={mail.address} {...{owner,open,update,internships,refresh}} /> :
+      {id && id===detail?.id ? <Company initial={initial?.id===id ? initial : null} key={id} data={detail} sender={mail.address} {...{owner,open,update,internships,refresh}} /> :
         <section className="panel section"><h2>Карточка компании</h2><p className="muted">Выбери компанию, чтобы проверить контакты и историю обращений.</p></section>}
     </div>
   </div>;
