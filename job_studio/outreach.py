@@ -3,14 +3,14 @@ import json
 import time
 import unicodedata
 
-from . import company_sources, outreach_metrics, company_identity, delivery, domain_search, company_score, company_sites, core, filter_review, outreach_drafts
+from . import career_sources, company_sources, outreach_metrics, company_identity, delivery, domain_search, company_score, company_sites, core, filter_review, outreach_drafts
 
 STATES = ("new", "saved", "contacted", "replied", "interview", "offer", "rejected", "skip")
 COMPANIES = """CREATE TABLE IF NOT EXISTS outreach_companies(
         id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, identity TEXT NOT NULL UNIQUE,
         website TEXT NOT NULL DEFAULT '', contacts TEXT NOT NULL DEFAULT '[]', checked REAL)"""
 SCHEMA = (
-    *company_sources.SCHEMA, *company_identity.SCHEMA, *delivery.SCHEMA, outreach_drafts.SCHEMA,
+    *career_sources.SCHEMA, *company_sources.SCHEMA, *company_identity.SCHEMA, *delivery.SCHEMA, outreach_drafts.SCHEMA,
     "CREATE INDEX IF NOT EXISTS outreach_versions ON outreach_drafts(owner,company,revision DESC)",
     COMPANIES,
     """CREATE INDEX IF NOT EXISTS mail_sent_period ON mail_queue(owner,attempted)
@@ -193,6 +193,9 @@ def handle(action, body, *, compact=False):
         return imports.preview(owner, body)
     with core.connect() as db:
         install(db, owner)
+        if action in ("career-history", "career-opportunities", "career-funnel", "career-stage"):
+            from . import career
+            return career.handle(db, owner, action, body)
         if action == "metrics":
             return outreach_metrics.report(db, owner, body)
         if action == "csv":
