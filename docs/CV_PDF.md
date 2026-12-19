@@ -5,7 +5,7 @@ For a vacancy, open its CV, use the optional AI preview or edit the text manuall
 verify all candidate facts and save the vacancy-specific copy. Generating an AI preview
 uses the configured model provider. Export is local.
 
-Proposed authenticated POST `/api/cv/pdf` request:
+Studio authenticated POST `/api/cv/pdf` request:
 
 ```json
 {"owner":1,"job_id":"vacancy-id","revision":2}

@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from job_studio import core, filter_review, mail_monitor, outreach
+from job_studio import delivery, core, filter_review, mail_monitor, outreach
 
 
 class MonitorTests(unittest.TestCase):
@@ -18,8 +18,6 @@ class MonitorTests(unittest.TestCase):
         filter_review.state()
         with core.connect() as db:
             outreach.install(db, 1)
-            for statement in mail_monitor.SCHEMA:
-                db.execute(statement)
             db.execute("INSERT INTO gmail_accounts VALUES(1,'me@example.org','sub','key')")
             db.execute("INSERT INTO gmail_metadata_access VALUES('key')")
             for i in range(1, 13):
@@ -29,8 +27,7 @@ class MonitorTests(unittest.TestCase):
                 db.execute("INSERT INTO gmail_receipts VALUES(?,?,'thread',0)", (i, str(i)))
 
     def call(self, operation="status", **kwargs):
-        with core.connect() as db:
-            return mail_monitor.handle(db, 1, dict(operation=operation, **kwargs))
+        return delivery.handle("monitor", dict(owner=1, operation=operation, **kwargs), 1234)
 
     def enable(self):
         self.call("configure", minutes=60, days=7, confirmed=True)

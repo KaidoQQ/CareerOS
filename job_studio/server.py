@@ -308,6 +308,9 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(resume.preview(owner,job_id,value.get("text","")))
                 if self.path == "/api/cv/guidance":
                     return self.reply(resume.guidance(owner,job_id))
+                if self.path == "/api/cv/pdf":
+                    from . import resume_pdf
+                    return self.reply(resume_pdf.export(owner, job_id, value.get("revision")))
                 if self.path == "/api/cv/export":
                     return self.reply(resume.export(owner,job_id,download=value.get("download") is True))
                 return self.reply({"error":"Not found"},404)
@@ -416,7 +419,9 @@ def serve():
     DATA.mkdir(parents=True, exist_ok=True)
     endpoint = DATA / "endpoint.json"
     write_config(endpoint, {"url": url, "token": TOKEN, "tools": TOOL_VERSION}, private=True)
+    from . import mail_monitor
     schedule_stop = schedule.start(RUNNER)
+    mail_monitor.start(schedule_stop)
     print(url, flush=True)
     if "--no-browser" not in sys.argv:
         webbrowser.open(recovery.launch_url(url, TOKEN))

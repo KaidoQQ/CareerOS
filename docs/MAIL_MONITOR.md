@@ -1,6 +1,6 @@
 # Gmail reply checks and reminders (C15, C17)
 
-Proposed studio API: authenticated POST `/api/mail/monitor`. Always pass the active numeric profile ID as `owner`.
+Local studio API: authenticated POST `/api/mail/monitor`. Always pass the active numeric profile ID as `owner`.
 
 | operation | Extra fields | Effect |
 | --- | --- | --- |

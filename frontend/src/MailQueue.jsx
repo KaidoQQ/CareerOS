@@ -1,4 +1,5 @@
 import { useTransferField } from "./Recovery";
+import MailMonitor from "./MailMonitor";
 import React, { useEffect, useState } from "react";
 import { post } from "./studio";
 import { Button, Field } from "./ui";
@@ -196,6 +197,7 @@ export default function MailQueue({tab,navigate,owner,mail,setMail,epoch,refresh
           && act("enable-replies",{confirmed:true})}>Включить проверку ответов</Button>}
       <Button disabled={busy} onClick={()=>{setError(""); refresh();update();}}>Обновить Gmail</Button>
     </div>
+    <MailMonitor key={owner} owner={owner} metadata={mail.metadata} epoch={epoch}/>
     {!mail.address && <p className="muted">После входа в Google вернись сюда и нажми «Обновить Gmail».</p>}
 
     {!mail.metadata && <p className="muted">Для проверки ответов подключи Gmail с доступом к метаданным. После подтверждения в Google нажми «Обновить Gmail». Действующее подключение сохраняется.</p>}
