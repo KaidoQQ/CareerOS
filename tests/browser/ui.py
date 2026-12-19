@@ -99,7 +99,14 @@ def run_session(core, data):
 def check_mail_review(page):
     approved = []
     classified = []
+    reminders = [dict(id=41, subject="Reminder", recipient="test@example.org", attempted=1)]
     def fixture(route):
+        if route.request.url.endswith("/monitor"):
+            body = route.request.post_data_json
+            if body.get("operation") == "snooze":
+                assert body["id"] == 41
+                reminders.clear()
+            return route.fulfill(json=dict(minutes=0, days=7, items=reminders))
         if route.request.url.endswith("/reply-review"):
             body = route.request.post_data_json
             if body["operation"] == "pending":
@@ -126,6 +133,8 @@ def check_mail_review(page):
     page.route("**/api/mail/*", fixture)
     page.get_by_text("Gmail", exact=True).click()
     page.get_by_text("Обновить Gmail", exact=True).click()
+    page.get_by_role("button", name="Отложить на 3 дня").click()
+    expect(page.get_by_text("Напоминаний пока нет.")).to_be_visible()
     upgrade = page.get_by_role("button", name="Включить проверку ответов")
     page.once("dialog", lambda dialog: dialog.dismiss())
     upgrade.click()
@@ -288,6 +297,15 @@ def check_workspace(page, url, token, core):
     page.get_by_role("button", name="Python Engineer", exact=False).click()
     page.get_by_role("button", name="CV под вакансию").click()
     expect(dialog.get_by_label("Текст CV")).to_have_value("Test Candidate\nPython and SQL")
+    pdf = dialog.get_by_role("button", name="Скачать PDF")
+    expect(pdf).to_be_disabled()
+    dialog.get_by_label("Текст CV").fill("Tailored Candidate")
+    dialog.get_by_role("button", name="Сохранить CV").click()
+    with page.expect_download(timeout=30000) as downloaded:
+        pdf.click()
+    from pypdf import PdfReader
+    assert downloaded.value.suggested_filename.endswith("-v1.pdf")
+    assert "Tailored Candidate" in PdfReader(downloaded.value.path()).pages[0].extract_text()
     dialog.get_by_role("button", name="Закрыть").click()
     page.get_by_role("button", name="Создать профиль").click()
     page.get_by_label("Имя профиля", exact=True).fill("Друг")

@@ -40,10 +40,10 @@ export default function ResumeEditor({ owner, jobId, title, close, initial }) {
     setText(text.trim());
     setMessage("CV сохранено");
   }
-  async function download() {
-    const file = await post("cv/export", { ...target, download: true });
+  async function download(pdf = false) {
+    const file = await post(pdf ? "cv/pdf" : "cv/export", { ...target, download: true, revision: cv.revision });
     const blob = new Blob([Uint8Array.from(atob(file.base64), c => c.charCodeAt(0))],
-      { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
+      { type: pdf ? "application/pdf" : "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url; link.download = file.filename; link.click();
@@ -62,6 +62,7 @@ export default function ResumeEditor({ owner, jobId, title, close, initial }) {
       })}>{jobId ? "Адаптировать с AI" : "Составить с AI"}</Button>
       <Button className="primary" disabled={busy || !cv || !text.trim()} onClick={() => run(save)}>Сохранить CV</Button>
       <Button disabled={busy || !cv?.revision || text !== cv.text} onClick={() => run(download)}>Скачать DOCX</Button>
+      <Button disabled={busy || !cv?.revision || text !== cv.text} onClick={() => run(() => download(true))}>Скачать PDF</Button>
       <Button disabled={busy} onClick={leave}>Закрыть</Button>
     </div>
     <p role="status">{busy ? "Обработка…" : message}</p>

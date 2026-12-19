@@ -213,6 +213,9 @@ def handle(action, value, port):
     owner = value.get("owner")
     with core.connect() as db:
         install(db, owner)
+        if action == "monitor":
+            from . import mail_monitor
+            return mail_monitor.handle(db, owner, value)
         if action == "enable-replies":
             user = account(db, owner)
             if not user or value.get("confirmed") is not True:
