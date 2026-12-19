@@ -144,7 +144,7 @@ export default function MailQueue({tab,navigate,owner,mail,setMail,epoch,refresh
     }).catch(e=>{
       if (ctl.signal.aborted) return;
       if (e.status===400) {setError(e.message); return;}
-      setOffline(e.status===403 ? "Сессия истекла. Открой Job Studio через батник." : "Не удалось обновить почту. Проверь подключение к Job Studio."); }).finally(()=>clearTimeout(timeout)),history ? 180 : 0);
+      setOffline(e.status===403 ? "Сессия истекла. Открой CareerOS через батник." : "Не удалось обновить почту. Проверь подключение к CareerOS."); }).finally(()=>clearTimeout(timeout)),history ? 180 : 0);
     const timer = (active || offline) && setTimeout(refresh,offline ? 10000 : 3000);
     window.addEventListener("online",refresh);
     return ()=>{ctl.abort(); clearTimeout(load); clearTimeout(timeout); clearTimeout(timer); window.removeEventListener("online",refresh);};
@@ -187,10 +187,10 @@ export default function MailQueue({tab,navigate,owner,mail,setMail,epoch,refresh
     <div className="actions">
       {!mail.address ? <><Button disabled={busy} onClick={()=>act("connect")}>Подключить Gmail</Button>
         <Button disabled={busy} onClick={()=>act("connect",{metadata:true})}>Подключить с проверкой ответов</Button></> :
-        <><Button disabled={busy||active} onClick={()=>window.confirm("Удалить подключение в Job Studio?") && act("disconnect")}>Отключить</Button>
+        <><Button disabled={busy||active} onClick={()=>window.confirm("Удалить подключение в CareerOS?") && act("disconnect")}>Отключить</Button>
         <Button disabled={busy||active} onClick={()=>window.confirm("Отозвать доступ приложения в Google?") && act("revoke")}>Отозвать доступ</Button></>}
       {mail.address && !mail.metadata && <Button disabled={busy||active}
-        onClick={()=>window.confirm("Google предоставит доступ к метаданным всего ящика. Job Studio запросит заголовки выбранных цепочек без текста писем и вложений. Продолжить?")
+        onClick={()=>window.confirm("Google предоставит доступ к метаданным всего ящика. CareerOS запросит заголовки выбранных цепочек без текста писем и вложений. Продолжить?")
           && act("enable-replies",{confirmed:true})}>Включить проверку ответов</Button>}
       <Button disabled={busy} onClick={()=>{setError(""); refresh();update();}}>Обновить Gmail</Button>
     </div>

@@ -447,7 +447,7 @@ class ApplicationRunner:
                     self.pause(
                         "Нужно заполнить или подтвердить в браузере: "
                         + "; ".join(dict.fromkeys(missing))
-                        + ". Затем нажми «Продолжить» в Job Studio.",
+                        + ". Затем нажми «Продолжить» в CareerOS.",
                         page,
                     )
                     continue

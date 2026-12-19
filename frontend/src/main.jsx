@@ -12,12 +12,28 @@ import Application from "./Application";
 import { Icon, Button } from "./ui";
 import { post, useStudio } from "./studio";
 
+import { Overview, Pipeline } from "./Overview";
+
+import { Recovery, Authorize } from "./Recovery";
+import { Schedule, Imports } from "./Automation";
+import About from "./About";
+import { Discovery, Guide, Setup } from "./CareerTools";
+
 const pages = [
-  ["inbox", "briefcase", "Вакансии"],
-  ["outreach", "send", "Outreach"],
-  ["parseplus", "plus", "Parse plus"],
-  ["settings", "settings", "Настройки"],
-  ["activity", "activity", "Активность"],
+  ["overview", "Обзор", "Рабочее пространство"],
+  ["inbox", "Вакансии"],
+  ["pipeline", "Доска вакансий"],
+  ["discovery", "Подбор вакансий", "Поиск"],
+  ["schedule", "Расписание"],
+  ["imports", "Импорт компаний"],
+  ["parseplus", "Parse plus"],
+  ["outreach", "Outreach", "Инструменты"],
+  ["assistant", "Ассистент"],
+  ["setup", "Новый профиль", "Система"],
+  ["settings", "Настройки"],
+  ["activity", "Активность"],
+  ["restore", "Восстановить вкладку"],
+  ["about", "О CareerOS"],
 ];
 
 function Activity({ state }) {
@@ -53,12 +69,44 @@ function App() {
   function setPage(target) { location.hash = target; }
   const { selected, choose, edit, setEdit, filters, setFilters, offset, setOffset, cursor, resetPage } =
     useWorkspace(owner);
-  const { state, error, staleCursor, missingProfile, lastLoaded, notice, act, busy, retry } = useStudio({
-    owner, page, selected, filters, offset, cursor,
+  const board = useWorkspace(owner);
+  const discovery = useWorkspace(owner);
+  const activeWorkspace = page === "discovery" ? discovery : page === "pipeline" ? board : null;
+  const summary = page === "overview" || page === "pipeline";
+  function quickSearch() {
+    setPage("inbox");
+    setFocusSearch(true);
+  }
+  useEffect(() => {
+    const active = document.querySelector("aside [aria-current=page]");
+    const menu = active?.parentElement;
+    if (menu && menu.scrollWidth > menu.clientWidth) {
+      menu.scrollLeft = active.offsetLeft - (menu.clientWidth - active.offsetWidth) / 2;
+    }
+  }, [page]);
+  const [focusSearch, setFocusSearch] = useState(false);
+  useEffect(() => {
+    function shortcut(event) {
+      if ((event.ctrlKey || event.metaKey) && event.code === "KeyK") {
+        event.preventDefault();
+        quickSearch();
+      }
+    }
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, []);
+  const { state, error, expired, staleCursor, missingProfile, lastLoaded, notice, act, busy, retry } = useStudio({
+    owner, page, selected,
+    filters: page === "pipeline" ? { ...defaults, scope: "all" } :
+      page === "discovery" ? discovery.filters : summary ? defaults : filters,
+    offset: activeWorkspace ? activeWorkspace.offset : summary ? 0 : offset,
+    cursor: activeWorkspace ? activeWorkspace.cursor : summary ? undefined : cursor,
   });
   useEffect(() => {
-    if (staleCursor) resetPage();
-  }, [staleCursor, owner]);
+    if (!staleCursor) return;
+    if (activeWorkspace) activeWorkspace.resetPage();
+    else resetPage();
+  }, [staleCursor, owner, page]);
   useEffect(() => {
     if (missingProfile && owner !== 1) {
       localStorage.removeItem("reviewOwner");
@@ -67,6 +115,12 @@ function App() {
       setOwner(1);
     }
   }, [missingProfile, owner]);
+  useEffect(() => {
+    if (focusSearch && page === "inbox" && state) {
+      document.querySelector("#inbox .toolbar input")?.focus();
+      setFocusSearch(false);
+    }
+  }, [focusSearch, page, state]);
   function open(id) {
     if (choose(id)) {
       setFilters({ ...defaults, scope: "all" });
@@ -89,33 +143,33 @@ function App() {
   }
   return (
     <>
+      <div className={"shell view-" + page}>
       <aside>
-        <div className="brand">
-          <span className="mark">
-            <Icon name="briefcase" />
-          </span>
-          Job Studio
-        </div>
-        <nav>
-          {pages.map(([id, icon, label]) => (
-            <Button
-              key={id}
-              data-page={id}
-              className={"nav " + (page === id ? "active" : "")}
-              aria-current={page === id ? "page" : undefined}
-              icon={icon}
-              onClick={() => setPage(id)}
-            >
-              {label}
-            </Button>
+        <b>CareerOS</b>
+        <Button className="quick" onClick={quickSearch}>⌕ Быстрый поиск<span className="shortcut">· Ctrl K</span></Button>
+        <nav aria-label="Основная навигация">
+          {pages.map(([id, label, group]) => (
+            <React.Fragment key={id}>
+              {group && <small>{group}</small>}
+              {id === "outreach" && <Button className="nav" onClick={() => setCvJob("")}>Resume Studio</Button>}
+              <Button
+                data-page={id}
+                className={"nav " + (page === id ? "active" : "")}
+                aria-current={page === id ? "page" : undefined}
+                onClick={() => setPage(id)}
+              >
+                {label}
+              </Button>
+            </React.Fragment>
           ))}
         </nav>
       </aside>
       <main>
         <header>
-          <h1>{pages.find(([id]) => id === page)[2]}</h1>
+          <h1>{pages.find(([id]) => id === page)[1]}</h1>
           <div className="actions">
             <Button
+              id="stop"
               icon="stop"
               disabled={busy || !state?.run.running}
               onClick={() => act(() => post("stop"))}
@@ -124,7 +178,6 @@ function App() {
             </Button>
             <Button
               className="primary"
-              icon="search"
               disabled={busy || !state || state.run.running}
               onClick={() => collect(false)}
             >
@@ -132,14 +185,16 @@ function App() {
             </Button>
           </div>
         </header>
-        <div className="progress">
+        {page === "overview" && <p className="subtitle">Ваши вакансии, отклики и рекомендации.</p>}
+        <Recovery expired={expired} owner={owner} retry={retry}/>
+        <div className="progress" hidden={!!state && !error && !state.run.running && !state.application.running && !state.application.waiting}>
           <Icon name="activity" />
           <span role="status">
             {error
               ? "Данные не обновлены: " + error
               : state?.application.running
                 ? state.application.message
-                : state?.run.message || "Загрузка…"}
+                : (state?.run.message === "Ready" ? "Готово" : state?.run.message) || "Загрузка…"}
           </span>
           {lastLoaded > 0 && <small className="muted">Последняя загрузка {new Date(lastLoaded).toLocaleTimeString("ru-RU")}</small>}
           {error && <Button onClick={retry}>Повторить загрузку</Button>}
@@ -156,6 +211,18 @@ function App() {
           <>
             {(page==="inbox" || state.application.running || state.application.waiting || state.application.recovery?.total>0) &&
               <Application app={state.application} owner={owner} open={open} {...{ act, busy }} />}
+            {page === "discovery" && <Discovery key={owner} state={state} workspace={discovery} open={open} openCv={setCvJob}/>}
+            {page === "assistant" && <Guide open={open} job={state.job} openCv={setCvJob}/>}
+            {page === "setup" && <Setup key={owner} action={profileAction} busy={busy}/>}
+            {page === "schedule" && <Schedule key={owner} owner={owner}/>}
+            {page === "imports" && <Imports key={owner} owner={owner}/>}
+            {page === "restore" && !expired && <Authorize/>}
+            {page === "about" && <About/>}
+            {page === "overview" && <Overview state={state} open={open} />}
+            {page === "pipeline" && <Pipeline showStatus={status => {
+              setFilters({ ...defaults, scope: "all", status });
+              setPage("inbox");
+            }} list={state.list} open={open} offset={board.offset} setOffset={board.setOffset} />}
             {page === "outreach" && <Outreach view={sub || "companies"} navigate={tab=>setPage("outreach/"+tab)} key={owner} owner={owner} switchProfile={id => profileAction("state", { owner: id })} open={open} />}
             {page === "inbox" && <div className="panel search-profile">
               <ReviewSettings key={owner} data={state.search} busy={busy} action={profileAction} />
@@ -187,6 +254,7 @@ function App() {
           </>
         )}
       </main>
+      </div>
       {notice && (
         <div className="toast" role="status">
           {notice}

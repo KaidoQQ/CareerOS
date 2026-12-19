@@ -58,7 +58,7 @@ _CHECK = f"""SELECT count(*), max(name='outreach_companies' AND instr(upper(sql)
 def _current(db):
     version = db.execute("PRAGMA user_version").fetchone()[0]
     if version > SCHEMA_VERSION:
-        raise ValueError("Database is newer than this version of Job Studio")
+        raise ValueError("Database is newer than this version of CareerOS")
     if version < SCHEMA_VERSION:
         return False
     # A restored or partially rebuilt DB can retain the version number.
