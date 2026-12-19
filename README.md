@@ -248,6 +248,17 @@ If tools are missing after an update, restart Studio and reconnect your MCP clie
 
 The client opens a fresh stdio session per command. Use a persistent MCP connection for repeated calls. Keep diagnostic output private because it can include a message body or contact details.
 
+## Compact MCP pages
+
+Use `layout="rows"` on `list_companies`, `score_companies`, `outreach_queue_status`, `list_vacancies` or `search_vacancies` when reading a page. Refresh operations are unchanged. Existing clients keep the default `layout="objects"`.
+
+```python
+result = list_companies(owner=1, layout="rows")
+items = [dict(zip(result["columns"], row)) for row in result["rows"]]
+```
+
+Read the column names from each response. Short rows omit optional trailing fields. Pagination metadata stays at the top level. Compare JSON bytes with `python -m benchmarks.outreach_audit` and `python -m benchmarks.outreach_audit --rows`.
+
 ## MCP tool reference
 
 Start with a compact list. Fetch details only for selected IDs. Save the job ID and event cursor so another agent can resume without rereading the entire history.

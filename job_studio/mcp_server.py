@@ -105,17 +105,25 @@ def application_diagnostics() -> dict:
     return request("/api/mcp/application-diagnostics")
 
 
+Layout = Literal["objects", "rows"]
+
+
+def _layout(layout):
+    # Preserve the exact request for legacy clients and HTTP byte baselines.
+    return {} if layout == "objects" else {"layout": layout}
+
+
 @mcp.tool()
 def list_vacancies(
-    query: str = "", status: str = "", offset: int = 0, limit: int = 20
+    query: str = "", status: str = "", offset: int = 0, limit: int = 20, layout: Layout = "objects"
 ) -> dict:
-    """Browse the shared archive by text/status. Use search_vacancies for candidate preferences."""
+    """Browse the shared archive by text/status. Use search_vacancies for candidate preferences. layout='rows' returns columns and rows."""
     if offset < 0 or not 1 <= limit <= 50:
         raise ValueError("Use offset >= 0 and limit 1..50")
     return request(
         "/api/mcp/vacancies?"
         + urlencode(
-            {"query": query, "status": status, "offset": offset, "limit": limit}
+            {"query": query, "status": status, "offset": offset, "limit": limit, **_layout(layout)}
         )
     )
 
@@ -134,11 +142,11 @@ def list_search_profiles() -> dict:
 
 
 @mcp.tool()
-def search_vacancies(owner: int = 1, offset: int = 0, limit: int = 20, refresh: bool = False, cursor: str = "") -> dict:
-    """Fresh local matches by candidate cities, work modes, age and title. Pass next_cursor as cursor for stable pages across new arrivals. Scores do not exclude jobs. With refresh, start collection only and poll studio_status before requesting results."""
+def search_vacancies(owner: int = 1, offset: int = 0, limit: int = 20, refresh: bool = False, cursor: str = "", layout: Layout = "objects") -> dict:
+    """Fresh local matches by candidate cities, work modes, age and title. Pass next_cursor as cursor for stable pages across new arrivals. Use layout='rows' for columns and rows. Scores do not exclude jobs. With refresh, start collection only and poll studio_status before requesting results."""
     if refresh:
         return request("/api/run", {"owner": owner, "drafts": False})
-    return request("/api/search", {"owner": owner, "offset": offset, "limit": limit, "cursor": cursor})
+    return request("/api/search", {"owner": owner, "offset": offset, "limit": limit, "cursor": cursor, **_layout(layout)})
 
 
 @mcp.tool()
@@ -246,18 +254,19 @@ def discover_companies(owner: StrictInt) -> dict:
 
 
 @mcp.tool()
-def list_companies(owner: StrictInt, query: str = "", state: str = "", offset: StrictInt = 0, limit: StrictInt = 20) -> dict:
+def list_companies(owner: StrictInt, query: str = "", state: str = "", offset: StrictInt = 0,
+                   limit: StrictInt = 20, layout: Layout = "objects") -> dict:
     """Filter shared employers by name and profile status: new, saved, contacted, replied, interview, offer, rejected, skip.
-    Check contacted and applied before considering outreach."""
-    return request("/api/mcp/outreach/companies", dict(owner=owner, query=query, state=state, offset=offset, limit=limit))
+    Use layout='rows' for columns and rows. Check contacted and applied before considering outreach."""
+    return request("/api/mcp/outreach/companies", dict(owner=owner, query=query, state=state, offset=offset, limit=limit, **_layout(layout)))
 
 
 @mcp.tool()
 def score_companies(owner: StrictInt, internships: bool = False, query: str = "", state: str = "",
-                    offset: StrictInt = 0, limit: StrictInt = 20) -> dict:
-    """Rank employers locally by profile and vacancy evidence. No external calls. Scores are advisory."""
+                    offset: StrictInt = 0, limit: StrictInt = 20, layout: Layout = "objects") -> dict:
+    """Rank employers locally by profile and vacancy evidence. No external calls. Scores are advisory. layout='rows' returns columns and rows."""
     return request("/api/mcp/outreach/companies", dict(owner=owner, ranked=True, internships=internships,
-                   query=query, state=state, offset=offset, limit=limit), timeout=30)
+                   query=query, state=state, offset=offset, limit=limit, **_layout(layout)), timeout=30)
 
 
 @mcp.tool()
@@ -284,10 +293,11 @@ def company_detail(owner: StrictInt, company_id: StrictInt, internships: bool = 
 
 
 @mcp.tool()
-def outreach_queue_status(owner: StrictInt, before_id: StrictInt = 0, limit: StrictInt = 20, state: str = "") -> dict:
-    """Newest first. Pass next_before_id for the next page (1..50). No bodies or PDF bytes.
+def outreach_queue_status(owner: StrictInt, before_id: StrictInt = 0, limit: StrictInt = 20, state: str = "",
+                          layout: Layout = "objects") -> dict:
+    """Newest first. layout='rows' returns columns and rows. Absent trailing outcomes are omitted. Pass next_before_id for the next page (1..50). No bodies or PDF bytes.
     Optional state: review, queued, sending, unknown, sent, blocked, cancelled. Never retry unknown."""
-    return request("/api/mcp/outreach/queue", dict(owner=owner,before_id=before_id,limit=limit,state=state))
+    return request("/api/mcp/outreach/queue", dict(owner=owner,before_id=before_id,limit=limit,state=state,**_layout(layout)))
 
 
 @mcp.tool()

@@ -150,6 +150,16 @@ class OutreachTests(unittest.TestCase):
         self.addCleanup(http.shutdown)
         self.assertEqual(mcp_server.discover_companies(1)["added"], 0)
         self.assertEqual(mcp_server.list_companies(1)["total"], 2)
+        for tool, field in [(mcp_server.list_vacancies, "jobs"), (mcp_server.search_vacancies, "jobs"),
+                            (mcp_server.list_companies, "items"), (mcp_server.score_companies, "items"),
+                            (mcp_server.outreach_queue_status, "items")]:
+            with self.subTest(tool=tool.__name__):
+                args = {} if field == "jobs" else {"owner":1}
+                original = tool(**args)
+                result = tool(layout="rows", **args)
+                columns = result.pop("columns")
+                result[field] = [dict(zip(columns, row)) for row in result.pop("rows")]
+                self.assertEqual(original, result)
         core.save_settings({"profile":"Verified profile"})
         page = mcp_server.score_companies(1, limit=1)
         self.assertEqual(page["next_offset"], 1)

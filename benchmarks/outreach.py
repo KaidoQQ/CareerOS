@@ -78,6 +78,16 @@ def benchmark(folder):
                 page = call(current, "summary", "outreach_queue_status")
                 detail = call(current, "diagnostics", "outreach_diagnostics", queue_id=1)
                 companies = call(current, "directory", "list_companies", limit=10)
+                for label, name, objects, args in (
+                    ("directory", "list_companies", companies, {"limit":10}),
+                    ("summary", "outreach_queue_status", page, {}),
+                ):
+                    packed = call(current, label + "_rows", name, layout="rows", **args)
+                    columns = packed.pop("columns")
+                    packed["items"] = [dict(zip(columns, row)) for row in packed.pop("rows")]
+                    assert packed == objects
+                    for unit in ("http_json_bytes", "mcp_json_bytes"):
+                        assert report[label + "_rows"][unit] < report[label][unit] * 0.75, report
         finally:
             service.shutdown()
             worker.join()
