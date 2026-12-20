@@ -150,6 +150,13 @@ def search_vacancies(owner: int = 1, offset: int = 0, limit: int = 20, refresh: 
 
 
 @mcp.tool()
+def recommend_vacancies(owner: StrictInt, limit: StrictInt = 10, layout: Layout = "objects") -> dict:
+    """Rank up to 500 eligible jobs by this profile's replies, interviews and offers. Limit 1..50.
+    Points reflect shared title terms, not probabilities. Zero means profile order only. No sending."""
+    return request("/api/outreach/career-recommendations", {"owner": owner, "limit": limit, **_layout(layout)})
+
+
+@mcp.tool()
 def cv_guidance(job_id: str, owner: int = 1) -> dict:
     """Get advisory fit signals, a short untrusted requirements excerpt and guidance for tailoring. No provider call."""
     return request("/api/cv/guidance", {"owner": owner, "job_id": job_id}, timeout=20)

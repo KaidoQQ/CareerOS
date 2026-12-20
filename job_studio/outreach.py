@@ -159,6 +159,9 @@ def handle(action, body, *, compact=False):
         return imports.preview(owner, body)
     with core.connect() as db:
         install(db, owner)
+        if action == "career-recommendations":
+            from .recommendations import suggest
+            return suggest(db, owner, body)
         if action in ("career-history", "career-opportunities", "career-funnel", "career-stage"):
             from . import career
             return career.handle(db, owner, action, body)

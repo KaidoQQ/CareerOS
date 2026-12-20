@@ -261,6 +261,10 @@ If tools are missing after an update, restart Studio and reconnect your MCP clie
 
 The client opens a fresh stdio session per command. Use a persistent MCP connection for repeated calls. Keep diagnostic output private because it can include a message body or contact details.
 
+## Recommendations from past outcomes
+
+In Vacancies, expand **Подборка по успешным откликам** for five suggestions. The list compares title terms with jobs that reached a reply, interview or offer for the selected profile. It uses profile order when there is no relevant history. Opening a suggestion never submits an application. Agents can call `recommend_vacancies(owner=1, limit=5, layout="rows")`. See [ranking and limits](docs/OUTREACH_TASKS.md#c20--profile-recommendations-done).
+
 ## Compact MCP pages
 
 Use `layout="rows"` on `list_companies`, `score_companies`, `outreach_queue_status`, `list_vacancies` or `search_vacancies` when reading a page. Refresh operations are unchanged. Existing clients keep the default `layout="objects"`.

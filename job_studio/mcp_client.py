@@ -18,7 +18,7 @@ OUTREACH = frozenset({
 })
 
 
-TOOLS = OUTREACH | {"collection_schedule"}
+TOOLS = OUTREACH | {"collection_schedule", "recommend_vacancies"}
 
 
 async def run(tool=None, arguments=None):

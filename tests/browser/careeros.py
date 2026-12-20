@@ -2,6 +2,8 @@
 import json
 import os
 from pathlib import Path
+import sqlite3
+from contextlib import closing
 import subprocess
 import sys
 import tempfile
@@ -14,6 +16,18 @@ def check(page, url, token):
     page.set_default_timeout(9000)
     page.on("dialog", lambda dialog: dialog.accept())
     page.goto(url + "/#studio=" + token)
+    response = page.request.post(url + "/api/outreach/career-opportunities",
+                                 headers={"X-Studio-Token": token}, data={"owner": 1})
+    prior = next(row for row in response.json()["items"] if row["job_id"] == "prior")
+    assert page.request.post(url + "/api/outreach/career-stage", headers={"X-Studio-Token": token},
+        data=dict(owner=1, opportunity="job:prior", stage="interview",
+                  revision=prior["revision"], request_id="fixture-interview")).ok
+    page.locator('[data-page="inbox"]').click()
+    suggestions = page.locator("details").filter(has_text="Подборка по успешным откликам")
+    suggestions.locator("summary").click()
+    expect(suggestions).to_contain_text("Совпадает в названии")
+    suggestions.get_by_text("Python Developer", exact=True).click()
+    expect(page.get_by_role("heading", name="Python Developer", exact=True)).to_be_visible()
     page.locator('[data-page="schedule"]').click()
     page.get_by_label("Время запуска").fill("09:15")
     page.get_by_label("Часовой пояс").fill("UTC")
@@ -70,6 +84,10 @@ def run():
         try:
             url = server.stdout.readline().strip()
             token = json.loads(Path(folder,"endpoint.json").read_text())["token"]
+            with closing(sqlite3.connect(Path(folder, "jobs.sqlite3"))) as db, db:
+                db.executemany("""INSERT INTO jobs(id,title,company,url,created,status,work_mode)
+                    VALUES(?,?,'Fixture','https://example.org/'||?,datetime('now','-1 minute'),?,'remote')""",
+                    [("prior","Python Engineer","prior","applied"),("candidate","Python Developer","candidate","new")])
             with sync_playwright() as pw:
                 browser = launch_browser(pw)
                 check(browser.new_context().new_page(), url, token)

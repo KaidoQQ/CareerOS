@@ -7,12 +7,14 @@ from contextlib import closing
 from job_studio import core, filter_review, prescore
 
 
-def replay(owner):
+def replay(owner, after_batch=0):
+    if type(after_batch) is not int or after_batch < 0:
+        raise ValueError("Use a nonnegative batch number")
     with closing(sqlite3.connect((core.DATA / "jobs.sqlite3").as_uri()+"?mode=ro", uri=True)) as db:
         db.row_factory = sqlite3.Row
         cfg = filter_review._profile(db, owner)
-        rows = db.execute("""SELECT job,choice FROM review_cards WHERE owner=?
-            AND choice IN ('want','skip') ORDER BY position""", (owner,)).fetchall()
+        rows = db.execute("""SELECT job,choice FROM review_cards WHERE owner=? AND batch>?
+            AND choice IN ('want','skip') ORDER BY position""", (owner, after_batch)).fetchall()
     if not rows:
         raise ValueError("No labelled cards")
     inputs, notes = prescore.scoring_inputs(cfg, enable_gate=True, cv_path=cfg["cv_path"], owner=owner)
@@ -38,4 +40,6 @@ def replay(owner):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--owner",type=int,required=True)
-    print(json.dumps(replay(parser.parse_args().owner)))
+    parser.add_argument("--after-batch", type=int, default=0, help="Exclude earlier review batches through this ID")
+    args = parser.parse_args()
+    print(json.dumps(replay(args.owner, args.after_batch)))
