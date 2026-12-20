@@ -3,10 +3,8 @@ import json
 import multiprocessing
 import os
 from pathlib import Path
-import subprocess
 import sys
 import threading
-from urllib.parse import urlsplit
 
 
 def probe():
@@ -23,8 +21,11 @@ def main():
     # No startup until the supervisor has put us inside its Windows job.
     if sys.stdin.buffer.readline(16) != b"START\n":
         return
-    root = Path(os.environ["LOCALAPPDATA"]) / "CareerOS-Preview" / "demo-v1"
-    if root.is_symlink() or root.resolve() != root.absolute():
+    # Windows may supply an 8.3 alias for the user's temp directory.
+    # Canonicalize the parent first, then reject redirected workspace children.
+    base = Path(os.environ["LOCALAPPDATA"]).resolve(strict=True)
+    root = base / "CareerOS-Preview" / "demo-v1"
+    if root.parent.is_symlink() or root.is_symlink() or root.resolve() != root:
         raise ValueError("Invalid preview location")
     root.mkdir(parents=True, exist_ok=True)
     for name in list(os.environ):

@@ -24,8 +24,7 @@ def measure(browser, kind, runs):
             folder = Path(cmd[0]).parent
             size = round(sum(p.stat().st_size for p in folder.rglob("*") if p.is_file()) / 1048576, 1)
             portable = shutil.copytree(folder, base / "Программа")
-            copy = [str(portable / Path(arg).name) for arg in cmd]
-            cmd = copy
+            cmd = [str(portable / Path(arg).name) for arg in cmd]
         probe = subprocess.run([*cmd, "--probe-child"], capture_output=True, timeout=30, cwd=base)
         assert probe.returncode == 0 and b"child-ok" in probe.stdout, probe.stderr[-200:]
         for n in range(runs):

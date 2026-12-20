@@ -1,0 +1,92 @@
+"""Exercise only our disposable Windows preview. No user browser profile or external sites."""
+import ctypes
+from ctypes import wintypes
+import os
+from pathlib import Path
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+
+import psutil
+from playwright.sync_api import sync_playwright, expect
+
+
+def close_window(pid):
+    user = ctypes.windll.user32
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def visit(hwnd, _):
+        owner = wintypes.DWORD()
+        user.GetWindowThreadProcessId(wintypes.HWND(hwnd), ctypes.byref(owner))
+        if owner.value == pid:
+            name = ctypes.create_unicode_buffer(256)
+            user.GetWindowTextW(wintypes.HWND(hwnd), name, len(name))
+            if name.value.startswith("CareerOS"):
+                user.PostMessageW(wintypes.HWND(hwnd), 0x10, 0, 0)
+        return True
+    user.EnumWindows(visit, 0)
+
+
+def exercise(exe, folder):
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    env = dict(os.environ, LOCALAPPDATA=str(folder), WEBVIEW2_USER_DATA_FOLDER=str(folder / "WebView"),
+               WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=f"--remote-debugging-port={port}",
+               PATH=str(Path(os.environ["SystemRoot"]) / "System32"))
+    with sync_playwright() as pw:
+        started = time.monotonic()
+        proc = subprocess.Popen([exe], cwd=folder, env=env)
+        process = psutil.Process(proc.pid)
+        try:
+            while time.monotonic() - started < 45:
+                if proc.poll() is not None:
+                    raise RuntimeError(f"Shell exited during startup ({proc.returncode})")
+                # Only connect to a listener owned by the new app's WebView2 process.
+                if any(c.laddr.port == port and c.status == psutil.CONN_LISTEN
+                       for child in process.children(recursive=True) if child.name() == "msedgewebview2.exe"
+                       for c in child.net_connections(kind="tcp")):
+                    break
+                time.sleep(0.25)
+            else:
+                raise TimeoutError("Preview WebView2 not ready")
+            browser = pw.chromium.connect_over_cdp(f"http://127.0.0.1:{port}", timeout=10000)
+            page = browser.contexts[0].pages[0]
+            card = page.get_by_role("button", name="Python Engineer", exact=False).first
+            expect(card).to_be_visible(timeout=15000)
+            print("First card (s)", round(time.monotonic() - started, 2), flush=True)
+            card.click()
+            draft = page.get_by_label("Черновик письма")
+            draft.fill("Test draft in WebView2")
+            page.get_by_role("button", name="Сохранить", exact=True).click()
+            expect(page.get_by_text("Сохранено", exact=True)).to_be_visible()
+            page.reload()
+            card.click()
+            expect(draft).to_have_value("Test draft in WebView2")
+            subprocess.run([exe], cwd=folder, env=env, timeout=12, check=True)
+            children = process.children(recursive=True)
+            assert len([p for p in children if p.name() == "preview-server.exe"]) == 1
+            assert proc.poll() is None
+            print("Reload and single instance OK, RSS MiB", round(sum(
+                p.memory_info().rss for p in [process, *children] if p.is_running()) / 1048576, 1))
+            close_window(proc.pid)
+            assert proc.wait(timeout=18) == 0
+            _, alive = psutil.wait_procs(children, timeout=10)
+            assert not alive, [p.name() for p in alive]
+            print("Exit OK, no surviving child processes")
+        finally:
+            if proc.poll() is None:
+                close_window(proc.pid)
+                try:
+                    proc.wait(5)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait()
+                    time.sleep(1)
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory(prefix="CareerOS-") as tmp:
+        exercise(Path(sys.argv[1]).resolve(), Path(tmp))
