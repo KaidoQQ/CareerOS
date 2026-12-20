@@ -3,7 +3,6 @@ import ctypes
 from ctypes import wintypes
 import os
 from pathlib import Path
-import socket
 import subprocess
 import sys
 import tempfile
@@ -30,11 +29,10 @@ def close_window(pid):
 
 
 def exercise(exe, folder):
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        port = sock.getsockname()[1]
+    profile = folder.resolve() / "WebView"
+    profile.mkdir()
     env = dict(os.environ, LOCALAPPDATA=str(folder), WEBVIEW2_USER_DATA_FOLDER=str(folder / "WebView"),
-               WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=f"--remote-debugging-port={port}",
+               WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--remote-debugging-port=0",
                PATH=str(Path(os.environ["SystemRoot"]) / "System32"))
     with sync_playwright() as pw:
         started = time.monotonic()
@@ -44,15 +42,20 @@ def exercise(exe, folder):
             while time.monotonic() - started < 45:
                 if proc.poll() is not None:
                     raise RuntimeError(f"Shell exited during startup ({proc.returncode})")
-                # Only connect to a listener owned by the new app's WebView2 process.
-                if any(c.laddr.port == port and c.status == psutil.CONN_LISTEN
-                       for child in process.children(recursive=True) if child.name() == "msedgewebview2.exe"
-                       for c in child.net_connections(kind="tcp")):
-                    break
+                # The runtime may be launched by a Windows broker outside the
+                # shell's process tree. Match the private, fresh profile instead.
+                active = profile / "EBWebView" / "DevToolsActivePort"
+                if active.exists():
+                    lines = active.read_text("ascii").splitlines()
+                    if len(lines) == 2 and lines[0].isdigit() and lines[1].startswith("/devtools/browser/"):
+                        endpoint = f"ws://127.0.0.1:{int(lines[0])}{lines[1]}"
+                        break
                 time.sleep(0.25)
             else:
                 raise TimeoutError("Preview WebView2 not ready")
-            browser = pw.chromium.connect_over_cdp(f"http://127.0.0.1:{port}", timeout=10000)
+            browser = pw.chromium.connect_over_cdp(endpoint, timeout=10000)
+            while not browser.contexts[0].pages and time.monotonic() - started < 45:
+                browser.contexts[0].wait_for_event("page", timeout=10000)
             page = browser.contexts[0].pages[0]
             card = page.get_by_role("button", name="Python Engineer", exact=False).first
             expect(card).to_be_visible(timeout=15000)
@@ -89,4 +92,8 @@ def exercise(exe, folder):
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="CareerOS-") as tmp:
-        exercise(Path(sys.argv[1]).resolve(), Path(tmp))
+        try:
+            exercise(Path(sys.argv[1]).resolve(), Path(tmp))
+        finally:
+            # The WebView2 broker releases the user data directory asynchronously.
+            time.sleep(2)

@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [codex/e1-e2-desktop, codex/ui-ux-preview]
-    paths: ["desktop/**", "frontend/**", "job_studio/**", ".github/workflows/preview.yml"]
+    paths: ["desktop/**", "frontend/**", "job_studio/**", "tests/desktop_smoke.py", ".github/workflows/preview.yml"]
 permissions:
   contents: read
 jobs:
@@ -26,6 +26,11 @@ jobs:
         run: |
           ./desktop/build.ps1 -ShellOnly
           cargo test --manifest-path desktop/Cargo.toml --locked
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-preview-shell
+          path: desktop/out/CareerOS-Preview.exe
+          retention-days: 5
       - name: Package the offline backend
         run: |
           python -m pip install -r requirements.txt pyinstaller psutil
@@ -34,8 +39,3 @@ jobs:
           python -m benchmarks.desktop_preview frozen --runs 1
       - name: Exercise packaged WebView2, second launch and shutdown
         run: python -m tests.desktop_smoke desktop/out/CareerOS-Preview.exe
-      - uses: actions/upload-artifact@v4
-        with:
-          name: windows-preview-shell
-          path: desktop/out/CareerOS-Preview.exe
-          retention-days: 5
