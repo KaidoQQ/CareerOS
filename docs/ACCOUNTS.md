@@ -50,3 +50,16 @@ Before remote deployment, design TLS, proxy and origin validation, isolation of 
 ## Verification
 
 Run `python -m unittest tests.test_accounts` and `python -m tests.browser.accounts`. Both use temporary accounts, including names with the same candidate ID in different workspaces. The browser test checks login, reload, logout and remote revocation.
+
+### Local boundary and remote deployment gate
+
+| Mode | Allowed access | Blocked operations |
+| --- | --- | --- |
+| Desktop | Trusted local user, local MCP | External network clients |
+| Account viewer | Read-only workspace routes and queries | Edits, sending, operator credentials |
+| Account editor | Viewer routes plus allowlisted workspace edits | Desktop integrations, operator routes, unrelated workspaces |
+| Operator | Local account CLI and offline maintenance | No operator API on the gateway |
+
+The account gateway rejects foreign origins and forwarding headers. Keep Docker port publishing on 127.0.0.1. A container listener on a shared Docker network is reachable by its peers, so keep untrusted containers off that network. Do not tunnel or proxy this gateway to the internet.
+
+Remote service is outside this configuration. Before enabling it, use a separate deployment with a TLS terminator, automatic certificate renewal and expiry alerts. Restrict its private upstream to that proxy, strip client forwarding headers, configure exact trusted origins and reject direct upstream traffic. Isolate tenant processes, storage, backup keys and OAuth credentials. Require a deployment review covering certificate failure, cross-workspace access, rate limits, revocation, redacted logs and an isolated restore drill.

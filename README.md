@@ -401,11 +401,11 @@ The server creates the SQLite tables and triggers when it first opens the databa
 | `job_studio/server.py`, `mcp_server.py` | HTTP API and MCP tools using shared local discovery in `endpoint.py` |
 | `tests` | Tests for collection, freshness, Parse Plus, applications, and MCP |
 
-See [PLAN.md](PLAN.md) for priorities, acceptance criteria, and how contributors can split the work. The [bug audit](docs/BUG_AUDIT.md) and [performance audit](docs/PERFORMANCE_AUDIT.md) track findings and fixes.
+See [PLAN.md](PLAN.md) for priorities, acceptance criteria, and how contributors can split the work.
 
 ### Backup and recovery
 
-The running server checks hourly and creates a snapshot when the newest copy is at least 23 hours old. It keeps seven scheduled copies. Manual copies and snapshots taken before core SQLite migrations are retained separately. The default destination is `job_studio_data/backups/`. Protect it like the original database. It contains personal data and is not encrypted. Keep a second copy on a separate protected device. The scheduler cannot run while Studio is closed.
+The running server checks hourly and creates a snapshot when the newest copy is at least 23 hours old. It keeps seven scheduled copies. Manual copies and snapshots taken before core SQLite migrations are retained separately. The default destination is `job_studio_data/backups/`. Protect it like the original database. New snapshots publish one authenticated AES-256-GCM file (`snapshot.enc`). Legacy copies remain unencrypted. Keep a second copy on a separate protected device. The scheduler cannot run while Studio is closed.
 
 ```powershell
 python -m job_studio.backup status
@@ -414,6 +414,12 @@ python -m job_studio.backup restore "<trusted-snapshot-folder>" "$HOME/StudioRes
 $env:JOB_STUDIO_DATA = "$HOME/StudioRestored"
 python -m job_studio.server
 ```
+
+Windows uses Credential Manager. Other local systems use `~/.careeros/backup.key` (0600). Set `CAREEROS_BACKUP_KEY_FILE` to an absolute path outside the workspace for a dedicated file. Backup creates a missing key on first use. Losing the key makes existing archives unrecoverable.
+
+- For migration, run `python -m job_studio.backup export-key "<protected-path>/backup.key"` on the original machine. This creates a **plaintext secret**. Use encrypted offline media separate from backups. On the destination, set `CAREEROS_BACKUP_KEY_FILE` to that file before restore.
+- Run `python -m job_studio.backup encrypt-legacy "<folder>"` to convert a trusted legacy snapshot. Verify the new copy by restoring it to a fresh directory. Originals remain untouched and excluded from automatic deletion.
+- Only completed archives are encrypted. Protect working data and private temporary files with disk encryption. Allow at least five times the database size and check for abandoned temporary directories after forced shutdown.
 
 Restore only your own trusted snapshots. The destination must be new. The manifest checks SQLite integrity, table counts, schema, aliases and SHA-256 hashes of the database and settings. Hashes detect corruption but do not authenticate the sender. The snapshot includes saved CV revisions and application history. Exported DOCX files and screenshots are listed only.
 
@@ -464,3 +470,8 @@ On pushes and pull requests, GitHub Actions runs Python and MCP tests, rebuilds 
 ## License
 
 CareerOS is available under the [MIT License](LICENSE). The bundled Career-Ops code retains its [original MIT license and attribution](integrations/career-ops/LICENSE).
+
+
+### Local browser checks
+
+Run `python -m playwright install chromium` to prepare browser tests. If an executable is missing the test runner tries bundled full Chromium and then system Chrome. Set `$env:STUDIO_TEST_BROWSER="chrome"` or `"chromium"` in PowerShell to require that exact channel. Other errors surface immediately. Visible application forms still need Google Chrome. Saved vacancies remain accessible without it.

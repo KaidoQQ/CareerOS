@@ -11,6 +11,7 @@ x-runtime: &runtime
   mem_limit: 1536m
   cpus: 2
   environment:
+    CAREEROS_BACKUP_KEY_FILE: /keys/backup.key
     CAREEROS_PORT: "${CAREEROS_PORT:-8080}"
   logging:
     driver: local
@@ -25,6 +26,7 @@ services:
       - "127.0.0.1:${CAREEROS_PORT:-8080}:${CAREEROS_PORT:-8080}"
     volumes:
       - data:/data
+      - keys:/keys
     restart: unless-stopped
     stop_grace_period: 35s
 
@@ -37,8 +39,10 @@ services:
       disable: true
     volumes:
       - data:/data
+      - keys:/keys
       - snapshots:/backups
 
 volumes:
   data:
   snapshots:
+  keys:

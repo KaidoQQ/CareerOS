@@ -68,6 +68,10 @@ class Handler(BaseHTTPRequestHandler):
         host = f"127.0.0.1:{self.server.server_port}"
         if self.headers.get_all("Host") != [host]:
             return self.respond(403, {"error": "Invalid host"})
+        if (self.headers.get_all("Origin") not in (None, ["http://" + host])
+                or any(k.lower() == "forwarded" or k.lower().startswith("x-forwarded-")
+                       for k in self.headers)):
+            return self.respond(403, {"error": "Local access only"})
         post = self.command == "POST"
         if not post and self.path == "/healthz":
             self.server.accounts.check()

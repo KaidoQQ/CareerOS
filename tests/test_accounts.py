@@ -68,6 +68,9 @@ class AccountTests(unittest.TestCase):
             response = client.get(bootstrap, headers=headers)
             self.assertEqual(response.status_code, 200, response.text[:100])
             self.assertEqual(response.json()["applicant"]["city"], city)
+        for header in ({"Origin":"https://example.org"}, {"X-Forwarded-Host":"example.org"},
+                       {"Forwarded":"proto=https"}, {"Host":"localhost"}):
+            self.assertEqual(client.get(bootstrap, headers={**alice, **header}).status_code, 403)
         self.assertEqual(client.post("/api/applicant", headers=reader, json={"city":"bad"}).status_code, 403)
         self.assertEqual(client.post("/api/review/profile", headers=alice, json={
             "create":True, "owner":1, "config":{"name":"private-team"}}).status_code, 200)

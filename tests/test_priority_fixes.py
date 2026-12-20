@@ -1,4 +1,4 @@
-"""Regression cases for the high and medium findings in BUG_AUDIT.md."""
+"""Regression cases for high- and medium-priority defects."""
 
 import os
 import tempfile

@@ -13,7 +13,7 @@ COPY requirements.txt .
 RUN grep -Ev '^(seleniumbase|google-genai|playwright|mcp|python-docx)[><=]' requirements.txt > /tmp/requirements.txt \
     && pip install --no-cache-dir -r /tmp/requirements.txt \
     && groupadd -g 10001 careeros && useradd --no-create-home -u 10001 -g 10001 careeros \
-    && install -d -m 700 -o careeros -g careeros /data /backups
+    && install -d -m 700 -o careeros -g careeros /data /backups /keys
 COPY --from=ui /usr/local/bin/node /usr/local/bin/node
 COPY integrations/career-ops/ ./integrations/career-ops/
 COPY job_studio/ ./job_studio/

@@ -9,6 +9,7 @@ from job_studio import attempts, backup, core, read_api, resume
 class SnapshotTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.dict("os.environ", CAREEROS_BACKUP_KEY_FILE=str(self.root / "backup.key")))
         self.data = self.root / "source"
         self.enterContext(patch.object(core, "DATA", self.data))
         self.url = "https://example.org/job"
@@ -55,6 +56,41 @@ class SnapshotTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "checksum"):
             backup.restore(folder, self.root / "bad")
         self.assertFalse((self.root / "bad").exists())
+
+    def test_key_loss_corruption_and_legacy_import(self):
+        from job_studio.sealed_backup import unpack
+        folder = backup.snapshot(self.data)
+        payload = folder / "snapshot.enc"
+        self.assertEqual(list(folder.iterdir()), [payload])
+        self.assertNotIn(b"SQLite format", payload.read_bytes())
+        with unpack(folder, b"desktop", self.root) as legacy:
+            backup.restore(legacy, self.root / "legacy")
+            converted = backup.convert(legacy)
+            self.assertTrue((legacy / "manifest.json").exists())
+            portable = self.root / "portable.key"
+            backup.export_key(portable)
+            with self.assertRaises(FileExistsError):
+                backup.export_key(portable)
+            with patch.dict("os.environ", CAREEROS_BACKUP_KEY_FILE=str(portable)):
+                backup.restore(converted, self.root / "portable")
+        dest = self.root / "failed"
+        with patch.dict("os.environ", CAREEROS_BACKUP_KEY_FILE=str(self.root / "other.key")):
+            with self.assertRaises(FileNotFoundError):
+                backup.restore(folder, dest)
+            backup.snapshot(self.data)
+            with self.assertRaisesRegex(ValueError, "Wrong backup key"):
+                backup.restore(folder, dest)
+        payload.write_bytes(payload.read_bytes()[:-10])
+        with self.assertRaises(ValueError):
+            backup.restore(folder, dest)
+        self.assertFalse(dest.exists())
+
+    def test_interrupted_seal_never_publishes_plaintext(self):
+        with patch("job_studio.sealed_backup.os.fsync", side_effect=OSError("disk full")):
+            with self.assertRaises(OSError):
+                backup.snapshot(self.data)
+        self.assertIsNone(backup.status(self.data)["latest"])
+        self.assertFalse(list((self.data / "backups").glob("*/manifest.json")))
 
     def test_http_subscriber_capacity(self):
         from benchmarks.event_wait import measure

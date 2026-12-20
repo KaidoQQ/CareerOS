@@ -134,9 +134,8 @@ def benchmark(folder):
 
     def setup(driver):
         driver.playwright_instance = sync_playwright().start()
-        driver.browser = driver.playwright_instance.chromium.launch(
-            channel=os.getenv("STUDIO_TEST_BROWSER")
-        )
+        from tests.browser.support import launch_browser
+        driver.browser = launch_browser(driver.playwright_instance)
         context = driver.browser.new_context(service_workers="block")
 
         def route(r):

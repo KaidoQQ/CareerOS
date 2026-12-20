@@ -51,6 +51,7 @@ jobs:
       - run: python -m playwright install --with-deps chromium
       - run: python -m tests.browser.ui
       - run: python -m tests.browser.outreach_history
+      - run: python -m tests.browser.gmail_review
       - run: python -m tests.browser.careeros
       - run: python -m tests.browser.accounts
       - run: python -m tests.browser.recovery
