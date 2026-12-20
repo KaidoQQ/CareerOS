@@ -15,6 +15,8 @@ from uuid import uuid4
 
 from filelock import FileLock
 
+from .sealed_backup import PAYLOAD, export_key, seal, unpack
+
 DB = "jobs.sqlite3"
 FILES = (DB, "applicant.json", "settings.json")
 HOLD = "review-before-submit"
@@ -45,6 +47,27 @@ def inspect(path):
 
 
 def verify(folder):
+    with unpack(folder, b"desktop") as source:
+        return _verify(source)
+
+
+def convert(folder):
+    """Copy only verified legacy entries. Keep the original untouched."""
+    if folder.is_symlink() or (folder / PAYLOAD).exists():
+        raise ValueError("Expected a legacy snapshot")
+    manifest = _verify(folder)
+    target = folder.parent / ("snapshot-manual-" + str(time.time_ns()) + "-" + uuid4().hex)
+    with tempfile.TemporaryDirectory() as tmp:
+        stage = Path(tmp) / "snapshot"
+        stage.mkdir(mode=0o700)
+        for name in (*manifest["files"], "manifest.json"):
+            shutil.copyfile(folder / name, stage / name)
+        _verify(stage)
+        seal(stage, target, b"desktop")
+    return target
+
+
+def _verify(folder):
     manifest = json.loads((folder / "manifest.json").read_text("utf8"))
     files = manifest["files"]
     if manifest["format"] != 1 or DB not in files or set(files) - set(FILES):
@@ -70,7 +93,7 @@ def inventory(data):
 
 def status(data):
     root = data / "backups"
-    latest = max(root.glob("snapshot-*/manifest.json"), key=lambda f: f.stat().st_mtime, default=None)
+    latest = max((p for p in root.glob("snapshot-*/*") if p.name in (PAYLOAD, "manifest.json")), key=lambda f: f.stat().st_mtime, default=None)
     age = None if latest is None else time.time() - latest.stat().st_mtime
     return dict(latest=str(latest.parent) if latest else None, age_seconds=age,
                 overdue=age is None or age >= DAY, free_bytes=shutil.disk_usage(data).free,
@@ -87,12 +110,12 @@ def snapshot(data, reason="manual"):
             age = status(data)["age_seconds"]
             if age is not None and 0 <= age < DAY - 3600:
                 return
-        with tempfile.TemporaryDirectory(dir=root) as tmp:
+        with tempfile.TemporaryDirectory(dir=data) as tmp:
             stage = Path(tmp) / "snapshot"
             stage.mkdir(mode=0o700)
             with closing(sqlite3.connect((data / DB).resolve().as_uri() + "?mode=ro", uri=True)) as src:
                 size = src.execute("PRAGMA page_size").fetchone()[0] * src.execute("PRAGMA page_count").fetchone()[0]
-                if shutil.disk_usage(root).free < size + 16 * 1024**2:
+                if shutil.disk_usage(root).free < size * 5 + 16 * 1024**2:
                     raise OSError("Insufficient space for verified backup")
                 before = {}
                 for name in FILES[1:]:
@@ -118,25 +141,27 @@ def snapshot(data, reason="manual"):
             (stage / "manifest.json").write_text(json.dumps(manifest), "utf8")
             verify(stage)
             target = root / ("snapshot-" + reason + "-" + str(time.time_ns()) + "-" + uuid4().hex)
-            stage.rename(target)
+            seal(stage, target, b"desktop")
         if reason == "daily":
             daily = sorted(p for p in root.glob("snapshot-daily-*")
                            if re.fullmatch(r"snapshot-daily-[0-9]+-[a-f0-9]{32}", p.name)
                            and p.is_dir() and not p.is_symlink() and p.resolve().parent == root.resolve())
             for old in daily[:-7]:
-                entries = list(old.iterdir())
-                names = {p.name for p in entries}
-                if ({DB, "manifest.json"} <= names <= {*FILES, "manifest.json"}
-                        and all(p.is_file() and not p.is_symlink() for p in entries)
-                        and json.loads((old / "manifest.json").read_text("utf8")).get("reason") == "daily"):
-                    for path in entries:
-                        path.unlink()
-                    old.rmdir()
+                payload = old / PAYLOAD
+                if set(old.iterdir()) == {payload} and payload.is_file() and not payload.is_symlink():
+                    if verify(old).get("reason") == "daily":
+                        payload.unlink()
+                        old.rmdir()
         return target
 
 
 def restore(folder, target):
-    manifest = verify(folder)
+    with unpack(folder, b"desktop") as source:
+        _restore(source, target)
+
+
+def _restore(folder, target):
+    manifest = _verify(folder)
     if target.exists():
         raise FileExistsError(target)
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -174,10 +199,16 @@ if __name__ == "__main__":
     for action in ("create", "status", "confirm-reconciled"):
         commands.add_parser(action)
     restore_cmd = commands.add_parser("restore")
+    commands.add_parser("encrypt-legacy").add_argument("folder", type=Path)
+    commands.add_parser("export-key").add_argument("target", type=Path)
     restore_cmd.add_argument("folder", type=Path)
     restore_cmd.add_argument("target", type=Path)
     args = parser.parse_args()
-    if args.action == "restore":
+    if args.action == "encrypt-legacy":
+        print(convert(args.folder))
+    elif args.action == "export-key":
+        export_key(args.target)
+    elif args.action == "restore":
         restore(args.folder, args.target)
         print("Restored. Submissions blocked pending reconciliation.")
     elif args.action == "create":

@@ -42,7 +42,9 @@ docker compose run --rm maintenance verify SNAPSHOT_ID
 docker compose up -d --wait careeros
 ```
 
-Replace SNAPSHOT_ID with the exact ID printed by backup. Snapshots include the registry, password digests, workspace databases and files. SQLite databases are copied with the backup API. Verification checks integrity and SHA-256 file digests against the manifest. This detects accidental damage. Only restore trusted snapshots. The manifest is unsigned, snapshots are unencrypted, and the volume is on the same host. Keep a separate encrypted off-host copy and monitor disk usage. No automatic pruning or scheduling is enabled.
+Replace SNAPSHOT_ID with the exact ID printed by backup. New snapshots contain one authenticated AES-256-GCM payload. It includes the registry with password digests, jobs databases, applicant and settings JSON, exported resume documents and PNG application proofs. Keep any other files separately. SQLite integrity and manifest checks run in addition to authentication. Legacy unencrypted snapshots remain readable. To migrate one, restore it into a fresh volume, stop the restored gateway and run backup with the same restore override. Verify the new copy before removing originals.
+
+The separate `keys` volume holds `/keys/backup.key`. Preserve this key independently on protected offline storage. On another host restore it with owner 10001 and mode 0600 before verification. Losing the key can make all encrypted snapshots unusable. Anyone with both volumes can decrypt backups. Working files and temporary copies still require host disk protection. Monitor space on both volumes. Cold backups have no automatic pruning or scheduling.
 
 ## Restore to a new volume
 

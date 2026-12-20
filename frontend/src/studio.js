@@ -45,6 +45,9 @@ async function request(path, options) {
       headers:{...headers(), ...options.headers},
     }));
   } catch (error) {
+    // Superseded reads can reject with TypeError while decoding an aborted body.
+    // They say nothing about the health of the current connection.
+    if (options.signal?.aborted) throw error;
     if (managed && error.status === 401 && sessionStorage.studioToken) {
       sessionStorage.removeItem("studioToken");
       sessionStorage.removeItem("reviewOwner");
@@ -73,16 +76,18 @@ function useRead(path, version, { poll = false, focus = false } = {}) {
       clearTimeout(retry);
       pending = new AbortController();
       const controller = pending;
-      const timeout = setTimeout(() => { freeze(); controller.abort(); }, READ_TIMEOUT);
+      const timeout = setTimeout(() => {
+        if (active && !controller.signal.aborted) { freeze(); controller.abort(); }
+      }, READ_TIMEOUT);
       try {
         const data = await readOnly(path, controller.signal);
-        if (active) {
+        if (active && !controller.signal.aborted) {
           loaded = true;
           failures = 0;
           setSnapshot({ path, data, at: Date.now(), error: "" });
         }
       } catch (error) {
-        if (active && !document.hidden) {
+        if (active && !document.hidden && (!controller.signal.aborted || disconnected)) {
           failures++;
           setSnapshot(previous => ({
             ...(previous?.path === path ? previous : {}), path,
@@ -94,8 +99,11 @@ function useRead(path, version, { poll = false, focus = false } = {}) {
       } finally {
         clearTimeout(timeout);
         pending = null;
-        if (!disconnected && active && !document.hidden && (poll || failures))
-          retry = setTimeout(read, failures ? Math.min(POLL * 2 ** (failures - 1), 30000) : POLL);
+        if (!disconnected && active && !document.hidden) {
+          if (controller.signal.aborted) retry = setTimeout(read, 0);
+          else if (poll || failures)
+            retry = setTimeout(read, failures ? Math.min(POLL * 2 ** (failures - 1), 30000) : POLL);
+        }
       }
     }
     function onFocus() {

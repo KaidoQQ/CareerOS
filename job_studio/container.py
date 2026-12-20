@@ -43,12 +43,12 @@ def main():
             accounts.main(["--root", str(ROOT), *args])
     elif command == "list" and not args:
         for folder in sorted(BACKUPS.iterdir()):
-            if (folder / "manifest.json").is_file():
+            if (folder / "manifest.json").is_file() or (folder / "snapshot.enc").is_file():
                 print(folder.name)
     elif command == "backup" and not args:
         print(space_backup.create(ROOT, BACKUPS))
     elif command == "verify" and len(args) == 1:
-        space_backup.verify(BACKUPS, args[0])
+        space_backup.verify(BACKUPS, args[0], scratch=ROOT.parent)
         print("Snapshot OK")
     elif command == "restore" and len(args) == 1:
         space_backup.restore(ROOT, BACKUPS, args[0])

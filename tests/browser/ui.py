@@ -385,8 +385,27 @@ def check_pagination(page, url, core):
     page.get_by_label("Область поиска").select_option("all")
     expect(cards).to_have_count(20)
     field = page.get_by_label("Поиск", exact=True)
+    # Complete a superseded request after the current result is already visible.
+    page.evaluate("""() => {
+      const original = window.fetch;
+      window.fetch = function(url, options) {
+        if (String(url).includes('ui/vacancies?') && new URL(url, location.href).searchParams.get('query') === 'delayed') {
+          window.fetch = original;
+          return new Promise((_, reject) => {
+            window.finishOld = () => {
+              if (!options.signal.aborted) throw Error('stale request was not cancelled');
+              reject(new TypeError('cancelled response'));
+            };
+          });
+        }
+        return original.call(this, url, options);
+      };
+    }""")
+    field.fill("delayed")
+    page.wait_for_function("typeof window.finishOld === 'function'", timeout=5000)
     field.fill("Engineer Example")
     expect(cards).to_have_count(1)
+    page.evaluate("window.finishOld()")
     cards.first.focus()
     page.keyboard.press("Enter")
     expect(page.locator(".detail")).to_contain_text("Python Engineer")

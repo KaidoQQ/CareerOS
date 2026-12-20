@@ -16,6 +16,10 @@ if errorlevel 1 (
 if /i "%~1"=="--accounts" (
   "%PYTHON%" -m job_studio.accounts serve
 ) else (
+  if not exist "%ProgramFiles%\Google\Chrome\Application\chrome.exe" if not exist "%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe" if not exist "%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe" (
+    echo Chrome was not found in standard locations. Install Google Chrome for visible application forms.
+    echo CareerOS will still start. Browsing saved vacancies does not require Chrome.
+  )
   "%PYTHON%" -m job_studio.server %*
 )
 if not errorlevel 1 exit /b 0
