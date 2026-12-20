@@ -45,6 +45,10 @@ class Accounts:
                 space TEXT NOT NULL, role TEXT NOT NULL, version INTEGER DEFAULT 1,
                 enabled INTEGER NOT NULL DEFAULT 1)""")
 
+    def check(self):
+        with closing(sqlite3.connect(self.path.as_uri() + "?mode=ro", uri=True, timeout=1)) as db:
+            db.execute("SELECT version FROM accounts LIMIT 1").fetchone()
+
     def change(self, command, name, password=None, *, share=None, role="editor"):
         if not re.fullmatch("[a-z0-9][a-z0-9_-]{1,39}", name) or role not in ROLES:
             raise ValueError("Invalid account or role")
@@ -126,7 +130,7 @@ class Accounts:
             self.sessions.pop(token, None)
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path.home()/".careeros-accounts")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -138,7 +142,7 @@ def main():
         if command == "add":
             sub.add_argument("--share", metavar="EXISTING_MEMBER")
             sub.add_argument("--role", choices=ROLES, default="editor")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if os.name == "posix":
         os.umask(0o077)
     accounts = Accounts(args.root)

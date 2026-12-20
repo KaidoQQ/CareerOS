@@ -10,6 +10,7 @@ Search for jobs, compare matches, tailor your CV and track applications in one l
 
 | Goal | Where to start |
 | --- | --- |
+| Run locally with Docker Compose | [Build, create an account, operate and restore](docs/DOCKER.md) |
 | Give collaborators separate sign-ins | [Account mode and roles](docs/ACCOUNTS.md) |
 | Find relevant roles | [Job sources](#job-sources) and [match scoring](#career-ops-scoring) |
 | Prepare an application | [Tailor your CV](#create-and-tailor-a-cv) and [draft outreach](#outreach) |
@@ -43,6 +44,18 @@ The launcher starts the server on an available port on `127.0.0.1` and opens an 
 To run the server without opening a browser, use `.\.venv\Scripts\python.exe -m job_studio.server --no-browser`. Run `.\start_job_studio.bat` again to open the interface. The launcher verifies the running instance before opening a new tab.
 
 **Keep launch links, recovery codes, `recovery-key.json` and `endpoint.json` private.** The launcher tries the last port first and opens a tab with a single-use ticket valid for 60 seconds. If the port is occupied, run the launcher to find the current address. See [browser recovery](docs/SESSION_RECOVERY.md) for the transfer protocol.
+
+## Docker Compose
+
+For local account mode with persistent Docker volumes, install Docker Compose and run these commands from the repository root.
+
+```sh
+docker compose build careeros
+docker compose run --rm maintenance accounts add alice
+docker compose up -d --wait careeros
+```
+
+Open [CareerOS](http://127.0.0.1:8080). The container starts with separate storage. Keep your existing desktop data and credentials outside the image. See [Docker operations](docs/DOCKER.md) for the port setting, health check, backup, restore and deployment limits.
 
 ## Optional account mode
 

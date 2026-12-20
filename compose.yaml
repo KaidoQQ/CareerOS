@@ -1,0 +1,44 @@
+x-runtime: &runtime
+  image: ${COMPOSE_PROJECT_NAME}-careeros:local
+  build: .
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs:
+    - /tmp:rw,noexec,nosuid,nodev,size=128m,mode=1777
+  pids_limit: 192
+  mem_limit: 1536m
+  cpus: 2
+  environment:
+    CAREEROS_PORT: "${CAREEROS_PORT:-8080}"
+  logging:
+    driver: local
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  careeros:
+    <<: *runtime
+    ports:
+      - "127.0.0.1:${CAREEROS_PORT:-8080}:${CAREEROS_PORT:-8080}"
+    volumes:
+      - data:/data
+    restart: unless-stopped
+    stop_grace_period: 35s
+
+  maintenance:
+    <<: *runtime
+    profiles: [maintenance]
+    command: ["list"]
+    network_mode: none
+    healthcheck:
+      disable: true
+    volumes:
+      - data:/data
+      - snapshots:/backups
+
+volumes:
+  data:
+  snapshots:

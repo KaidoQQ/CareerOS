@@ -1,0 +1,4 @@
+# Include this override on every command when switching to the recovered volume.
+volumes:
+  data:
+    name: ${COMPOSE_PROJECT_NAME}_restored_${RESTORE_ID:?Set RESTORE_ID to a verified snapshot ID}

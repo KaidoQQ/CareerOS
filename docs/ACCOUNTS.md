@@ -43,7 +43,7 @@ Sessions live in server memory for at most eight hours. A browser keeps the bear
 
 ## Deployment limits
 
-This release binds only to 127.0.0.1, requires the matching Host and POST Origin, and sends no cross-origin permissions. Do not expose it directly on a network. Process separation protects application routing but does not sandbox arbitrary code or prevent access by someone controlling the host OS account. Use separate browser profiles on a shared device and log out when done. Do not give untrusted users access to the operator shell.
+The native launcher binds only to 127.0.0.1. [Docker Compose](DOCKER.md) publishes the container port on host loopback only. The gateway requires the matching Host and POST Origin, and sends no cross-origin permissions. Do not expose it directly on a network. Process separation protects application routing but does not sandbox arbitrary code or prevent access by someone controlling the host OS account. Use separate browser profiles on a shared device and log out when done. Do not give untrusted users access to the operator shell.
 
 Before remote deployment, design TLS, proxy and origin validation, isolation of host resources, per-user external credentials, backup/restore and resource limits. The desktop MCP endpoint remains attached to the original local service.
 
