@@ -1,0 +1,7 @@
+{
+  "productName": "CareerOS Preview",
+  "version": "0.1.0",
+  "identifier": "app.careeros.preview",
+  "app": { "windows": [], "security": { "capabilities": [] } },
+  "bundle": { "active": false, "icon": ["icons/icon.ico"] }
+}
