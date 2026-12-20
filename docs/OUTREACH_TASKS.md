@@ -88,7 +88,8 @@ CI checks matching queue IDs, omitted private fields, all registered Outreach CL
 - [x] Bind workspace membership to the authenticated session. Separate worker processes and storage, including records that use identical numeric profile IDs.
 - [x] Enforce editor and viewer permissions on the server. Disallow access to desktop keys, mail, submission automation and arbitrary CV paths.
 - [x] Verify with `tests.test_accounts` and `tests.browser.accounts`. See [operator setup and access matrix](ACCOUNTS.md).
-- [ ] C25 · Container lifecycle, resource limits, backup and recovery. Keep external credentials and remote access disabled until their isolation has been validated.
+- [x] C25 · [Docker Compose for account mode](DOCKER.md). Run `python -m tests.container_smoke` to check restricted runtime, persistence and recovery into a separate volume. Use `python -m unittest tests.test_space_backup` for integrity and lock checks.
+- [ ] Before remote access, review TLS, network isolation, operator credentials and backup storage. Desktop-only integrations stay disabled.
 
 ## Related work in main
 

@@ -15,11 +15,11 @@ class Gateway(ThreadingHTTPServer):
     daemon_threads = False
     allow_reuse_address = False
 
-    def __init__(self, accounts, port=0):
+    def __init__(self, accounts, port=0, *, container=False):
         self.accounts = accounts
         self.spaces = Spaces(accounts.root)
         self.capacity = threading.BoundedSemaphore(32)
-        super().__init__(("127.0.0.1", port), Handler)
+        super().__init__(("0.0.0.0" if container else "127.0.0.1", port), Handler)
 
     def server_close(self):
         super().server_close()
@@ -69,6 +69,9 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get_all("Host") != [host]:
             return self.respond(403, {"error": "Invalid host"})
         post = self.command == "POST"
+        if not post and self.path == "/healthz":
+            self.server.accounts.check()
+            return self.respond(200, {"ok": True})
         if not post and self.path in ASSETS:
             data = (STATIC / ASSETS[self.path]).read_bytes()
             if self.path == "/":
@@ -113,8 +116,8 @@ class Handler(BaseHTTPRequestHandler):
         self.respond(status, result)
 
 
-def serve(accounts, port):
-    with FileLock(str(accounts.root / "accounts.lock"), timeout=0), Gateway(accounts, port) as gateway:
+def serve(accounts, port, *, container=False):
+    with FileLock(str(accounts.root / "accounts.lock"), timeout=0), Gateway(accounts, port, container=container) as gateway:
         print(f"http://127.0.0.1:{gateway.server_port}", flush=True)
         try:
             gateway.serve_forever()
