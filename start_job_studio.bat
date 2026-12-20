@@ -13,7 +13,11 @@ if errorlevel 1 (
   echo Check dependencies with "%PYTHON%" -m pip install -r requirements.txt
   goto failed
 )
-"%PYTHON%" -m job_studio.server %*
+if /i "%~1"=="--accounts" (
+  "%PYTHON%" -m job_studio.accounts serve
+) else (
+  "%PYTHON%" -m job_studio.server %*
+)
 if not errorlevel 1 exit /b 0
 echo CareerOS stopped unexpectedly. See the error above.
 :failed

@@ -4,8 +4,9 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 # The MCP client can launch the server from an unrelated working directory.
-load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=False,
-            interpolate=False, encoding="utf-8-sig")
+if os.environ.get("JOB_STUDIO_ACCOUNT_WORKER") != "1":
+    load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=False,
+                interpolate=False, encoding="utf-8-sig")
 
 
 def model_name(provider):
@@ -14,6 +15,8 @@ def model_name(provider):
 
 
 def get_key(name):
+    if os.environ.get("JOB_STUDIO_ACCOUNT_WORKER") == "1":
+        return None
     if os.environ.get(name):
         return os.environ[name]
     import keyring
