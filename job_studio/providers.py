@@ -16,7 +16,7 @@ def provider_order(cfg):
     return (primary, "gemini" if primary == "infercom" else "infercom")
 
 
-def complete_prompt(prompt, cfg, *, get_key, model_name):
+def complete_prompt(prompt, cfg, *, get_key, model_name, with_usage=False):
     end = time.monotonic() + 75
     errors = []
     for provider in provider_order(cfg):
@@ -47,7 +47,10 @@ def complete_prompt(prompt, cfg, *, get_key, model_name):
                     },
                 )
                 with urlopen(request, timeout=max(.1, min(10, deadline-time.monotonic()))) as response:
-                    text = json.loads(network.read(response, deadline, 4_000_000))["choices"][0]["message"]["content"]
+                    data = json.loads(network.read(response, deadline, 4_000_000))
+                    text = data["choices"][0]["message"]["content"]
+                    usage = data.get("usage") or {}
+                    total = usage.get("total_tokens") if isinstance(usage, dict) else None
             else:
                 from google import genai
 
@@ -60,12 +63,16 @@ def complete_prompt(prompt, cfg, *, get_key, model_name):
                     retry_options=types.HttpRetryOptions(attempts=1),
                 )
                 with genai.Client(api_key=key, http_options=options) as client:
-                    text = client.models.generate_content(
+                    response = client.models.generate_content(
                         model=model_name("gemini"),
                         contents=prompt,
-                    ).text
+                    )
+                    text = response.text
+                    total = getattr(getattr(response, "usage_metadata", None), "total_token_count", None)
             if not text or not text.strip():
                 raise ValueError("Empty AI response")
+            if with_usage:
+                return text.strip(), total if type(total) is int and total > 0 else None
             return text.strip()
         except Exception as exc:
             if isinstance(exc, OSError) or getattr(exc, "code", None) in (429, 502, 503, 504):
