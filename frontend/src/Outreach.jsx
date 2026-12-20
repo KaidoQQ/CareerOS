@@ -2,6 +2,7 @@ import { useTransferField } from "./Recovery";
 import React, { useEffect, useState } from "react";
 import {Analytics, ImportCSV} from "./OutreachTools";
 import CompanyIdentity from "./CompanyIdentity";
+import { managed } from "./studio";
 import MailQueue, { Stage } from "./MailQueue";
 import { post } from "./studio";
 import { Button, Field } from "./ui";
@@ -132,7 +133,7 @@ function Company({ initial, data, owner, update, open, internships, sender, refr
 
 export default function Outreach({ directory, initial, owner, switchProfile, open, view, navigate }) {
   const [mail,setMail] = useState({address:"",items:[],loading:true});
-  const tab = ["review","sent","gmail","stats","csv"].includes(view) ? view : "companies";
+  const tab = (managed ? ["stats","csv"] : ["review","sent","gmail","stats","csv"]).includes(view) ? view : "companies";
   const [historyView,setHistoryView] = useState({version:0,search:directory?.search,start:directory?.start,end:directory?.end,state:directory?.filter});
   function openLetters(start,end,state) {
     setHistoryView(old=>({version:old.version+1,start,end,state}));
@@ -187,7 +188,7 @@ export default function Outreach({ directory, initial, owner, switchProfile, ope
   return <div className="outreach">
     <div className="outreach-bar">
       <div className="studio-tabs">
-        {Object.entries({companies:"Компании",review:"На проверке",sent:"Отправленные",stats:"Аналитика",csv:"Импорт CSV",gmail:"Gmail"}).map(([key,title])=>
+        {Object.entries({companies:"Компании",review:"На проверке",sent:"Отправленные",stats:"Аналитика",csv:"Импорт CSV",gmail:"Gmail"}).filter(([id])=>!managed || ["companies","stats","csv"].includes(id)).map(([key,title])=>
           <Button key={key} onClick={()=>navigate(key)} aria-pressed={tab===key}>{title}
             {key==="review" && mail.items.some(r=>r.state==="review") && <b>{mail.items.filter(r=>r.state==="review").length}</b>}
           </Button>)}
@@ -211,7 +212,7 @@ export default function Outreach({ directory, initial, owner, switchProfile, ope
     </section>
     {tab==="stats" && <Analytics owner={owner} openLetters={openLetters}/>}
     {tab==="csv" && <ImportCSV owner={owner} update={update}/>}
-    <MailQueue key={historyView.version} {...{tab,navigate,owner,mail,setMail,refresh,update,historyView}} epoch={mailEpoch} />
+    {!managed && <MailQueue key={historyView.version} {...{tab,navigate,owner,mail,setMail,refresh,update,historyView}} epoch={mailEpoch} />}
     <div hidden={tab!=="companies"} className="directory-grid">
       <section>
         {list?.items.map(c => <Button className="company-row" aria-pressed={id===c.id} key={c.id} onClick={()=>{setId(c.id);update();}}>

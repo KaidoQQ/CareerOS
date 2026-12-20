@@ -1,6 +1,6 @@
 import React from "react";
 import { Button, Icon, published, statuses, workplace } from "./ui";
-import { post } from "./studio";
+import { managed, post } from "./studio";
 import Recommendations from "./Recommendations";
 import Prescore from "./Prescore";
 export default function Inbox({
@@ -65,9 +65,9 @@ export default function Inbox({
           <option value="1">За 24 часа</option>
           <option value="7">За 7 дней</option>
         </select>
-        <Button icon="plus" onClick={importJob} disabled={busy}>
+        {!managed && <Button icon="plus" onClick={importJob} disabled={busy}>
           Добавить ссылку
-        </Button>
+        </Button>}
       </div>
       <div className="workspace">
         <div className="list" aria-busy={!list}>
@@ -169,7 +169,7 @@ function Detail({ job, state, edit, setEdit, act, busy, openCv }) {
       </div>}
       <div className="actions" style={{margin:"18px 0 10px"}}>
         <strong>Сопроводительное письмо</strong>
-        {!job.draft && job.status==="new" && !draft.trim() && status===job.status && (!edit || edit.revision===job.revision) &&
+        {!managed && !job.draft && job.status==="new" && !draft.trim() && status===job.status && (!edit || edit.revision===job.revision) &&
           <Button icon="file" className="primary" disabled={busy}
             onClick={()=>act(generateLetter,"Черновик сохранён. Проверь письмо перед откликом.")}>
             {generating ? "Генерирую…" : "Сгенерировать письмо"}
@@ -177,14 +177,14 @@ function Detail({ job, state, edit, setEdit, act, busy, openCv }) {
       </div>
       {failure && <p role="alert">{failure}</p>}
       <textarea
-        placeholder="Введите письмо вручную или создайте его с AI"
+        placeholder={managed ? "Введите письмо" : "Введите письмо вручную или создайте его с AI"}
         aria-label="Черновик письма"
         value={draft}
         disabled={busy}
         onChange={(e) => { setFailure(""); change({ draft: e.target.value }); }}
       />
       <div className="actions">
-        <Button
+        {!managed && <Button
           icon="send"
           className="primary"
           disabled={
@@ -203,7 +203,7 @@ function Detail({ job, state, edit, setEdit, act, busy, openCv }) {
           }
         >
           Откликнуться
-        </Button>
+        </Button>}
         <Button
           icon="save"
           disabled={busy}

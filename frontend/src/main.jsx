@@ -1,3 +1,5 @@
+import Account, { Identity } from "./Account";
+import { managed } from "./studio";
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { defaults, useWorkspace } from "./useWorkspace";
@@ -34,7 +36,7 @@ const pages = [
   ["activity", "Активность"],
   ["restore", "Восстановить вкладку"],
   ["about", "О CareerOS"],
-];
+].filter(([id]) => !managed || !["restore", "schedule", "parseplus", "imports"].includes(id));
 
 function Activity({ state }) {
   const events = [
@@ -51,11 +53,13 @@ function Activity({ state }) {
   );
 }
 
-function App() {
+const preferences = managed ? sessionStorage : localStorage;
+
+function App({ user }) {
   const offline = useDisconnected();
   const [transfer,setTransfer] = useState(null);
   const [owner, setOwner] = useState(() => {
-    const saved = Number(localStorage.getItem("reviewOwner"));
+    const saved = Number(preferences.getItem("reviewOwner"));
     return Number.isSafeInteger(saved) && saved > 0 ? saved : 1;
   });
   const [archive, setArchive] = useState(window.location.hash === "#review");
@@ -74,7 +78,7 @@ function App() {
   function receive(value) {
     restore(value.owner,value);
     discovery.restore(value.owner,{filters:value.discovery});
-    localStorage.setItem("reviewOwner", String(value.owner));
+    preferences.setItem("reviewOwner", String(value.owner));
     setOwner(value.owner);
     setTransfer(value);
     setCvJob(value.cv?.id ?? null);
@@ -121,7 +125,7 @@ function App() {
   }, [staleCursor, owner, page]);
   useEffect(() => {
     if (missingProfile && owner !== 1) {
-      localStorage.removeItem("reviewOwner");
+      preferences.removeItem("reviewOwner");
       setCvJob(null);
       setArchive(false);
       setOwner(1);
@@ -148,7 +152,7 @@ function App() {
   async function profileAction(path, payload) {
     return act(async () => {
       const id = path === "state" ? payload.owner : (await post("review/profile", { owner, ...payload })).owner;
-      localStorage.setItem("reviewOwner", String(id));
+      preferences.setItem("reviewOwner", String(id));
       setCvJob(null);
       setOwner(id);
     });
@@ -179,6 +183,7 @@ function App() {
       <main>
         <header>
           <h1>{pages.find(([id]) => id === page)[1]}</h1>
+          {user && <Identity user={user} />}
           <div className="actions">
             <Button
               id="stop"
@@ -190,7 +195,7 @@ function App() {
             </Button>
             <Button
               className="primary"
-              disabled={busy || !state || state.run.running}
+              disabled={user?.role === "viewer" || busy || !state || state.run.running}
               onClick={() => collect(false)}
             >
               Найти вакансии
@@ -198,7 +203,9 @@ function App() {
           </div>
         </header>
         {page === "overview" && <p className="subtitle">Ваши вакансии, отклики и рекомендации.</p>}
-        {offline && <Recovery owner={owner} selected={selected} edit={edit} filters={filters}
+        {managed && page === "settings" && <p className="muted">У каждого пространства своя база. Ключи, файлы компьютера, почта и автоматическая отправка доступны только в локальном режиме.</p>}
+        {managed && offline && <div role="alert" className="panel">Связь прервана. Сохраните изменения отдельно и откройте страницу входа заново.</div>}
+        {!managed && offline && <Recovery owner={owner} selected={selected} edit={edit} filters={filters}
           tab={page==="outreach" && sub ? "outreach/"+sub : page} discovery={discovery.filters}/>}
         {recovered && page!=="restore" && <div className="panel recovery" role="status">
           Проверьте перенесённые данные и историю отправок. Черновики не сохранены на сервере.
@@ -226,7 +233,7 @@ function App() {
         </section>}
         {state && (
           <>
-            {(page==="inbox" || state.application.running || state.application.waiting || state.application.recovery?.total>0) &&
+            {!managed && (page==="inbox" || state.application.running || state.application.waiting || state.application.recovery?.total>0) &&
               <Application app={state.application} owner={owner} open={open} {...{ act, busy }} />}
             {page === "discovery" && <Discovery key={owner} state={state} workspace={discovery} open={open} openCv={setCvJob}/>}
             {page === "assistant" && <Guide open={open} job={state.job} openCv={setCvJob}/>}
@@ -283,4 +290,4 @@ function App() {
     </>
   );
 }
-createRoot(document.getElementById("root")).render(<App />);
+createRoot(document.getElementById("root")).render(managed ? <Account>{user => <App user={user} />}</Account> : <App />);

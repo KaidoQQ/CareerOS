@@ -1,3 +1,4 @@
+import { managed } from "./studio";
 import React, { useState } from "react";
 import { Button, Field } from "./ui";
 import LinkedInJobs from "./LinkedInJobs";
@@ -59,7 +60,7 @@ export default function Settings({ state, act, busy, collect }) {
       <div className="panel">
         <h2>Данные для отклика</h2>
         <div className="row">
-          {Object.entries(labels).map(([k, label]) => (
+          {Object.entries(labels).filter(([k]) => !managed || k !== "cv_path").map(([k, label]) => (
             <Field key={k} label={label}>
               <input
                 value={person[k] || ""}
@@ -143,7 +144,7 @@ export default function Settings({ state, act, busy, collect }) {
             <option value="ask">Спросить меня · ожидать до 5 минут</option>
           </select>
         </Field>}
-        <p className="muted">Для отдельной вакансии письмо всегда можно подготовить через Parse plus.</p>
+        {!managed && <><p className="muted">Для отдельной вакансии письмо всегда можно подготовить через Parse plus.</p>
         <Field label="Ключ Infercom">
           <input
             type="password"
@@ -162,7 +163,7 @@ export default function Settings({ state, act, busy, collect }) {
           }
         >
           Сохранить ключ
-        </Button>
+        </Button></>}
       </div>
       <div className="panel">
         <h2>Источники и фильтры</h2>
@@ -175,12 +176,12 @@ export default function Settings({ state, act, busy, collect }) {
         <Field label="Источники: название | HTTPS-ссылка («# » в начале отключает источник)">
           <textarea
             rows="8"
-            value={sources}
+            disabled={managed} value={sources}
             onChange={(e) => setSources(e.target.value)}
           />
         </Field>
       </div>
-      <LinkedInJobs cfg={cfg} setCfg={setCfg} act={act} busy={busy} />
+      {!managed && <LinkedInJobs cfg={cfg} setCfg={setCfg} act={act} busy={busy} />}
       <Button className="primary" disabled={busy} onClick={saveSettings}>
         Сохранить настройки
       </Button>
@@ -190,7 +191,7 @@ export default function Settings({ state, act, busy, collect }) {
       >
         Только собрать, без AI
       </Button>
-      {state.search.owner === 1 && <Button disabled={busy || state.run.running} onClick={() => collect(true)}>
+      {!managed && state.search.owner === 1 && <Button disabled={busy || state.run.running} onClick={() => collect(true)}>
         Собрать и подготовить письма по профилю
       </Button>}
     </section>

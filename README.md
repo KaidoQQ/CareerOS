@@ -10,6 +10,7 @@ Search for jobs, compare matches, tailor your CV and track applications in one l
 
 | Goal | Where to start |
 | --- | --- |
+| Give collaborators separate sign-ins | [Account mode and roles](docs/ACCOUNTS.md) |
 | Find relevant roles | [Job sources](#job-sources) and [match scoring](#career-ops-scoring) |
 | Prepare an application | [Tailor your CV](#create-and-tailor-a-cv) and [draft outreach](#outreach) |
 | Submit and review | [Apply in a visible browser](#apply-for-a-job) and [recover an interrupted submission](#application-recovery) |
@@ -42,6 +43,12 @@ The launcher starts the server on an available port on `127.0.0.1` and opens an 
 To run the server without opening a browser, use `.\.venv\Scripts\python.exe -m job_studio.server --no-browser`. Run `.\start_job_studio.bat` again to open the interface. The launcher verifies the running instance before opening a new tab.
 
 **Keep launch links, recovery codes, `recovery-key.json` and `endpoint.json` private.** The launcher tries the last port first and opens a tab with a single-use ticket valid for 60 seconds. If the port is occupied, run the launcher to find the current address. See [browser recovery](docs/SESSION_RECOVERY.md) for the transfer protocol.
+
+## Optional account mode
+
+Create a local editor with `python -m job_studio.accounts add alice`, then run `python -m job_studio.accounts serve` or `.\start_job_studio.bat --accounts`. Open the printed address. Each new user starts with an empty private workspace unless the operator explicitly shares one. The normal launcher still uses your existing workspace.
+
+Account mode is loopback-only. Desktop secrets, mailbox delivery, application automation and MCP remain in the trusted desktop service. Read the [access matrix and deployment limits](docs/ACCOUNTS.md) before sharing.
 
 ## First search
 

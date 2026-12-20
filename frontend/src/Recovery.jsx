@@ -3,7 +3,7 @@ import { readOnly, useDisconnected } from "./studio";
 import { Button, statuses } from "./ui";
 
 // This promise is created only once, while loading the trusted application.
-const bridge = import("/recovery.js").catch(() => null);
+const bridge = document.documentElement.dataset.accounts ? Promise.resolve(null) : import("/recovery.js").catch(() => null);
 const fields = new Map();
 export function useTransferField(name, owner, value) {
   useEffect(() => {

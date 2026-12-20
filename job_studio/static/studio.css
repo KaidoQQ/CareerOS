@@ -945,3 +945,20 @@ dialog.recovery {
 dialog.recovery::backdrop { background: rgb(0 0 0 / 72%); }
 .recovery button, .view-restore .narrow button { margin: 4px; max-width: 100%; }
 .view-restore textarea { font: 14px/1.5 monospace; overflow-wrap: anywhere; }
+
+.account-entry {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  padding: 20px;
+}
+.account-entry form {
+  display: grid;
+  width: min(100%, 420px);
+  gap: 20px;
+  padding: clamp(20px, 5vw, 36px);
+}
+.account-entry strong { color: #fb923c; }
+.account-entry h1 { font-size: 1.55rem; margin: 0; }
+.account-entry label { display: grid; gap: 8px; }
+.account-entry [role="alert"] { color: #fca5a5; }

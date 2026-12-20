@@ -82,6 +82,14 @@ CI checks matching queue IDs, omitted private fields, all registered Outreach CL
 | C19 Scheduled collection | done (API, MCP, CLI) | Profiles, Runner | schedule.py | Persist local slots and share the manual runner lock. Never draft or apply. |
 | C22 Company sources | done (API, MCP, CLI) | C12 | company_sources/imports.py | Preview, confirm and undo typed batches from Arbeitnow, JSON, JSON-LD and CSV. |
 
+## D16 and C24 · Account mode
+
+- [x] Add an opt-in loopback gateway, password login, expiry, logout and operator revocation.
+- [x] Bind workspace membership to the authenticated session. Separate worker processes and storage, including records that use identical numeric profile IDs.
+- [x] Enforce editor and viewer permissions on the server. Disallow access to desktop keys, mail, submission automation and arbitrary CV paths.
+- [x] Verify with `tests.test_accounts` and `tests.browser.accounts`. See [operator setup and access matrix](ACCOUNTS.md).
+- [ ] C25 · Container lifecycle, resource limits, backup and recovery. Keep external credentials and remote access disabled until their isolation has been validated.
+
 ## Related work in main
 
 - [x] C21 and C16 · [Profile history and funnel API](CAREER_API.md), PR #50.

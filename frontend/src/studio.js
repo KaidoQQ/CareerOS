@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
-const launch = new URLSearchParams(location.hash.slice(1)).get("studio");
+export const managed = document.documentElement.dataset.accounts === "true";
+const launch = !managed && new URLSearchParams(location.hash.slice(1)).get("studio");
 if (launch) {
   history.replaceState(null, "", location.pathname + location.search);
   sessionStorage.setItem("studioToken", launch);
@@ -44,7 +45,12 @@ async function request(path, options) {
       headers:{...headers(), ...options.headers},
     }));
   } catch (error) {
-    if (error.status === 403 || (!error.status && error.name !== "AbortError")) freeze();
+    if (managed && error.status === 401 && sessionStorage.studioToken) {
+      sessionStorage.removeItem("studioToken");
+      sessionStorage.removeItem("reviewOwner");
+      location.replace("/");
+    }
+    if ((!managed && error.status === 403) || (!error.status && error.name !== "AbortError")) freeze();
     throw error;
   }
 }
