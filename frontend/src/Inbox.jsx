@@ -1,6 +1,7 @@
 import React from "react";
 import { Button, Icon, published, statuses, workplace } from "./ui";
 import { post } from "./studio";
+import Recommendations from "./Recommendations";
 import Prescore from "./Prescore";
 export default function Inbox({
   state,
@@ -40,6 +41,7 @@ export default function Inbox({
           </div>
         ))}
       </div>
+      {state.search?.owner && <Recommendations key={state.search.owner} owner={state.search.owner} choose={choose} />}
       <div className="toolbar">
         <select aria-label="Область поиска" {...selectFilter("scope")}>
           <option value="matches">По профилю ({list?.matched_total ?? "…"})</option>

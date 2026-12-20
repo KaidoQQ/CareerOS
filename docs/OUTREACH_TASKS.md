@@ -82,6 +82,20 @@ CI checks matching queue IDs, omitted private fields, all registered Outreach CL
 | C19 Scheduled collection | done (API, MCP, CLI) | Profiles, Runner | schedule.py | Persist local slots and share the manual runner lock. Never draft or apply. |
 | C22 Company sources | done (API, MCP, CLI) | C12 | company_sources/imports.py | Preview, confirm and undo typed batches from Arbeitnow, JSON, JSON-LD and CSV. |
 
+## Related work in main
+
+- [x] C21 and C16 · [Profile history and funnel API](CAREER_API.md), PR #50.
+- [x] C15 and C17 · [Opt-in Gmail checks and reminders](MAIL_MONITOR.md), PR #53.
+- [x] C18 · [Vacancy CV PDF export](CV_PDF.md), PR #53.
+
+## C20 · Profile recommendations (done)
+
+Open the suggestions panel in Vacancies or call `recommend_vacancies(owner=1, limit=10, layout="rows")`. The CLI accepts the same JSON arguments. HTTP uses authenticated POST `/api/outreach/career-recommendations` with required owner, optional limit (1–50) and layout (objects by default). No external service or send action is invoked.
+
+CRM reconciliation runs on demand. Only dated outcomes linked to a job in the selected profile supply evidence. Each job counts once at its current stage. A reply adds one point per shared title term, an interview two, an offer three. Manual corrections override earlier stages. Only the three strongest terms count per candidate. Evidence counts describe usable job titles. Points are a similarity heuristic and do not estimate hiring probability.
+
+The pool takes at most 500 eligible jobs in profile order, independently of temporary Inbox filters. Applied, ambiguous, skipped and expired jobs are excluded. Review skips only apply to that profile. Equal points preserve profile order. With no matches the same order serves as fallback. The response includes `considered`, `truncated`, `evidence` and items with `points` and `reasons`. Test with `python -m unittest tests.test_recommendations` and `python -m tests.browser.careeros`.
+
 ## Schedule and company imports
 
 Both POST routes use the existing Studio token and require a positive integer `owner`. Use the selected profile ID. The local installation still trusts its operator. See [examples](../README.md#scheduled-collection-and-company-imports).
@@ -91,7 +105,7 @@ Both POST routes use the existing Studio token and require a positive integer `o
 **C22** — `/api/outreach/import` and MCP `company_import`. Use `operation=preview` and the selected source. For local inputs send UTF-8 `text`. For Arbeitnow send `authorized=true`, optional `page` (1–100), `query` (local title substring) and `remote` (true restricts to remote jobs). No external requests for local imports. Show `total`, `items` and `next_offset`. Request more with `operation=page`, `preview` and `offset`. A zero-result preview has no token. Confirm with `operation=commit`, `preview` and `confirmed=true`. Use `operation=history` with `offset` for batches and `operation=undo` with `batch` and `confirmed=true` to remove source links. Keep existing company activity and verified contacts.
 
 - [x] Run `python -m unittest tests.test_schedule_imports` for isolated HTTP, schedule, DST, failure and import fixtures.
-- [ ] Frontend owner — wire both contracts into the redesign. Keep schedule changes, live feed access and import confirmation explicit. Render employer data as untrusted text.
+- [x] Both contracts are connected to the redesigned interface. Keep schedule changes, live feed access and import confirmation explicit. Render employer data as untrusted text.
 
 ## Definition of done
 
@@ -108,13 +122,14 @@ Document limitations in the PR. Test the previous client, input validation, conc
 - [x] D8. Search hints use the current alias group, checked sites and active vacancy evidence. Unmerging drops the alias hint. Search results still require review. Run `python -m benchmarks.domain_coverage`. The expanded synthetic fixture supplies hints for 75 of 100 short names and 75 of 100 aliases. Matching rises from 200 to 350 out of 400 with zero false positives among 1,200 distractors. This measures recognition of supplied candidates only.
 - [x] D9. Test explicit role, relocation and seniority conflicts in both review and bulk drafting. Run `python -m benchmarks.prescore_filter` for fixture calls and `python -m benchmarks.review_replay --owner 1` for local decisions with the current profile. Replace 1 with the intended profile ID. The replay reads labelled snapshots locally and prints counts only. Uncertain votes are excluded.
 - [x] D9.1. Compare D9 with localized headings and the updated bulk rules on the same snapshots. Replay reports missing requirements, missed matches, unwanted drafts and total projected drafts. Review labels are evaluation data only.
-- [ ] Validate on fresh independent labels. Compare relevant jobs missed and unwanted drafts together. Measure actual provider usage and letter quality only in a separately authorized evaluation. Keep personal samples and results out of Git.
+- [x] D9 independent screening check with new preferences based on title and work mode. For later blind cohorts run `python -m benchmarks.review_replay --owner 1 --after-batch 2` with the last previously evaluated batch number. Compare both missed matches and unwanted drafts. The command only projects draft counts.
+- [ ] Measure actual provider usage and letter quality only in a separately authorized evaluation. Keep personal samples and results out of Git.
 - [x] D10. Verify incomplete profiles and scorer errors, saved policy, duplicate and expired decisions, and timeout. The default continues without filtering. Ask mode requires an explicit yes within five minutes.
 
 ## Server restart D17
 
 - [x] D17.1. Run `python -m unittest tests.test_mcp_restart` and `python -m job_studio.mcp_client`. Verify two endpoints on one stdio connection, a token rotation during a GET, loss of a POST response without replay, and tool catalog invalidation. The endpoint publishes a fingerprint of the installed adapter. Only the local package supplies code.
-- [ ] D17.2. The frontend owner handles stale tabs, reconnect messaging and state restoration. A new web session must still authenticate.
+- [x] D17.2. [Signed session recovery](SESSION_RECOVERY.md) and React state transfer merged in #51. Run both browser recovery tests.
 
 ## Verification
 
