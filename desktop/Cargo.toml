@@ -19,4 +19,4 @@ debug = 0
 incremental = false
 
 [features]
-desktop = []
+desktop = ["tauri/tray-icon", "windows-sys/Win32_UI_WindowsAndMessaging"]

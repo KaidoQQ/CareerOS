@@ -2,7 +2,7 @@ name: Desktop shell
 on:
   workflow_dispatch:
   push:
-    branches: [codex/e3-e4-desktop]
+    branches: [codex/e3-e4-desktop, codex/e5-desktop]
     paths: ["desktop/src/**", "desktop/Cargo.*", "desktop/tauri.conf.json", "desktop/build.rs", ".github/workflows/desktop-shell.yml"]
 permissions:
   contents: read

@@ -159,6 +159,59 @@ fn external(url: &Url) -> bool {
             .is_some_and(|host| host.contains('.') && !host.ends_with(".localhost"))
 }
 
+#[cfg(feature = "desktop")]
+fn tray(app: &tauri::App) -> tauri::Result<()> {
+    use tauri::menu::MenuBuilder;
+    let menu = MenuBuilder::new(app)
+        .text("show", "Открыть CareerOS")
+        .separator()
+        .text("quit", "Завершить работу…")
+        .build()?;
+    tauri::tray::TrayIconBuilder::with_id("status")
+        .icon(app.default_window_icon().expect("application icon").clone())
+        .menu(&menu)
+        .tooltip("CareerOS · окно открыто")
+        .on_menu_event(|app, event| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.show();
+                let _ = window.unminimize();
+                let _ = window.set_focus();
+                if let Some(icon) = app.tray_by_id("status") {
+                    let _ = icon.set_tooltip(Some("CareerOS · окно открыто"));
+                }
+                if event.id().as_ref() == "quit" {
+                    let _ = window.close();
+                }
+            }
+        })
+        .build(app)?;
+    Ok(())
+}
+
+#[cfg(feature = "desktop")]
+fn close_choice(window: &tauri::Window) -> i32 {
+    use windows_sys::Win32::UI::WindowsAndMessaging::*;
+    let text: Vec<u16> = concat!(
+        "Завершить работу CareerOS?\n\n",
+        "Да — выйти. Активные операции могут прерваться. Перед повторной отправкой сверьте историю.\n",
+        "Нет — свернуть в трей и продолжить работу.\n",
+        "Отмена — вернуться в окно.\0"
+    ).encode_utf16().collect();
+    let title: Vec<u16> = "CareerOS · Выход\0".encode_utf16().collect();
+    let Ok(handle) = window.hwnd() else {
+        return IDCANCEL;
+    };
+    // SAFETY: the owner and both nul-terminated buffers outlive this modal call.
+    unsafe {
+        MessageBoxW(
+            handle.0,
+            text.as_ptr(),
+            title.as_ptr(),
+            MB_YESNOCANCEL | MB_ICONWARNING | MB_DEFBUTTON3,
+        )
+    }
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
@@ -166,10 +219,16 @@ fn main() {
                 let _ = window.show();
                 let _ = window.unminimize();
                 let _ = window.set_focus();
+                #[cfg(feature = "desktop")]
+                if let Some(icon) = app.tray_by_id("status") {
+                    let _ = icon.set_tooltip(Some("CareerOS · окно открыто"));
+                }
             }
         }))
         .setup(|app| {
             let (backend, launch) = Backend::start()?;
+            #[cfg(feature = "desktop")]
+            tray(app)?;
             let origin = launch.origin();
             app.manage(std::sync::Mutex::new(Some(backend)));
             WebviewWindowBuilder::new(app, "main", WebviewUrl::External(launch))
@@ -179,7 +238,8 @@ fn main() {
                     "CareerOS Preview · Demo"
                 })
                 .inner_size(1280.0, 840.0)
-                .min_inner_size(800.0, 580.0)
+                .min_inner_size(if DESKTOP { 480.0 } else { 800.0 }, 540.0)
+                .zoom_hotkeys_enabled(DESKTOP)
                 .on_navigation(move |url| {
                     url.origin() == origin && matches!(url.path(), "/" | "/launch")
                 })
@@ -193,6 +253,22 @@ fn main() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            #[cfg(feature = "desktop")]
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                use windows_sys::Win32::UI::WindowsAndMessaging::{IDNO, IDYES};
+                match close_choice(window) {
+                    IDYES => {}
+                    IDNO => {
+                        api.prevent_close();
+                        if window.hide().is_ok() {
+                            if let Some(icon) = window.app_handle().tray_by_id("status") {
+                                let _ = icon.set_tooltip(Some("CareerOS · работает в фоне"));
+                            }
+                        }
+                    }
+                    _ => api.prevent_close(),
+                }
+            }
             if matches!(event, tauri::WindowEvent::Destroyed) && window.label() == "main" {
                 let state = window.state::<std::sync::Mutex<Option<Backend>>>();
                 let _ = state.lock().unwrap().take();
