@@ -20,8 +20,11 @@ foreach ($index in 1,2) {
         $credential = [pscredential]::new("$env:COMPUTERNAME\$id",$pw)
         $argsProbe = "-NoProfile -NonInteractive -File `"$base\probe.ps1`""
         if ($first) { $argsProbe += " -Other $first" }
-        $test = Start-Process -FilePath "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -WindowStyle Hidden -Credential $credential -LoadUserProfile -WorkingDirectory $base -ArgumentList $argsProbe -PassThru -Wait
-        if ($test.ExitCode) {throw "Standard user $index failed check $($test.ExitCode)"}
+        $test = Start-Process -FilePath "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -WindowStyle Hidden -Credential $credential -LoadUserProfile -WorkingDirectory $base -ArgumentList $argsProbe -PassThru -Wait -RedirectStandardError "$base\probe-$index.err"
+        if ($test.ExitCode) {
+            Get-Content "$base\probe-$index.err" -Tail 6
+            throw "Standard user $index failed check $($test.ExitCode)"
+        }
         $first = $id
         Write-Host "Standard user $index passed"
     } finally {
