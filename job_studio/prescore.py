@@ -5,6 +5,7 @@ import threading
 from functools import lru_cache
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 from . import core
@@ -181,7 +182,8 @@ def score_batch(jobs, inputs):
 def _score(payload):
     try:
         process = subprocess.run(
-            ["node", str(SCRIPT)], input=json.dumps(payload), capture_output=True,
+            [str(core.ROOT / "node.exe") if getattr(sys, "frozen", False) else "node",
+             str(SCRIPT)], input=json.dumps(payload), capture_output=True,
             encoding="utf-8", timeout=5, check=True,
         )
     except FileNotFoundError:

@@ -1,0 +1,151 @@
+"""Packaged Windows entry point for the desktop service and stdio MCP."""
+import argparse
+import json
+import multiprocessing
+import os
+from pathlib import Path
+import sys
+
+
+def configure():
+    if not getattr(sys, "frozen", False):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    data = Path(os.environ["LOCALAPPDATA"]).resolve(strict=True) / "CareerOS" / "workspace"
+    for name in list(os.environ):
+        if name.upper().startswith(("JOB_STUDIO_", "GOOGLE_", "GEMINI_", "INFERCOM_", "BRAVE_", "PYTHON_KEYRING_")):
+            del os.environ[name]
+    os.environ.update(JOB_STUDIO_DATA=str(data), JOB_STUDIO_DESKTOP="1", PYTHON_DOTENV_DISABLED="1")
+    from job_studio import desktop_workspace
+    return desktop_workspace.location()
+
+
+def wizard(data):
+    import tkinter as tk
+    from tkinter import filedialog, messagebox, ttk
+    from job_studio.desktop_workspace import provision
+    from filelock import Timeout
+
+    window = tk.Tk()
+    window.title("CareerOS · Первый запуск")
+    window.resizable(False, False)
+    panel = ttk.Frame(window, padding=28)
+    panel.pack()
+    ttk.Label(panel, text="Рабочая область CareerOS", font=("Segoe UI", 16, "bold")).pack(anchor="w")
+    ttk.Label(panel, text="Данные хранятся на этом компьютере. Для переноса закройте старый сервис.\n"
+              "Импортируйте только собственную папку job_studio_data. Исходные данные сохранятся.\n"
+              "После импорта проверьте CV и историю. Gmail нужно подключить заново.",
+              justify="left").pack(pady=18)
+
+    def start(existing=False):
+        source = filedialog.askdirectory(parent=window, mustexist=True) if existing else None
+        if existing and not source:
+            return
+        try:
+            missing = provision(data, source)
+        except Timeout:
+            messagebox.showerror("CareerOS", "Закройте сервер и повторите импорт.", parent=window)
+            return
+        except Exception as exc:
+            messagebox.showerror("CareerOS", f"Не удалось подготовить базу. {exc}", parent=window)
+            return
+        if existing:
+            messagebox.showinfo("CareerOS", f"Копия проверена. Недоступных файлов CV: {missing}.\n"
+                                "Отправки на паузе. Для сверки используйте runtime.exe --review.",
+                                parent=window)
+        window.destroy()
+
+    ttk.Button(panel, text="Создать пустую базу", command=start).pack(side="left")
+    ttk.Button(panel, text="Импортировать папку", command=lambda: start(True)).pack(side="right")
+    window.mainloop()
+
+
+def credentials():
+    import keyring
+    import getpass
+    from job_studio.credentials import vault
+    for name in ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "INFERCOM_API_KEY", "GEMINI_API", "BRAVE_SEARCH_API_KEY"):
+        secret = getpass.getpass(f"{name} (Enter to keep, - to remove): ").strip()
+        if secret == "-":
+            if keyring.get_password(vault(), name):
+                keyring.delete_password(vault(), name)
+        elif secret:
+            keyring.set_password(vault(), name, secret)
+
+
+def verify_bundle():
+    from job_studio import core
+    if not getattr(sys, "frozen", False):
+        return
+    import hashlib
+    manifest = json.loads((core.ROOT / "resources.json").read_text("utf-8-sig"))
+    for name in ("node.exe", "integrations/career-ops/score.mjs",
+                 "integrations/career-ops/prescore.generated.mjs", "job_studio/mcp_server.py",
+                 "playwright/driver/node.exe", "playwright/driver/package/cli.js",
+                 "job_studio/static/index.html", "job_studio/static/studio.js",
+                 "job_studio/static/studio.css", "job_studio/static/launch.js", "job_studio/static/recovery.js"):
+        resource = core.ROOT / name
+        if not resource.is_file() or not resource.stat().st_size or (
+                name in manifest and hashlib.sha256(resource.read_bytes()).hexdigest() != manifest[name]):
+            raise RuntimeError("Missing or damaged resource: " + name)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    actions = parser.add_mutually_exclusive_group()
+    for arg in ("new", "mcp", "credentials", "review", "retire", "doctor"):
+        actions.add_argument("--" + arg, action="store_true")
+    actions.add_argument("--import-from", type=Path)
+    actions.add_argument("--reinstate", type=Path)
+    args = parser.parse_args()
+    data = configure()
+    from job_studio import desktop_workspace as workspace
+    verify_bundle()
+    if args.mcp:
+        from job_studio.desktop_service import mcp
+        return mcp()
+    if args.credentials:
+        return credentials()
+    if args.doctor:
+        import google.genai, seleniumbase, mcp.server, docx, pypdf, keyring
+        from playwright.sync_api import sync_playwright
+        from job_studio import prescore
+        with sync_playwright() as pw:
+            if not pw.chromium.name:
+                raise RuntimeError("Browser driver unavailable")
+        print(json.dumps({"driver": "ok", "score": prescore.score_job(
+            {"title": "Python Engineer", "company": "Fixture", "description": "Requirements: Python"},
+            {"cvText": "Python", "profile": {}})["score"]}))
+        return
+    if args.new or args.import_from:
+        print(json.dumps({"missing_cv": workspace.provision(data, args.import_from)}))
+        return
+    if args.retire:
+        print(workspace.retire(data))
+        return
+    if args.reinstate:
+        return workspace.reinstate(data, args.reinstate)
+    if args.review:
+        from job_studio.backup import HOLD
+        if input("Type REVIEWED after verifying imports, CV and unknown sends: ") == "REVIEWED":
+            (data / HOLD).unlink(missing_ok=True)
+        return
+    if sys.stdin.buffer.readline(16).strip() != b"START":
+        return
+    if not (data / "desktop.json").exists():
+        print("SETUP", flush=True)
+        wizard(data)
+        if not (data / "desktop.json").exists():
+            return
+    from job_studio.desktop_service import run
+    run()
+
+
+if __name__ == "__main__":
+    multiprocessing.freeze_support()
+    try:
+        main()
+    except Exception as exc:
+        if len(sys.argv) == 1 and getattr(sys, "frozen", False):
+            import ctypes
+            ctypes.windll.user32.MessageBoxW(None, f"CareerOS: {exc}", "CareerOS", 16)
+        raise

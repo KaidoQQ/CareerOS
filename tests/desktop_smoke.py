@@ -34,6 +34,15 @@ def exercise(exe, folder):
     env = dict(os.environ, LOCALAPPDATA=str(folder), WEBVIEW2_USER_DATA_FOLDER=str(folder / "WebView"),
                WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--remote-debugging-port=0",
                PATH=str(Path(os.environ["SystemRoot"]) / "System32"))
+    full = exe.name.lower() == "careeros.exe"
+    if full:
+        from unittest.mock import patch
+        from job_studio import core
+        env["CAREEROS_BACKUP_KEY_FILE"] = str(folder / "key")
+        subprocess.run([exe.parent / "runtime/runtime.exe", "--new"], env=env, check=True)
+        with patch.object(core, "DATA", folder / "CareerOS/workspace"):
+            core.put(dict(title="Python Engineer", company="Fixture", location="Remote",
+                          url="https://example.org/job", source="Fixture", description="Offline"))
     with sync_playwright() as pw:
         started = time.monotonic()
         proc = subprocess.Popen([exe], cwd=folder, env=env)
@@ -70,7 +79,7 @@ def exercise(exe, folder):
             expect(draft).to_have_value("Test draft in WebView2")
             subprocess.run([exe], cwd=folder, env=env, timeout=12, check=True)
             children = process.children(recursive=True)
-            assert len([p for p in children if p.name() == "preview-server.exe"]) == 1
+            assert len([p for p in children if p.name() == ("runtime.exe" if full else "preview-server.exe")]) == 1
             assert proc.poll() is None
             print("Reload and single instance OK, RSS MiB", round(sum(
                 p.memory_info().rss for p in [process, *children] if p.is_running()) / 1048576, 1))

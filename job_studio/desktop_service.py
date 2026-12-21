@@ -1,0 +1,125 @@
+"""Desktop-only API and the supervised lifetime shared by the GUI and MCP."""
+import json
+import os
+import threading
+import time
+
+from filelock import FileLock, Timeout
+
+from . import core, desktop_workspace, endpoint, recovery, server
+
+
+class DesktopHandler(server.Handler):
+    desktop = True
+    guard = threading.Lock()
+    sequence = -1
+
+    def _get(self):
+        if self.path != "/api/desktop/view":
+            return super()._get()
+        if self.headers.get_all("Host") != [self.server.recovery.origin[7:]] or not self.authorized():
+            return self.reply({"error": "Forbidden"}, 403)
+        with self.guard:
+            try:
+                view = json.loads((core.DATA / "desktop-view.json").read_text("utf8"))
+            except (OSError, ValueError):
+                view = {}
+            self.reply({"view": view, "hold": (core.DATA / "review-before-submit").exists()})
+
+    def do_POST(self):
+        if self.path != "/api/desktop/view":
+            return super().do_POST()
+        origin = self.server.recovery.origin
+        if (self.headers.get_all("Host") != [origin[7:]] or self.headers.get_all("Origin") != [origin]
+                or not self.authorized()):
+            return self.reply({"error": "Forbidden"}, 403)
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if not 0 < length <= 200000:
+                raise ValueError()
+            value = json.loads(self.rfile.read(length))
+            if not isinstance(value, dict) or type(value.get("seq")) is not int:
+                raise ValueError()
+            state = {k: value[k] for k in ("owner", "tab", "selected", "filters", "edit", "discovery", "seq")}
+            if (type(state["owner"]) is not int or state["owner"] < 1 or not isinstance(state["tab"], str)
+                    or not isinstance(state["filters"], dict) or not isinstance(state["discovery"], dict)
+                    or state["selected"] is not None and not isinstance(state["selected"], str)
+                    or state["edit"] is not None and not isinstance(state["edit"], dict)):
+                raise ValueError()
+            with self.guard:
+                if state["seq"] > type(self).sequence:
+                    core.write_config(core.DATA / "desktop-view.json", state, private=True)
+                    type(self).sequence = state["seq"]
+            self.reply({"ok": True})
+        except (ValueError, KeyError, TypeError, RecursionError):
+            self.reply({"error": "Invalid desktop view"}, 400)
+
+
+def announce(url):
+    print(json.dumps({"protocol": 1, "pid": os.getpid(), "launch": url}), flush=True)
+
+
+def run(*, headless=False, stop=None, online=None):
+    data = core.DATA
+    # Coordinate with offline import and rollback before taking the shared BAT lock.
+    with FileLock(data.parent / "provision.lock", timeout=10):
+        if not (data / "desktop.json").is_file():
+            raise ValueError("Initialize CareerOS Desktop first")
+        lock = FileLock(data / "server.lock", timeout=0)
+        try:
+            lock.acquire()
+        except Timeout:
+            lock = None
+    if lock is None:
+        for _ in range(50):
+            current = endpoint.live_endpoint(data / "endpoint.json")
+            if current:
+                if current.get("tools") != server.TOOL_VERSION:
+                    raise ValueError("Restart the other instance after update")
+                if headless:
+                    online.set()
+                else:
+                    announce(recovery.launch_url(current["url"], current["token"]))
+                    import sys
+                    sys.stdin.buffer.readline(16)
+                return
+            time.sleep(.1)
+        raise TimeoutError("Workspace busy without a verified endpoint")
+
+    def ready(http, url):
+        def watch():
+            if headless:
+                stop.wait()
+            else:
+                import sys
+                sys.stdin.buffer.readline(16)
+            http.shutdown()
+        threading.Thread(target=watch, daemon=True).start()
+        if headless:
+            online.set()
+        else:
+            announce(url)
+
+    try:
+        desktop_workspace.check_version(data / "jobs.sqlite3")
+        server.serve(ready=ready, handler=DesktopHandler)
+    finally:
+        lock.release()
+
+
+def mcp():
+    """Only start a private service when the window is closed and setup is complete."""
+    from . import mcp_server
+    if not (core.DATA / "desktop.json").exists():
+        raise ValueError("Initialize CareerOS Desktop before connecting MCP")
+    stop = threading.Event()
+    ready = threading.Event()
+    worker = threading.Thread(target=run, kwargs=dict(headless=True, stop=stop, online=ready), daemon=True)
+    worker.start()
+    try:
+        if not ready.wait(30):
+            raise TimeoutError("Desktop endpoint unavailable")
+        mcp_server.main()
+    finally:
+        stop.set()
+        worker.join(timeout=8)
