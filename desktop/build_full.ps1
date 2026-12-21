@@ -27,6 +27,9 @@ try {
         "--collect-all","docx","--exclude-module","google.genai.tests","--hidden-import","keyring.backends.Windows",
         "--hidden-import","keyring.backends.null","--copy-metadata","mcp","desktop/runtime.py"
     )
+    if (Test-Path desktop/update.pub) {
+        $argsBuild = @("--add-data","$PWD/desktop/update.pub;desktop") + $argsBuild
+    }
     & $Python -m PyInstaller @argsBuild
     if ($LASTEXITCODE) {throw "Packaging failed"}
     & desktop/out/runtime/runtime.exe --doctor

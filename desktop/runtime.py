@@ -98,6 +98,7 @@ def main():
     actions.add_argument("--reinstate", type=Path)
     actions.add_argument("--prepare-upgrade")
     actions.add_argument("--restore-upgrade", action="store_true")
+    actions.add_argument("--verify-update", type=Path)
     args = parser.parse_args()
     data = configure()
     from job_studio import desktop_workspace as workspace
@@ -114,6 +115,22 @@ def main():
             root.destroy()
         return
     verify_bundle()
+    if args.verify_update:
+        from job_studio import core, update_package
+        folder = args.verify_update
+        trust = core.ROOT / "desktop" / "update.pub"
+        if not trust.is_file():
+            raise ValueError("Update key unavailable. Automatic updates are disabled.")
+        current = json.loads((trust.parent / "tauri.conf.json").read_text("utf8"))["version"]
+        public = trust.read_text("ascii").strip()
+        raw = (folder / "update.json").read_bytes()
+        signature = (folder / "update.sig").read_bytes()
+        info = update_package.verify(raw, signature, public, current)
+        path = folder / info["file"]
+        if path.is_symlink() or path.stat().st_size != info["size"] or update_package.digest(path) != info["sha256"]:
+            raise ValueError("Installer content mismatch")
+        print("Verified package", info["version"])
+        return
     if args.prepare_upgrade or args.restore_upgrade:
         from job_studio import upgrade, core
         if args.restore_upgrade:
