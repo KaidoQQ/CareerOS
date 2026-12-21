@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="CareerOS is an open-source Windows app for tracking jobs, preparing applications and reviewing replies.">
+  <title>CareerOS — Your job search, organized</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><a class="word" href="#main">Career<span>OS</span></a>
+<nav aria-label="Main"><a href="#tour">Preview</a><a href="#privacy">Privacy</a><a href="#faq">FAQ</a></nav>
+<a class="github" href="https://github.com/KaidoQQ/CareerOS">GitHub ↗</a></header>
+<main id="main">
+<section class="hero">
+  <div class="intro">
+    <small>Open source · Windows desktop</small>
+    <h1>Keep track of<br>every <em>application.</em></h1>
+    <p>Save jobs, tailor your CV and follow replies in one workspace on your PC. Review every draft before it goes out.</p>
+    <div class="actions">@ACTION@</div>
+    <div class="meta">@VERSION@</div>
+    <div class="meta">Windows 10 or 11 · x64 · WebView2</div>
+  </div>
+  <section id="tour" aria-label="Interactive preview with fictional vacancies">
+    <div class="top"><b>CareerOS</b><small>Demo data</small></div>
+    <h2>Applications</h2>
+    <p>Choose a job to preview your next step.</p>
+    <details name="jobs" open>
+      <summary><span class="badge">N</span><span>Backend Engineer<sub>North Studio · Remote</sub></span><i>Draft</i></summary>
+      <p>Highlight your Python API work in the cover letter. Check the attached CV before applying.</p>
+    </details>
+    <details name="jobs">
+      <summary><span class="badge">F</span><span>Data Analyst<sub>Fieldwork · Hybrid</sub></span><i>Sent</i></summary>
+      <p>Application saved in your history. Check for a reply before following up.</p>
+    </details>
+    <details name="jobs">
+      <summary><span class="badge">A</span><span>ML Engineer<sub>Amber Labs · On site</sub></span><i>Interview</i></summary>
+      <p>Prepare an example of a model you evaluated and explain how you chose the metrics.</p>
+    </details>
+    <div class="footnote">Interactive example · No messages are sent</div>
+  </section>
+</section>
+<section id="privacy">
+  <div><small>01 / Storage</small><h2>On your PC</h2><p>Your workspace, drafts and application history live in a local database. This download page uses no analytics or cookies.</p></div>
+  <div><small>02 / Connections</small><h2>Your providers</h2><p>Add your own Gemini or Infercom key to generate drafts. Selected job and profile data goes to that provider. Gmail access is optional.</p></div>
+  <div><small>03 / Automation</small><h2>Connect an agent</h2><p>Use the built-in MCP server with Codex or Claude. Choose which actions to authorize and review uncertain submissions before retrying.</p></div>
+</section>
+<section id="faq">
+  <h2>Before you start</h2>
+  @VERIFY@
+  <details><summary>What do I need to install?</summary><p>Windows x64 with WebView2. Install Edge, Chrome or a compatible Chromium browser for web forms and PDF export. The desktop bundle includes Python and Node.</p></details>
+  <details><summary>How do I connect a provider?</summary><p>Open the installation folder in a terminal and run <code>runtime\runtime.exe --credentials</code>. Enter your own keys. Check Diagnostics to confirm setup. Third-party providers may charge for use.</p></details>
+  <details><summary>How do I set up MCP?</summary><p>Finish the first launch. In your MCP client, choose stdio and enter the full path to <code>runtime\runtime.exe</code> as the command. Add <code>--mcp</code> as its only argument.</p></details>
+  <details><summary>Can I keep my existing data?</summary><p>Close the previous service before importing its workspace. Keep a backup and review the imported records before resuming submissions. Uninstalling keeps your data by default.</p></details>
+</section>
+</main>
+<footer><span>CareerOS</span><a href="https://github.com/KaidoQQ/CareerOS/blob/main/LICENSE">MIT license</a><a href="https://github.com/KaidoQQ/CareerOS/releases">Release history ↗</a></footer>
+</body></html>

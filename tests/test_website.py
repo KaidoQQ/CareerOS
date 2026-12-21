@@ -1,0 +1,51 @@
+"""Check static output against a signed fixture, never a real installer."""
+import base64
+import hashlib
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+from website import build
+
+
+def sample():
+    key = Ed25519PrivateKey.generate()
+    tag = "careeros-v1.2.3"
+    name = "CareerOS-1.2.3-windows-x64.exe"
+    payload = b"demo"
+    raw = json.dumps(dict(version="1.2.3", file=name, size=len(payload),
+                          sha256=hashlib.sha256(payload).hexdigest())).encode()
+    data = {"update.json": raw, "update.sig": base64.b64encode(key.sign(raw)), name: payload}
+    items = [dict(name=k, size=len(v), state="uploaded", digest="sha256:" + hashlib.sha256(v).hexdigest(),
+                  browser_download_url=f"{build.BASE}/releases/download/{tag}/{k}") for k, v in data.items()]
+    return dict(tag_name=tag, draft=False, prerelease=False, assets=items), data, base64.b64encode(key.public_key().public_bytes_raw())
+
+
+class PublicRelease(unittest.TestCase):
+    def test_preview_and_download(self):
+        release, data, key = sample()
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            build.build(out)
+            self.assertNotIn(".exe\"", (out / "index.html").read_text("utf8"))
+            build.build(out, build.stable(release, lambda item: data[item["name"]], key))
+            self.assertIn(release["assets"][-1]["browser_download_url"], (out/"index.html").read_text("utf8"))
+            self.assertEqual({p.name for p in out.iterdir()}, {"index.html", "style.css"})
+
+    def test_wrong_assets(self):
+        release, data, key = sample()
+        fetch = lambda item: data[item["name"]]
+        for field in ("draft","prerelease"):
+            with self.assertRaises(ValueError):
+                build.stable({**release,field:True}, fetch, key)
+        for field in ("browser_download_url","digest","size"):
+            items = release["assets"][:-1] + [{**release["assets"][-1],field:"invalid"}]
+            with self.assertRaises(ValueError):
+                build.stable({**release,"assets":items}, fetch, key)
+        data["update.json"] += b" "
+        with self.assertRaises(InvalidSignature):
+            build.stable(release, fetch, key)
