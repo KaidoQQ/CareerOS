@@ -1,6 +1,8 @@
 """A restricted adapter for the desktop UI preview; no real outbound actions."""
 from urllib.parse import urlsplit
 
+from .http_rejection import discard_rejected_body
+
 
 def seed(core):
     with core.connect() as db:
@@ -38,16 +40,7 @@ def preview_handler(base):
         def do_POST(self):
             if (self.path not in {"/api/recovery/login", "/api/job"}
                     or self.headers.get_all("Origin") != [self.server.recovery.origin]):
-                # Windows can reset the socket before a 400 reaches the client if
-                # a small rejected POST is still in the receive buffer.
-                self.close_connection = True
-                try:
-                    size = int(self.headers.get("Content-Length", "0"))
-                    if 0 < size <= 200_000 and "Transfer-Encoding" not in self.headers:
-                        self.connection.settimeout(2)
-                        self.rfile.read(size)
-                except (ValueError, OSError):
-                    pass
+                discard_rejected_body(self)
                 return self.reply({"error": "Демо-режим. Доступно только сохранение черновика."}, 400)
             super().do_POST()
     return Preview

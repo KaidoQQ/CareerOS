@@ -65,12 +65,15 @@ class Handler(BaseHTTPRequestHandler):
     do_POST = do_GET
 
     def dispatch(self):
+        from .http_rejection import discard_rejected_body
         host = f"127.0.0.1:{self.server.server_port}"
         if self.headers.get_all("Host") != [host]:
+            discard_rejected_body(self)
             return self.respond(403, {"error": "Invalid host"})
         if (self.headers.get_all("Origin") not in (None, ["http://" + host])
                 or any(k.lower() == "forwarded" or k.lower().startswith("x-forwarded-")
                        for k in self.headers)):
+            discard_rejected_body(self)
             return self.respond(403, {"error": "Local access only"})
         post = self.command == "POST"
         if not post and self.path == "/healthz":
@@ -87,8 +90,10 @@ class Handler(BaseHTTPRequestHandler):
         body = {}
         if post:
             if self.headers.get_all("Origin") != ["http://" + host]:
+                discard_rejected_body(self)
                 return self.respond(403, {"error": "Invalid origin"})
             if self.headers.get_content_type() != "application/json" or self.headers.get("Transfer-Encoding"):
+                discard_rejected_body(self)
                 return self.respond(415, {"error": "Expected JSON"})
             if len(self.headers.get_all("Content-Length", [])) != 1:
                 return self.respond(400, {"error": "Missing length"})
