@@ -52,7 +52,13 @@ $runtime = "$app\runtime\runtime.exe"
 if ($LASTEXITCODE) {exit 17}
 & $runtime --new
 if ($LASTEXITCODE -or !(Test-Path "$folder\jobs.sqlite3")) {exit 18}
-$hash = (Get-FileHash "$folder\jobs.sqlite3").Hash
+function Get-TestDatabaseDigest {
+    $sha = [Security.Cryptography.SHA256]::Create()
+    $stream = [IO.File]::OpenRead("$folder\jobs.sqlite3")
+    try { return [Convert]::ToBase64String($sha.ComputeHash($stream)) }
+    finally { $stream.Dispose(); $sha.Dispose() }
+}
+$hash = Get-TestDatabaseDigest
 $uninstall = Invoke-QuietInstaller "$app\unins000.exe"
-if ($uninstall.ExitCode -or (Get-FileHash "$folder\jobs.sqlite3").Hash -ne $hash) {exit 19}
+if ($uninstall.ExitCode -or (Get-TestDatabaseDigest) -ne $hash) {exit 19}
 exit 0
