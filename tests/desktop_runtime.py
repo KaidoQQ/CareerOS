@@ -67,6 +67,15 @@ def run(base):
             page = browser.new_page()
             page.goto(url)
             page.locator('[data-page="inbox"]').click(timeout=7000)
+            for path, body in (("save", {"text": "Offline CV", "revision": 0}), ("pdf", {"revision": 1})):
+                response = page.evaluate("""async ([path, data]) => {
+                    const res = await fetch('/api/cv/'+path, {method:'POST',
+                      headers:{'Content-Type':'application/json','X-Studio-Token':sessionStorage.studioToken},
+                      body:JSON.stringify(data)});
+                    return res.json();
+                }""", [path, body])
+                assert "error" not in response, response.get("error")
+            assert response["base64"].startswith("JVBER")
             page.locator("#inbox .toolbar input").fill("Python")
             page.get_by_role("button", name="Python Engineer").first.click(timeout=6500)
             page.get_by_label("Черновик письма").fill("Offline draft", timeout=6000)

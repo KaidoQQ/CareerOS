@@ -39,3 +39,16 @@ class PDFTests(unittest.TestCase):
         self.assertNotIn("<img", doc)
         self.assertIn("&lt;img", doc)
         self.assertIn("<h2>SKILLS</h2>", doc)
+
+    def test_desktop_prints_offline_with_system_browser(self):
+        import os
+        from unittest.mock import MagicMock
+        browser = MagicMock()
+        browser.new_page.return_value.pdf.return_value = b"%PDF"
+        with patch.dict(os.environ, JOB_STUDIO_DESKTOP="1"), patch.object(resume_pdf, "sync_playwright") as pw:
+            launch = pw.return_value.__enter__.return_value.chromium.launch
+            launch.side_effect = [resume_pdf.Error("missing chromium"), browser]
+            self.assertEqual(resume_pdf.render("Synthetic"), b"%PDF")
+            self.assertEqual([x.kwargs["channel"] for x in launch.call_args_list], ["chromium", "msedge"])
+            browser.new_page.assert_called_once_with(offline=True, java_script_enabled=False)
+            browser.close.assert_called_once()
