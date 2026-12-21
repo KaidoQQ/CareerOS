@@ -990,7 +990,19 @@ body {
   letter-spacing: -.05em;
 }
 aside .brand img { width: 44px; height: 44px; }
-.brand img { margin-right: 9px; filter: drop-shadow(0 3px 9px #ff692638); }
+.brand img { margin-right: 9px; pointer-events: none; filter: drop-shadow(0 3px 9px #ff692638); }
+/* Keep the hover target still as the compass turns. */
+@media (hover: hover) {
+  .brand:hover img {
+    filter: drop-shadow(0 0 4px #ffbf7099) drop-shadow(0 0 10px #ff702780);
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .brand img {
+    transition: transform .68s cubic-bezier(.22,.75,.22,1), filter .36s ease;
+  }
+  .brand:hover img { transform: rotate(45deg); }
+}
 .brand span, aside .nav.active .icon { color: var(--primary); }
 aside .quick { font-size: 12px; padding: 8px; border-radius: 10px; }
 aside nav { position: relative; isolation: isolate; }
