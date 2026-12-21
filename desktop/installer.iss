@@ -38,11 +38,16 @@ russian.Busy=Закройте CareerOS и его клиенты MCP перед �
 english.Erase=Keep your data? Choose No only to open a separate permanent deletion prompt for
 russian.Erase=Сохранить данные? Только если хотите удалить их навсегда, нажмите «Нет» и подтвердите удаление отдельно для
 [Files]
+#ifdef InterruptedWrite
+Source: "icons\icon.ico"; DestDir: "{app}"; DestName: "acceptance-probe.ico"
+Source: "icons\icon.png"; DestDir: "{app}\acceptance-probe.ico"; DestName: "impossible.png"
+#else
 #ifdef InterruptUpdate
 Source: "icons\icon.ico"; DestName: "acceptance-probe.ico"; Flags: dontcopy
 #else
 Source: "out\CareerOS.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "out\runtime\*"; DestDir: "{app}\runtime"; Flags: ignoreversion recursesubdirs createallsubdirs
+#endif
 #endif
 [Icons]
 Name: "{userprograms}\CareerOS"; Filename: "{app}\CareerOS.exe"

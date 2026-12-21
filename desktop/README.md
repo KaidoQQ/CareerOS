@@ -22,3 +22,13 @@ Run the following commands from desktop/out in a terminal.
 * `runtime/runtime.exe --review` releases the import hold after explicit confirmation. It does not send anything.
 * For Codex or Claude configure the absolute path to `runtime/runtime.exe` as the stdio command with one argument `--mcp`. Complete first launch before connecting. The first client owns the service lifetime. If it exits, reopen the window or reconnect the client.
 * Close the window and MCP before switching data. `runtime/runtime.exe --retire` moves the current workspace aside and prints its path. To undo, move any newer workspace aside first, then run `runtime/runtime.exe --reinstate "PATH"` using the previous path. Retired directories still contain personal data.
+
+## Windows installer
+
+The installer acceptance workflow builds an unsigned x64 test package with Inno Setup 6 on a disposable Windows runner. To compile locally after the full build, run `ISCC.exe desktop/installer.iss`. Use a clean staging directory and only the generated CareerOS.exe and runtime files. Do not distribute unsigned test packages as official releases.
+
+Setup uses the current Windows user account. Start Menu integration is automatic. The desktop shortcut and startup at sign-in are opt-in. Exit the application and all MCP clients before an upgrade. Standard uninstall keeps your workspace. Interactive uninstall has a second confirmation for permanently deleting recognized desktop workspaces, their backups and desktop credentials. External CV files, shared backup keys and Google account permissions are outside that operation.
+
+Choose No in the close prompt to keep the service in the notification area. Open the tray menu to show the window or quit. Closing during an active submission can interrupt it. Check the history before any retry.
+
+Use Diagnostics to check local components, Alt+Left/Right for navigation, Ctrl+K for search, and Ctrl+plus/minus or Ctrl+0 for zoom. Run `runtime/runtime.exe --check-forms` to validate offline filling against a synthetic HTML form in an installed browser.

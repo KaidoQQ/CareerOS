@@ -21,10 +21,11 @@ foreach ($version in '0.0.9','0.1.0') {
         $db = "$data\workspace\jobs.sqlite3"
         $before = (Get-FileHash $db).Hash
         $exeHash = (Get-FileHash "$app\CareerOS.exe").Hash
-        foreach ($mode in 'CancelSetup','InterruptUpdate') {
+        foreach ($mode in 'CancelSetup','InterruptUpdate','InterruptedWrite') {
             & $compiler /Qp "/D$mode" /DBuildVersion=0.0.10 "$PSScriptRoot\installer.iss"
             if ($LASTEXITCODE) {throw 'Failed to build fault fixture'}
             $test = Start-Process -FilePath "$PSScriptRoot\out\CareerOS-0.0.10-windows-x64.exe" -WindowStyle Hidden -Wait -PassThru -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-'
+            Write-Host "Fixture $mode exited with $($test.ExitCode)"
             if ((Test-Path "$app\acceptance-probe.ico") -or !$test.ExitCode -or (Get-FileHash $db).Hash -ne $before -or (Get-FileHash "$app\CareerOS.exe").Hash -ne $exeHash) {
                 throw "Rollback failed for $mode (exit $($test.ExitCode))"
             }

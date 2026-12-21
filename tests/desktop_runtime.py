@@ -118,7 +118,6 @@ def run(base):
                 proc.kill()
                 proc.wait()
                 db.rollback()
-            proc.wait()
             with socket.socket() as busy:
                 busy.bind(("127.0.0.1", urlsplit(url).port))
                 busy.listen()
