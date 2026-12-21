@@ -14,6 +14,10 @@ foreach ($version in '0.0.9',$TargetVersion) {
     & $compiler /Qp "/DBuildVersion=$version" "$PSScriptRoot\installer.iss"
     if ($LASTEXITCODE) {throw 'ISCC failed'}
     $setup = "$PSScriptRoot\out\CareerOS-$version-windows-x64.exe"
+    if ($version -eq $TargetVersion) {
+        # The previous public test package did not include a version file or upgrade command.
+        Rename-Item -LiteralPath "$app\runtime\_internal\desktop\tauri.conf.json" -NewName "legacy.config"
+    }
     Invoke-SetupCheck $setup
     if (!(Test-Path "$app\CareerOS.exe")) { throw 'Missing executable' }
     if ($version -eq '0.0.9') {
@@ -33,6 +37,9 @@ foreach ($version in '0.0.9',$TargetVersion) {
         }
     }
 }
+if (Test-Path "$app\runtime\_internal\desktop\legacy.config") {
+    Remove-Item -LiteralPath "$app\runtime\_internal\desktop\legacy.config"
+}
 if (!(Test-Path "$data\workspace\upgrade.json")) {throw 'No verified upgrade checkpoint'}
 if ((Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue).CareerOS) {throw 'Unexpected auto-start'}
 if (!(Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\CareerOS.lnk")) { throw 'No shortcut' }
@@ -41,6 +48,8 @@ if ((Get-FileHash $db).Hash -ne $before) {throw 'Database changed during upgrade
 if ($LASTEXITCODE) {throw 'Offline form failed'}
 python -m tests.desktop_runtime "$app\runtime\runtime.exe"
 if ($LASTEXITCODE) {throw 'Runtime smoke failed'}
+python -m tests.desktop_upgrade "$app\runtime\runtime.exe"
+if ($LASTEXITCODE) {throw 'Legacy import and recovery failed'}
 python -m tests.installed_shell "$app\CareerOS.exe"
 if ($LASTEXITCODE) {throw 'Installed shell failed'}
 Invoke-SetupCheck "$app\unins000.exe"

@@ -86,6 +86,20 @@ begin
     exit;
   end;
   Runtime := ExpandConstant('{app}\runtime\runtime.exe');
+#ifndef InterruptUpdate
+#ifndef InterruptedWrite
+  // E5 has no preflight command. Stage the incoming runtime before replacing any installed file.
+  if FileExists(Runtime) and FileExists(ExpandConstant('{localappdata}\CareerOS\workspace\desktop.json'))
+    and not FileExists(ExpandConstant('{app}\runtime\_internal\desktop\tauri.conf.json')) then begin
+    ExtractTemporaryFiles('{app}\runtime\*');
+    Runtime := ExpandConstant('{tmp}\') + '{app}\runtime\runtime.exe';
+    if not FileExists(Runtime) then begin
+      Result := 'Failed to stage upgrade tools.';
+      exit;
+    end;
+  end;
+#endif
+#endif
   if FileExists(Runtime) and FileExists(ExpandConstant('{localappdata}\CareerOS\workspace\desktop.json')) then
     if not Exec(Runtime, '--prepare-upgrade {#BuildVersion}', '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
       Result := 'Cannot verify the workspace backup. Close CareerOS, check available space and review pending sends.';

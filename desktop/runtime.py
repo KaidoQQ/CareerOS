@@ -90,6 +90,10 @@ def verify_bundle():
 
 
 def main():
+    # A redirected Windows console may default to cp1250, including for a
+    # successful recovery whose archived path contains non-Latin characters.
+    if sys.stdout is not None and not sys.stdout.isatty():
+        sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser()
     actions = parser.add_mutually_exclusive_group()
     for arg in ("new", "mcp", "credentials", "review", "retire", "doctor", "check-forms", "erase-local-data"):
