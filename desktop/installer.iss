@@ -38,14 +38,30 @@ russian.Busy=Закройте CareerOS и его клиенты MCP перед �
 english.Erase=Keep your data? Choose No only to open a separate permanent deletion prompt for
 russian.Erase=Сохранить данные? Только если хотите удалить их навсегда, нажмите «Нет» и подтвердите удаление отдельно для
 [Files]
+#ifdef InterruptUpdate
+Source: "icons\icon.ico"; DestDir: "{app}"; DestName: "acceptance-probe.ico"; AfterInstall: Interrupt
+#else
 Source: "out\CareerOS.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "out\runtime\*"; DestDir: "{app}\runtime"; Flags: ignoreversion recursesubdirs createallsubdirs
+#endif
 [Icons]
 Name: "{userprograms}\CareerOS"; Filename: "{app}\CareerOS.exe"
 Name: "{userdesktop}\CareerOS"; Filename: "{app}\CareerOS.exe"; Tasks: desktopicon
 [Registry]
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "CareerOS"; ValueData: """{app}\CareerOS.exe"""; Tasks: startup; Flags: uninsdeletevalue
 [Code]
+#ifdef CancelSetup
+function InitializeSetup(): Boolean;
+begin
+  Result := False;
+end;
+#endif
+#ifdef InterruptUpdate
+procedure Interrupt();
+begin
+  RaiseException('Simulated installation failure');
+end;
+#endif
 function CreateFile(Name: string; Access, Share, Security, Disposition, Flags, Template: LongWord): THandle;
   external 'CreateFileW@kernel32.dll stdcall';
 function CloseHandle(H: THandle): Boolean;

@@ -12,7 +12,8 @@ import psutil
 from playwright.sync_api import sync_playwright, expect
 
 
-def close_window(pid):
+def window_handle(pid, dialog=False):
+    found = []
     user = ctypes.windll.user32
 
     @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
@@ -22,10 +23,27 @@ def close_window(pid):
         if owner.value == pid:
             name = ctypes.create_unicode_buffer(256)
             user.GetWindowTextW(wintypes.HWND(hwnd), name, len(name))
-            if name.value.startswith("CareerOS"):
-                user.PostMessageW(wintypes.HWND(hwnd), 0x10, 0, 0)
+            if name.value.startswith("CareerOS") and (name.value == "CareerOS · Выход") == dialog:
+                found.append(wintypes.HWND(hwnd))
         return True
     user.EnumWindows(visit, 0)
+    return found[0] if found else None
+
+
+def close_window(pid, choice=None):
+    user = ctypes.windll.user32
+    handle = window_handle(pid)
+    if handle:
+        user.PostMessageW(handle, 0x10, 0, 0)
+    if choice:
+        for _ in range(60):
+            dialog = window_handle(pid, True)
+            if dialog:
+                user.PostMessageW(dialog, 0x111, choice, 0)
+                time.sleep(.35)
+                return
+            time.sleep(.05)
+        raise AssertionError("Exit dialog did not appear")
 
 
 def exercise(exe, folder):
@@ -77,13 +95,29 @@ def exercise(exe, folder):
             page.reload()
             card.click()
             expect(draft).to_have_value("Test draft in WebView2")
+            if full:
+                page.locator('[data-page="diagnostics"]').click()
+                expect(page.locator(".desktop-checks")).to_contain_text("Playwright")
+                page.keyboard.press("Alt+ArrowLeft")
+                expect(card).to_be_visible()
+                page.keyboard.press("Alt+ArrowRight")
+                expect(page.locator(".desktop-checks")).to_be_visible()
+                page.keyboard.press("Control+k")
+                expect(page.locator("#inbox .toolbar input")).to_be_focused()
+                page.locator('[data-page="settings"]').click()
+                expect(page.get_by_text("Выбрать PDF…", exact=True)).to_be_visible()
+                close_window(proc.pid, 2)
+                assert ctypes.windll.user32.IsWindowVisible(window_handle(proc.pid))
+                close_window(proc.pid, 7)
+                assert not ctypes.windll.user32.IsWindowVisible(window_handle(proc.pid))
             subprocess.run([exe], cwd=folder, env=env, timeout=12, check=True)
+            assert ctypes.windll.user32.IsWindowVisible(window_handle(proc.pid))
             children = process.children(recursive=True)
             assert len([p for p in children if p.name() == ("runtime.exe" if full else "preview-server.exe")]) == 1
             assert proc.poll() is None
             print("Reload and single instance OK, RSS MiB", round(sum(
                 p.memory_info().rss for p in [process, *children] if p.is_running()) / 1048576, 1))
-            close_window(proc.pid)
+            close_window(proc.pid, 6 if full else None)
             assert proc.wait(timeout=18) == 0
             _, alive = psutil.wait_procs(children, timeout=10)
             assert not alive, [p.name() for p in alive]
