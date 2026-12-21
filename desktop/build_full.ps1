@@ -15,7 +15,7 @@ try {
     $manifest | ConvertTo-Json | Set-Content desktop/target/resources.json -Encoding utf8
     $argsBuild=@(
         "--add-data","$PWD/desktop/target/resources.json;.",
-        "--icon","desktop/icons/icon.ico","--noconfirm","--onedir","--name","runtime","--paths",".","--distpath","desktop/out",
+        "--icon","$PWD/desktop/icons/icon.ico","--noconfirm","--onedir","--name","runtime","--paths",".","--distpath","desktop/out",
         "--workpath","desktop/target/full","--specpath","desktop/target",
         "--add-data","$PWD/job_studio/static;job_studio/static",
         "--add-data","$PWD/job_studio/mcp_server.py;job_studio",
