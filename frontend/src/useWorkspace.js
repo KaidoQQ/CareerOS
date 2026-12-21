@@ -4,8 +4,8 @@ export const defaults = { query: "", status: "", days: "", scope: "matches" };
 const firstPage = { offset: 0, cursors: {} };
 
 // Keep drafts and cursor chains local to the profile that created them.
-export function useWorkspace(owner) {
-  const [workspaces, setWorkspaces] = useState({});
+export function useWorkspace(owner, initial) {
+  const [workspaces, setWorkspaces] = useState(() => initial ? { [owner]: initial } : {});
   const { selected = null, edit = null, filters = defaults, offset = 0, cursors = {} } = workspaces[owner] || {};
 
   function updateWorkspace(changes) {

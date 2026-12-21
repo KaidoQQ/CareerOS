@@ -1,6 +1,7 @@
 """Print a saved CV snapshot locally, without loading external resources."""
 import base64
 import hashlib
+import os
 from html import escape
 
 from playwright.sync_api import Error, sync_playwright
@@ -30,7 +31,15 @@ def document(text):
 def render(text):
     try:
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(channel="chromium")
+            desktop = os.getenv("JOB_STUDIO_DESKTOP") == "1"
+            channels = ("chromium", "msedge", "chrome") if desktop else ("chromium",)
+            for channel in channels:
+                try:
+                    browser = pw.chromium.launch(channel=channel)
+                    break
+                except Error:
+                    if channel == channels[-1]:
+                        raise
             try:
                 page = browser.new_page(offline=True, java_script_enabled=False)
                 page.set_content(document(text))
@@ -38,6 +47,8 @@ def render(text):
             finally:
                 browser.close()
     except Error as exc:
+        if os.getenv("JOB_STUDIO_DESKTOP") == "1":
+            raise ValueError("Для создания PDF проверьте доступность Edge, Chrome или Chromium.") from exc
         raise ValueError("Не удалось создать PDF. Проверьте Chromium (python -m playwright install chromium).") from exc
 
 

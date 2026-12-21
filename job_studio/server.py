@@ -98,6 +98,7 @@ class Handler(BaseHTTPRequestHandler):
             body = (
                 (STATIC / "index.html")
                 .read_text("utf-8")
+                .replace("<html ", "<html data-desktop=true " if getattr(self, "desktop", False) else "<html ", 1)
                 .encode()
             )
             self.send_response(200)
@@ -354,7 +355,8 @@ class Handler(BaseHTTPRequestHandler):
                 key = value.get("key", "").strip()
                 if not key:
                     raise ValueError("Enter a key")
-                keyring.set_password("UpWorkAITool", "INFERCOM_API_KEY", key)
+                from .credentials import vault
+                keyring.set_password(vault(), "INFERCOM_API_KEY", key)
             elif self.path == "/api/run":
                 owner = value.get("owner")
                 search_profile = filter_review.profile(owner) if owner is not None else None
@@ -412,13 +414,13 @@ class StudioServer(ThreadingHTTPServer):
         self.recovery = recovery.Recovery(self.server_port)
 
 
-def serve():
+def serve(*, ready=None, handler=Handler):
     from . import backup
     recover_interrupted_submissions()
     delivery.recover()
     backup.schedule(DATA)
     signer = recovery.signing_key(DATA, write_config)
-    server = recovery.bind(StudioServer, Handler, DATA)
+    server = recovery.bind(StudioServer, handler, DATA)
     server.recovery.signer = signer
     write_config(DATA / "last-port.json", {"port": server.server_port})
     url = f"http://127.0.0.1:{server.server_port}"
@@ -428,10 +430,13 @@ def serve():
     from . import mail_monitor
     schedule_stop = schedule.start(RUNNER)
     mail_monitor.start(schedule_stop)
-    print(url, flush=True)
-    if "--no-browser" not in sys.argv:
-        webbrowser.open(recovery.launch_url(url, TOKEN))
     try:
+        if ready is not None:
+            ready(server, recovery.launch_url(url, TOKEN))
+        else:
+            print(url, flush=True)
+            if "--no-browser" not in sys.argv:
+                webbrowser.open(recovery.launch_url(url, TOKEN))
         server.serve_forever()
     except KeyboardInterrupt:
         RUNNER.stop.set()
