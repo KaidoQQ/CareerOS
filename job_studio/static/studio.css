@@ -989,7 +989,8 @@ body {
   font-size: 21px;
   letter-spacing: -.05em;
 }
-.brand img { border-radius: 24%; margin-right: 9px; filter: drop-shadow(0 3px 9px #ff692638); }
+aside .brand img { width: 44px; height: 44px; }
+.brand img { margin-right: 9px; filter: drop-shadow(0 3px 9px #ff692638); }
 .brand span, aside .nav.active .icon { color: var(--primary); }
 aside .quick { font-size: 12px; padding: 8px; border-radius: 10px; }
 aside nav { position: relative; isolation: isolate; }
@@ -1086,7 +1087,7 @@ input:focus,textarea:focus,select:focus { box-shadow: 0 0 0 3px #ff84381c,0 0 20
 @media (max-width: 700px) {
   .shell { padding: 12px 10px 40px; }
   .brand { font-size: 17px; }
-  .brand img { width: 26px; height: 26px; margin-right: 5px; }
+  aside .brand img { width: 30px; height: 30px; margin-right: 5px; }
   .quick .shortcut { display: none; }
   .copper-wave { opacity: .6; }
   .overview .metrics .panel { padding: 13px; font-size: 13px; }
