@@ -39,7 +39,9 @@ def test_runtime(exe, base):
         db.commit()
     output = call("--restore-upgrade", answer=b"RESTORE\n")
     previous = next(workspace.parent.glob("previous-*"))
-    assert str(previous) in output
+    # Windows TEMP can spell the same directory using an 8.3 alias.
+    reported = Path(output.rsplit("RESTORE: ", 1)[-1].strip())
+    assert reported.is_absolute() and reported.samefile(previous), (reported, previous)
     assert "fixture_version" not in backup.inspect(workspace/backup.DB)["rows"]
     assert (workspace/backup.HOLD).exists()
     assert "fixture_version" in backup.inspect(previous/backup.DB)["rows"]
