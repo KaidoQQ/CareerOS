@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-labelledby="title">
+  <title id="title">CareerOS</title>
+  <defs>
+    <radialGradient id="glow" cx="84%" cy="80%" r="62%">
+      <stop stop-color="#69351f"/><stop offset="1" stop-color="#16171a"/>
+    </radialGradient>
+    <linearGradient id="copper">
+      <stop stop-color="#ff8233" stop-opacity="0"/><stop offset=".65" stop-color="#ff914e"/><stop offset="1" stop-color="#ffd092"/>
+    </linearGradient>
+    <path id="wave" d="M470 228 C720 98 755 354 931 162 S1110 151 1230 20"/>
+    <g id="silk" fill="none" stroke="url(#copper)">
+      <use href="#wave"/><use href="#wave" y="3"/><use href="#wave" y="6"/><use href="#wave" y="9"/>
+    </g>
+    <g id="band">
+      <use href="#silk"/><use href="#silk" y="12"/><use href="#silk" y="24"/><use href="#silk" y="36"/>
+    </g>
+  </defs>
+  <rect width="1200" height="300" rx="24" fill="url(#glow)"/>
+  <use href="#band"/><use href="#band" transform="rotate(12 912 170)" opacity=".55"/>
+  <use href="#band" transform="rotate(-14 960 150)" opacity=".4"/>
+  <g transform="translate(82 82) scale(3.4)"><path fill="#ff9a54" d="M1 3 17 10H23L39 3 34 26 20 38 6 26Z"/><path fill="#ffdb9c" d="M1 3 9 22 17 10ZM39 3 31 22 23 10Z"/><path fill="#ff5e28" d="M17 10 20 33 23 10 31 22 20 38 9 22Z"/><path fill="#16171a" d="M7 17 17 21 18 26 12 23ZM33 17 23 21 22 26 28 23ZM16 31H24L20 36Z"/></g>
+  <text x="243" y="184" font-family="Segoe UI,DejaVu Sans,sans-serif" font-weight="700" font-size="98" letter-spacing="-5" fill="#fff">Career<tspan fill="#ff9a54">OS</tspan></text>
+</svg>

@@ -11,7 +11,7 @@ import ReviewSettings from "./ReviewSettings";
 import ResumeEditor from "./ResumeEditor";
 import ParsePlus from "./ParsePlus";
 import Application from "./Application";
-import { Icon, Button } from "./ui";
+import { Brand, Icon, Button } from "./ui";
 import { readOnly, post, useStudio, useDisconnected } from "./studio";
 
 import { Overview, Pipeline } from "./Overview";
@@ -55,6 +55,37 @@ function Activity({ state }) {
 
 const preferences = managed ? sessionStorage : localStorage;
 
+const navIcons = {
+  overview: "dashboard", inbox: "briefcase", pipeline: "board", discovery: "search",
+  schedule: "clock", imports: "download", parseplus: "globe", outreach: "send",
+  assistant: "spark", setup: "user", settings: "settings", activity: "activity",
+  restore: "restore", about: "info",
+};
+
+const CopperWave = React.memo(function CopperWave() {
+  return (
+    <svg className="copper-wave" viewBox="0 0 730 260" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="silk">
+          <stop stopColor="#ff6938" stopOpacity="0" />
+          <stop offset=".45" stopColor="#ff7335" />
+          <stop offset=".8" stopColor="#ffce91" />
+          <stop offset="1" stopColor="#ff883c" />
+        </linearGradient>
+      </defs>
+      {[0, 1, 2].map(layer => (
+        <g key={layer} fill="none" stroke="url(#silk)">
+          {Array.from({ length: 48 }, (_, i) => {
+            const u = i / 47, a = layer * 45, peak = layer === 1 ? 150 : 70;
+            return <path key={i} opacity={(1-u)*.74+.06} strokeWidth={i ? 1 : 2.3}
+              d={`M0 ${180+a+u*52} C170 ${110+a-u*70} 220 ${312-a-u*40} 383 ${130+a-u*35} S570 ${peak+a+u*154} 730 ${a-10+u*137}`} />;
+          })}
+        </g>
+      ))}
+    </svg>
+  );
+});
+
 function App({ user, desktop }) {
   const view = desktop?.view;
   const [saveError, setSaveError] = useState(false);
@@ -74,6 +105,28 @@ function App({ user, desktop }) {
   }, []);
   const [route, sub] = hash.slice(1).split("/");
   const page = pages.some(([id]) => id === route) ? route : route === "review" ? "settings" : "inbox";
+  const content = React.useRef(null);
+  const navigation = React.useRef(null);
+  React.useLayoutEffect(() => {
+    const nav = navigation.current;
+    const active = nav?.querySelector('[aria-current="page"]');
+    if (!active) return;
+    const place = () => {
+      nav.style.setProperty("--x", active.offsetLeft + "px");
+      nav.style.setProperty("--y", active.offsetTop + "px");
+      nav.style.setProperty("--w", active.offsetWidth + "px");
+      nav.style.setProperty("--h", active.offsetHeight + "px");
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(nav);
+    observer.observe(active);
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      content.current.animate([{ opacity: .65, translate: "0 5px" }, { opacity: 1, translate: "0 0" }],
+        { duration: 230, easing: "ease-out" });
+    }
+    return () => observer.disconnect();
+  }, [page]);
   function setPage(target) { location.hash = target; }
   const { selected, choose, edit, setEdit, filters, setFilters, offset, setOffset, cursor, resetPage, restore } =
     useWorkspace(owner, view && { ...view, edit: view.edit ? { ...view.edit, recovered: true } : null });
@@ -172,14 +225,15 @@ function App({ user, desktop }) {
     <>
       <div className={"shell view-" + page}>
       <aside>
-        <b>CareerOS</b>
-        <Button className="quick" onClick={quickSearch}>⌕ Быстрый поиск<span className="shortcut">· Ctrl K</span></Button>
-        <nav aria-label="Основная навигация">
+        <Brand />
+        <Button className="quick" icon="search" onClick={quickSearch}>Быстрый поиск<span className="shortcut">· Ctrl K</span></Button>
+        <nav ref={navigation} aria-label="Основная навигация">
           {pages.map(([id, label, group]) => (
             <React.Fragment key={id}>
               {group && <small>{group}</small>}
-              {id === "outreach" && <Button className="nav" onClick={() => setCvJob("")}>Resume Studio</Button>}
+              {id === "outreach" && <Button icon="file" className="nav" onClick={() => setCvJob("")}>Resume Studio</Button>}
               <Button
+                icon={navIcons[id]}
                 data-page={id}
                 className={"nav " + (page === id ? "active" : "")}
                 aria-current={page === id ? "page" : undefined}
@@ -191,11 +245,13 @@ function App({ user, desktop }) {
           ))}
         </nav>
       </aside>
-      <main>
+      <main ref={content}>
         {desktop?.hold && <p role="status">Отправки на паузе после импорта. Проверьте CV и историю, затем запустите runtime.exe --review.</p>}
         {(saveError || desktop?.error) && <p role="alert">Не удалось сохранить или загрузить состояние окна.</p>}
         <header>
+          {page === "overview" && <CopperWave />}
           <h1>{pages.find(([id]) => id === page)[1]}</h1>
+          {page === "overview" && <p className="subtitle">Ваши вакансии, отклики и рекомендации.</p>}
           {user && <Identity user={user} />}
           <div className="actions">
             <Button
@@ -215,7 +271,6 @@ function App({ user, desktop }) {
             </Button>
           </div>
         </header>
-        {page === "overview" && <p className="subtitle">Ваши вакансии, отклики и рекомендации.</p>}
         {managed && page === "settings" && <p className="muted">У каждого пространства своя база. Ключи, файлы компьютера, почта и автоматическая отправка доступны только в локальном режиме.</p>}
         {managed && offline && <div role="alert" className="panel">Связь прервана. Сохраните изменения отдельно и откройте страницу входа заново.</div>}
         {!managed && offline && <Recovery owner={owner} selected={selected} edit={edit} filters={filters}
