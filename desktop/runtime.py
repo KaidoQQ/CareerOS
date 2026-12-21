@@ -92,13 +92,25 @@ def verify_bundle():
 def main():
     parser = argparse.ArgumentParser()
     actions = parser.add_mutually_exclusive_group()
-    for arg in ("new", "mcp", "credentials", "review", "retire", "doctor"):
+    for arg in ("new", "mcp", "credentials", "review", "retire", "doctor", "erase-local-data"):
         actions.add_argument("--" + arg, action="store_true")
     actions.add_argument("--import-from", type=Path)
     actions.add_argument("--reinstate", type=Path)
     args = parser.parse_args()
     data = configure()
     from job_studio import desktop_workspace as workspace
+    if args.erase_local_data:
+        from tkinter import Tk, messagebox
+        root = Tk()
+        root.withdraw()
+        try:
+            workspace.erase_local(lambda folder: messagebox.askyesno(
+                "CareerOS", f"Удалить рабочие области и резервные копии в {folder}, а также ключи Desktop?\n"
+                "Это действие необратимо. Внешние CV, общий ключ резервных копий и разрешения Google останутся.",
+                default="no", icon="warning", parent=root))
+        finally:
+            root.destroy()
+        return
     verify_bundle()
     if args.mcp:
         from job_studio.desktop_service import mcp

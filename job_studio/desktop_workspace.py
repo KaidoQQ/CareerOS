@@ -155,3 +155,37 @@ def reinstate(target, previous):
             check_version(previous / backup.DB)
             backup.inspect(previous / backup.DB)
         previous.rename(target)
+
+
+def erase_local(confirm):
+    """Only explicit interactive uninstall can request deletion of managed workspaces."""
+    from contextlib import ExitStack
+    import re
+    import keyring
+    from .credentials import vault
+
+    target = location()
+    base = target.parent
+    if not base.is_dir() or not confirm(base):
+        return False
+    with FileLock(base / "provision.lock", timeout=0):
+        folders = [p for p in base.iterdir() if p.name == "workspace" or re.fullmatch("previous-[0-9a-f]{32}", p.name)]
+        secrets = []
+        with ExitStack() as locks:
+            for folder in folders:
+                if (folder.resolve() != folder or folder.is_symlink() or not (folder / "desktop.json").is_file()
+                        or (folder / backup.DB).resolve() != folder / backup.DB):
+                    raise ValueError("Unrecognized desktop data")
+                locks.enter_context(FileLock(folder / "server.lock", timeout=0))
+                check_version(folder / backup.DB)
+                with closing(sqlite3.connect((folder / backup.DB).as_uri() + "?mode=ro", uri=True)) as db:
+                    secrets.extend(("JobStudio.Gmail", row[0]) for row in db.execute("SELECT vault FROM gmail_accounts")
+                                   if re.fullmatch("[0-9a-f]{48}", row[0] or ""))
+            secrets.extend((vault(), k) for k in ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "INFERCOM_API_KEY",
+                                                 "GEMINI_API", "BRAVE_SEARCH_API_KEY"))
+            for service, key in secrets:
+                if keyring.get_password(service, key) is not None:
+                    keyring.delete_password(service, key)
+        for folder in folders:
+            shutil.rmtree(folder)
+    return True

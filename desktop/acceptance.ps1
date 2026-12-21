@@ -1,0 +1,35 @@
+# Run only on a fresh, disposable Windows runner. Never uninstall a developer's copy.
+$ErrorActionPreference = 'Stop'
+if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Requires hosted Windows runner' }
+$compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+$app = "$env:LOCALAPPDATA\Programs\CareerOS"
+$data = "$env:LOCALAPPDATA\CareerOS"
+if ((Test-Path $app) -or (Test-Path $data)) { throw 'Nonempty runner' }
+function Invoke-SetupCheck([string]$Path) {
+    $result = Start-Process -FilePath $Path -WindowStyle Hidden -Wait -PassThru -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-'
+    if ($result.ExitCode -ne 0) { throw "Setup failed $($result.ExitCode)" }
+}
+foreach ($version in '0.0.9','0.1.0') {
+    & $compiler /Qp "/DBuildVersion=$version" "$PSScriptRoot\installer.iss"
+    if ($LASTEXITCODE) {throw 'ISCC failed'}
+    $setup = "$PSScriptRoot\out\CareerOS-$version-windows-x64.exe"
+    Invoke-SetupCheck $setup
+    if (!(Test-Path "$app\CareerOS.exe")) { throw 'Missing executable' }
+    if ($version -eq '0.0.9') {
+        & "$app\runtime\runtime.exe" --new
+        if ($LASTEXITCODE) { throw 'Workspace failed' }
+        $db = "$data\workspace\jobs.sqlite3"
+        $before = (Get-FileHash $db).Hash
+    }
+}
+if (Get-ItemPropertyValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name CareerOS -ErrorAction SilentlyContinue) {throw 'Unexpected auto-start'}
+if (!(Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\CareerOS.lnk")) { throw 'No shortcut' }
+if ((Get-FileHash $db).Hash -ne $before) {throw 'Database changed during upgrade'}
+python -m tests.desktop_runtime "$app\runtime\runtime.exe"
+if ($LASTEXITCODE) {throw 'Runtime smoke failed'}
+Invoke-SetupCheck "$app\unins000.exe"
+if ((Test-Path "$app\CareerOS.exe") -or (Get-FileHash $db).Hash -ne $before) {throw 'Unsafe uninstall'}
+Invoke-SetupCheck $setup
+& "$app\runtime\runtime.exe" --doctor
+if ($LASTEXITCODE -or (Get-FileHash $db).Hash -ne $before) {throw 'Reinstall failed'}
+Invoke-SetupCheck "$app\unins000.exe"

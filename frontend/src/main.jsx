@@ -1,3 +1,4 @@
+import Diagnostics, { isDesktop } from "./Desktop";
 import Account, { Identity } from "./Account";
 import { managed } from "./studio";
 import React, { useEffect, useState } from "react";
@@ -35,6 +36,7 @@ const pages = [
   ["settings", "Настройки"],
   ["activity", "Активность"],
   ["restore", "Восстановить вкладку"],
+  ...(isDesktop ? [["diagnostics", "Диагностика"]] : []),
   ["about", "О CareerOS"],
 ].filter(([id]) => !managed || !["restore", "schedule", "parseplus", "imports"].includes(id));
 
@@ -114,6 +116,11 @@ function App({ user, desktop }) {
   const [focusSearch, setFocusSearch] = useState(false);
   useEffect(() => {
     function shortcut(event) {
+      if (isDesktop && event.altKey && ["ArrowLeft", "ArrowRight"].includes(event.key)) {
+        event.preventDefault();
+        history.go(event.key === "ArrowLeft" ? -1 : 1);
+        return;
+      }
       if ((event.ctrlKey || event.metaKey) && event.code === "KeyK") {
         event.preventDefault();
         quickSearch();
@@ -257,6 +264,7 @@ function App({ user, desktop }) {
               ...pages.map(([id])=>id).filter(id=>id!=="restore"),
               ...["companies","review","sent","gmail","stats","csv"].map(id=>"outreach/"+id)
             ]}/>}
+            {isDesktop && page === "diagnostics" && <Diagnostics/>}
             {page === "about" && <About/>}
             {page === "overview" && <Overview state={state} open={open} />}
             {page === "pipeline" && <Pipeline showStatus={status => {
@@ -306,7 +314,7 @@ function App({ user, desktop }) {
 let sequence = 0;
 async function start() {
   let desktop;
-  if (!managed && document.documentElement.dataset.desktop === "true") {
+  if (isDesktop) {
     desktop = await readOnly("desktop/view", AbortSignal.timeout(8000)).catch(() => ({ error: true }));
     const tab = desktop.view?.tab;
     if (!location.hash && tab && /^[a-z]+(\/[a-z-]+)?$/.test(tab) && tab !== "restore")

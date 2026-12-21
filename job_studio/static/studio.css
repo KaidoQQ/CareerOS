@@ -962,3 +962,17 @@ dialog.recovery::backdrop { background: rgb(0 0 0 / 72%); }
 .account-entry h1 { font-size: 1.55rem; margin: 0; }
 .account-entry label { display: grid; gap: 8px; }
 .account-entry [role="alert"] { color: #fca5a5; }
+
+html[data-desktop] :focus-visible { outline: 2px solid #b597ff; outline-offset: 3px; }
+.desktop-checks dl { display: grid; gap: .75rem; }
+.desktop-checks dl div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; border-bottom: 1px solid #8885; padding: .6rem 0; }
+.desktop-checks dd { margin: 0; }
+.desktop-checks .ready { color: #77dcac; }
+.desktop-checks .warning { color: #ffc078; }
+.desktop-checks h2:not(:first-child) { margin-top: 2rem; }
+@media (max-width: 600px) {
+  html[data-desktop] :is(main, header, .section, .panel, .actions, .row, .toolbar, .detail, .field) { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+  html[data-desktop] :is(header, .actions, .toolbar) { flex-wrap: wrap; }
+  html[data-desktop] :is(header, .row, .toolbar) { grid-template-columns: minmax(0, 1fr); }
+  html[data-desktop] :is(input, select, textarea, button) { max-width: 100%; min-width: 0; }
+}

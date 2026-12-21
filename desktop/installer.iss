@@ -1,0 +1,84 @@
+﻿#define Product "CareerOS"
+#ifndef BuildVersion
+  #define BuildVersion "0.1.0"
+#endif
+[Setup]
+AppId=CareerOS.Desktop
+AppName={#Product}
+AppVersion={#BuildVersion}
+AppPublisher=CareerOS
+AppPublisherURL=https://github.com/KaidoQQ/CareerOS
+DefaultDirName={localappdata}\Programs\CareerOS
+DisableDirPage=yes
+PrivilegesRequired=lowest
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+MinVersion=10.0
+SetupIconFile=icons\icon.ico
+UninstallDisplayIcon={app}\CareerOS.exe
+OutputDir=out
+OutputBaseFilename=CareerOS-{#BuildVersion}-windows-x64
+Compression=lzma2/fast
+SolidCompression=yes
+WizardStyle=modern
+CloseApplications=no
+RestartApplications=no
+UsePreviousTasks=no
+[Languages]
+Name: "english"; MessagesFile: "compiler:Default.isl"
+Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
+[Tasks]
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
+Name: "startup"; Description: "{cm:AutoStart}"; Flags: unchecked
+[CustomMessages]
+english.AutoStart=Start CareerOS when I sign in
+russian.AutoStart=Запускать CareerOS при входе в Windows
+english.Busy=Close CareerOS and its MCP clients before continuing.
+russian.Busy=Закройте CareerOS и его клиенты MCP перед продолжением.
+english.Erase=Keep your data? Choose No only to open a separate permanent deletion prompt for
+russian.Erase=Сохранить данные? Только если хотите удалить их навсегда, нажмите «Нет» и подтвердите удаление отдельно для
+[Files]
+Source: "out\CareerOS.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "out\runtime\*"; DestDir: "{app}\runtime"; Flags: ignoreversion recursesubdirs createallsubdirs
+[Icons]
+Name: "{userprograms}\CareerOS"; Filename: "{app}\CareerOS.exe"
+Name: "{userdesktop}\CareerOS"; Filename: "{app}\CareerOS.exe"; Tasks: desktopicon
+[Registry]
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "CareerOS"; ValueData: """{app}\CareerOS.exe"""; Tasks: startup; Flags: uninsdeletevalue
+[Code]
+function CreateFile(Name: string; Access, Share, Security, Disposition, Flags, Template: LongWord): THandle;
+  external 'CreateFileW@kernel32.dll stdcall';
+function CloseHandle(H: THandle): Boolean;
+  external 'CloseHandle@kernel32.dll stdcall';
+
+function Busy(): Boolean;
+var H: THandle; Path: string;
+begin
+  Path := ExpandConstant('{app}\runtime\runtime.exe');
+  Result := False;
+  if not FileExists(Path) then exit;
+  H := CreateFile(Path, $C0000000, 0, 0, 3, 0, 0);
+  Result := H = THandle(-1);
+  if not Result then CloseHandle(H);
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  Result := '';
+  if Busy() then Result := CustomMessage('Busy');
+end;
+
+function InitializeUninstall(): Boolean;
+begin
+  Result := not Busy();
+  if not Result then SuppressibleMsgBox(CustomMessage('Busy'), mbError, MB_OK, IDOK);
+end;
+
+procedure CurUninstallStepChanged(Step: TUninstallStep);
+var Code: Integer;
+begin
+  if (Step = usUninstall) and not UninstallSilent() and DirExists(ExpandConstant('{localappdata}\CareerOS')) then
+    if MsgBox(CustomMessage('Erase') + #13#10 + ExpandConstant('{localappdata}\CareerOS'), mbConfirmation, MB_YESNO) = IDNO then
+      if not Exec(ExpandConstant('{app}\runtime\runtime.exe'), '--erase-local-data', '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
+        RaiseException(CustomMessage('Busy'));
+end;

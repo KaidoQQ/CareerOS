@@ -6,7 +6,7 @@ import time
 
 from filelock import FileLock, Timeout
 
-from . import core, desktop_workspace, endpoint, recovery, server
+from . import core, desktop_tools, desktop_workspace, endpoint, recovery, server
 
 
 class DesktopHandler(server.Handler):
@@ -24,10 +24,12 @@ class DesktopHandler(server.Handler):
         super().end_headers()
 
     def _get(self):
-        if self.path != "/api/desktop/view":
+        if self.path not in ("/api/desktop/view", "/api/desktop/diagnostics"):
             return super()._get()
         if self.headers.get_all("Host") != [self.server.recovery.origin[7:]] or not self.authorized():
             return self.reply({"error": "Forbidden"}, 403)
+        if self.path == "/api/desktop/diagnostics":
+            return self.reply(desktop_tools.checks())
         with self.guard:
             try:
                 view = json.loads((core.DATA / "desktop-view.json").read_text("utf8"))
@@ -36,7 +38,7 @@ class DesktopHandler(server.Handler):
             self.reply({"view": view, "hold": (core.DATA / "review-before-submit").exists()})
 
     def do_POST(self):
-        if self.path != "/api/desktop/view":
+        if self.path not in ("/api/desktop/view", "/api/desktop/pdf"):
             return super().do_POST()
         origin = self.server.recovery.origin
         if (self.headers.get_all("Host") != [origin[7:]] or self.headers.get_all("Origin") != [origin]
@@ -47,6 +49,11 @@ class DesktopHandler(server.Handler):
             if not 0 < length <= 200000:
                 raise ValueError()
             value = json.loads(self.rfile.read(length))
+            if self.path == "/api/desktop/pdf":
+                try:
+                    return self.reply({"path": desktop_tools.pick_pdf()})
+                except Exception:
+                    return self.reply({"error": "Не удалось открыть PDF. Проверьте формат и доступ."}, 400)
             if not isinstance(value, dict) or type(value.get("seq")) is not int:
                 raise ValueError()
             state = {k: value[k] for k in ("owner", "tab", "selected", "filters", "edit", "discovery", "seq")}
