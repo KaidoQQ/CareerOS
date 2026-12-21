@@ -1,3 +1,4 @@
+import compass from "../../desktop/icons/icon.png";
 import React from "react";
 export function Icon({ name }) {
   return (
@@ -53,12 +54,7 @@ export function published(job) {
 export function Brand() {
   return (
     <b className="brand">
-      <svg aria-hidden="true" width="37" height="37" viewBox="0 0 40 40">
-        <path fill="var(--hot)" d="M1 3 17 10H23L39 3 34 26 20 38 6 26Z"/>
-        <path fill="var(--pale)" d="M1 3 9 22 17 10ZM39 3 31 22 23 10Z"/>
-        <path fill="var(--end)" d="M17 10 20 33 23 10 31 22 20 38 9 22Z"/>
-        <path fill="var(--side)" d="M7 17 17 21 18 26 12 23ZM33 17 23 21 22 26 28 23ZM16 31H24L20 36Z"/>
-      </svg>
+      <img src={compass} width="37" height="37" alt="" />
       Career<span>OS</span>
     </b>
   );

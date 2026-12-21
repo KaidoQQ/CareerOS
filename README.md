@@ -1,4 +1,4 @@
-![CareerOS fox logo and wordmark](docs/careeros-banner.svg)
+![CareerOS compass logo and wordmark](docs/careeros-banner.svg)
 
 # CareerOS
 

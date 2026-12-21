@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "audit:ui": "npx --yes --package=unslop-anything@3.4.1 -- unslop-anything detect --platform web src ../job_studio/static/studio.css ../job_studio/static/index.html",
-    "build": "esbuild src/main.jsx --bundle --external:/recovery.js --minify --charset=utf8 --legal-comments=eof --outfile=../job_studio/static/studio.js",
+    "build": "esbuild src/main.jsx --bundle --loader:.png=dataurl --external:/recovery.js --minify --charset=utf8 --legal-comments=eof --outfile=../job_studio/static/studio.js",
     "watch": "npm run build -- --watch"
   },
   "dependencies": {
