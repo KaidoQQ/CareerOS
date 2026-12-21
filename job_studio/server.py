@@ -232,10 +232,14 @@ class Handler(BaseHTTPRequestHandler):
             self.reply({"error": "Not found"}, 404)
 
     def do_POST(self):
+        from .http_rejection import discard_rejected_body
+
         action = self.path.removeprefix("/api/recovery/") if self.path.startswith("/api/recovery/") else ""
         if self.headers.get("Host") != f"127.0.0.1:{self.server.server_port}":
+            discard_rejected_body(self)
             return self.reply({"error": "Invalid host"}, 403)
         if action not in ("login", "deposit") and not self.authorized():
+            discard_rejected_body(self)
             return self.reply({"error": "Forbidden"}, 403)
         try:
             length = int(self.headers.get("Content-Length", "0"))

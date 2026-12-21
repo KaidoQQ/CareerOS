@@ -38,11 +38,14 @@ class DesktopHandler(server.Handler):
             self.reply({"view": view, "hold": (core.DATA / "review-before-submit").exists()})
 
     def do_POST(self):
+        from .http_rejection import discard_rejected_body
+
         if self.path not in ("/api/desktop/view", "/api/desktop/pdf"):
             return super().do_POST()
         origin = self.server.recovery.origin
         if (self.headers.get_all("Host") != [origin[7:]] or self.headers.get_all("Origin") != [origin]
                 or not self.authorized()):
+            discard_rejected_body(self)
             return self.reply({"error": "Forbidden"}, 403)
         try:
             length = int(self.headers.get("Content-Length", "0"))
