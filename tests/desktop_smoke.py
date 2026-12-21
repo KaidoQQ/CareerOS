@@ -46,7 +46,7 @@ def close_window(pid, choice=None):
         raise AssertionError("Exit dialog did not appear")
 
 
-def exercise(exe, folder):
+def exercise(exe, folder, measure=None):
     profile = folder.resolve() / "WebView"
     profile.mkdir()
     env = dict(os.environ, LOCALAPPDATA=str(folder), WEBVIEW2_USER_DATA_FOLDER=str(folder / "WebView"),
@@ -59,7 +59,7 @@ def exercise(exe, folder):
         env["CAREEROS_BACKUP_KEY_FILE"] = str(folder / "key")
         subprocess.run([exe.parent / "runtime/runtime.exe", "--new"], env=env, check=True)
         with patch.object(core, "DATA", folder / "CareerOS/workspace"):
-            core.put(dict(title="Python Engineer", company="Fixture", location="Remote",
+            core.put(dict(title="Python Engineer", company="CompanyE8" if measure else "Fixture", location="Remote",
                           url="https://example.org/job", source="Fixture", description="Offline"))
     with sync_playwright() as pw:
         started = time.monotonic()
@@ -84,9 +84,10 @@ def exercise(exe, folder):
             while not browser.contexts[0].pages and time.monotonic() - started < 45:
                 browser.contexts[0].wait_for_event("page", timeout=10000)
             page = browser.contexts[0].pages[0]
-            card = page.get_by_role("button", name="Python Engineer", exact=False).first
+            card = page.get_by_role("button", name="CompanyE8" if measure else "Python Engineer", exact=False).first
             expect(card).to_be_visible(timeout=15000)
             print("First card (s)", round(time.monotonic() - started, 2), flush=True)
+            first_card = time.monotonic() - started
             card.click()
             draft = page.get_by_label("Черновик письма")
             draft.fill("Test draft in WebView2")
@@ -95,6 +96,8 @@ def exercise(exe, folder):
             page.reload()
             card.click()
             expect(draft).to_have_value("Test draft in WebView2")
+            if measure:
+                measure(page, process, folder)
             if full:
                 page.locator('[data-page="diagnostics"]').click()
                 expect(page.locator(".desktop-checks")).to_contain_text("Playwright")
@@ -117,11 +120,13 @@ def exercise(exe, folder):
             assert proc.poll() is None
             print("Reload and single instance OK, RSS MiB", round(sum(
                 p.memory_info().rss for p in [process, *children] if p.is_running()) / 1048576, 1))
+            stop = time.monotonic()
             close_window(proc.pid, 6 if full else None)
             assert proc.wait(timeout=18) == 0
             _, alive = psutil.wait_procs(children, timeout=10)
             assert not alive, [p.name() for p in alive]
             print("Exit OK, no surviving child processes")
+            return first_card, time.monotonic() - stop
         finally:
             if proc.poll() is None:
                 close_window(proc.pid)

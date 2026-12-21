@@ -2,7 +2,7 @@ name: Desktop installer acceptance
 on:
   workflow_dispatch:
   push:
-    branches: [codex/e5-desktop]
+    branches: [codex/e5-desktop, codex/e8-acceptance]
     paths: ["desktop/**", "job_studio/**", "tests/desktop*", ".github/workflows/desktop-installer.yml"]
 permissions:
   contents: read
@@ -38,6 +38,9 @@ jobs:
       - run: ./desktop/build_full.ps1 -BackendOnly
       - run: Copy-Item desktop/target/debug/careeros-preview.exe desktop/out/CareerOS.exe
       - run: ./desktop/acceptance.ps1
+      - name: Validate two isolated standard Windows accounts
+        if: github.ref == 'refs/heads/codex/e8-acceptance'
+        run: ./desktop/standard-users.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: CareerOS-Windows-x64-test

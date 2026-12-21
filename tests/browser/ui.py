@@ -376,6 +376,36 @@ def check_workspace(page, url, token, core):
         assert page.evaluate("localStorage.getItem('reviewOwner')") is None
 
 
+def measure_search(page, field, cards, query):
+    field.focus()
+    times = []
+    for _ in range(30):
+        times.append(page.evaluate("""async () => {
+          const input = document.activeElement;
+          const start = performance.now();
+          const ready = new Promise(resolve => {
+            const observer = new MutationObserver(() => {
+              if (document.querySelectorAll('.list .job').length === 20) {
+                observer.disconnect();
+                document.querySelector('.list .job').getBoundingClientRect();
+                resolve(performance.now() - start);
+              }
+            });
+            observer.observe(document.querySelector('.list'), {childList:true});
+            setTimeout(() => {observer.disconnect(); resolve(-1)}, 5000);
+          });
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '');
+          input.dispatchEvent(new Event('input',{bubbles:true}));
+          return ready;
+        }"""))
+        assert times[-1] >= 0
+        expect(field).to_be_focused()
+        if len(times) < 30:
+            field.fill(query)
+            expect(cards).to_have_count(1)
+    return times
+
+
 def check_pagination(page, url, core):
     cards = page.locator(".list .job")
     from benchmarks.list_pages import seed
@@ -409,32 +439,7 @@ def check_pagination(page, url, core):
     cards.first.focus()
     page.keyboard.press("Enter")
     expect(page.locator(".detail")).to_contain_text("Python Engineer")
-    field.focus()
-    times = []
-    for _ in range(30):
-        times.append(page.evaluate("""async () => {
-          const input = document.activeElement;
-          const start = performance.now();
-          const ready = new Promise(resolve => {
-            const observer = new MutationObserver(() => {
-              if (document.querySelectorAll('.list .job').length === 20) {
-                observer.disconnect();
-                document.querySelector('.list .job').getBoundingClientRect();
-                resolve(performance.now() - start);
-              }
-            });
-            observer.observe(document.querySelector('.list'), {childList:true});
-            setTimeout(() => {observer.disconnect(); resolve(-1)}, 5000);
-          });
-          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '');
-          input.dispatchEvent(new Event('input',{bubbles:true}));
-          return ready;
-        }"""))
-        assert times[-1] >= 0
-        expect(field).to_be_focused()
-        if len(times) < 30:
-            field.fill("Engineer Example")
-            expect(cards).to_have_count(1)
+    times = measure_search(page, field, cards, "Engineer Example")
     nodes = page.locator("*").count()
     print("2000 jobs, cards", cards.count(), "DOM", nodes, "p95 ms", sorted(times)[28])
     assert nodes <= 1200
