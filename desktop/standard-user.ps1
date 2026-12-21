@@ -38,6 +38,8 @@ if ($Other) {
 }
 function Invoke-QuietInstaller([string]$Path) {
     $info = [Diagnostics.ProcessStartInfo]::new($Path, '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-')
+    $info.WorkingDirectory = $env:TEMP
+    $info.Arguments += ' /LOG="' + $env:TEMP + '\probe.log"'
     $info.UseShellExecute = $false
     $info.CreateNoWindow = $true
     $process = [Diagnostics.Process]::Start($info)
@@ -59,6 +61,24 @@ function Get-TestDatabaseDigest {
     finally { $stream.Dispose(); $sha.Dispose() }
 }
 $hash = Get-TestDatabaseDigest
+# Match the installer's exclusive-open check after exiting the packaged interpreter.
+$deadline = [DateTime]::UtcNow.AddSeconds(30)
+while ($true) {
+    try {
+        $handle = [IO.File]::Open($runtime, 'Open', 'ReadWrite', 'None')
+        $handle.Dispose()
+        break
+    } catch {
+        if ([DateTime]::UtcNow -gt $deadline) { throw }
+        [Threading.Thread]::Sleep(250)
+    }
+}
 $uninstall = Invoke-QuietInstaller "$app\unins000.exe"
-if ($uninstall.ExitCode -or (Get-TestDatabaseDigest) -ne $hash) {exit 19}
+if ($uninstall.ExitCode -or [IO.File]::Exists($runtime)) {
+    if ([IO.File]::Exists("$env:TEMP\probe.log")) {
+        [Console]::Error.WriteLine(([IO.File]::ReadAllText("$env:TEMP\probe.log") -split "\n" | Select-Object -Last 5) -join " ")
+    }
+    throw "Uninstall returned $($uninstall.ExitCode), runtime remains: $([IO.File]::Exists($runtime))"
+}
+if ((Get-TestDatabaseDigest) -ne $hash) {throw 'Retained database changed'}
 exit 0
