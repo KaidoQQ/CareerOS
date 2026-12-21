@@ -7,12 +7,22 @@ trap {
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 if ($identity.Name -notmatch '\\co[0-9a-f]{10}$') { exit 10 }
 if ([Security.Principal.WindowsPrincipal]::new($identity).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { exit 11 }
-$env:LOCALAPPDATA = [Environment]::GetFolderPath('LocalApplicationData')
-$env:USERPROFILE = [Environment]::GetFolderPath('UserProfile')
-$env:APPDATA = [Environment]::GetFolderPath('ApplicationData')
-$env:TEMP = $env:TMP = Join-Path $env:LOCALAPPDATA 'Temp'
-New-Item -ItemType Directory -Force -Path $env:TEMP | Out-Null
-if (!$env:LOCALAPPDATA.StartsWith([Environment]::GetFolderPath('UserProfile') + '\')) {exit 12}
+# Secondary logon can inherit runneradmin's environment before first interactive logon.
+# Anchor the paths in the profile registered by Windows for the actual process SID.
+$key = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\$($identity.User.Value)"
+$profileDir = Get-ItemPropertyValue -LiteralPath $key -Name ProfileImagePath
+$env:USERNAME = $identity.Name.Split('\')[-1]
+if ($profileDir -ne "C:\Users\$env:USERNAME") { throw 'Unexpected disposable profile root' }
+$env:USERPROFILE = $profileDir
+$env:HOMEDRIVE = 'C:'
+$env:HOMEPATH = "\Users\$env:USERNAME"
+$env:LOCALAPPDATA = "$profileDir\AppData\Local"
+$env:APPDATA = "$profileDir\AppData\Roaming"
+$env:TEMP = "$env:LOCALAPPDATA\Temp"
+$env:TMP = $env:TEMP
+foreach ($dir in $env:APPDATA,$env:TEMP) {
+    [IO.Directory]::CreateDirectory($dir) | Out-Null
+}
 $env:PATH = "$env:SystemRoot\System32"
 if (Get-Command python,node,chrome -ErrorAction SilentlyContinue) {exit 13}
 $folder = "$env:LOCALAPPDATA\CareerOS\workspace"
