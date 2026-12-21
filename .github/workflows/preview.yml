@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [codex/e1-e2-desktop, codex/ui-ux-preview]
-    paths: ["desktop/**", "frontend/**", "job_studio/**", "tests/desktop_smoke.py", ".github/workflows/preview.yml"]
+    paths: ["desktop/**", "frontend/**", "job_studio/**", "tests/desktop_smoke.py", "tests/preview_roundtrip.*", ".github/workflows/preview.yml"]
 permissions:
   contents: read
 jobs:
@@ -38,4 +38,4 @@ jobs:
           python -m playwright install chromium
           python -m benchmarks.desktop_preview frozen --runs 1
       - name: Exercise packaged WebView2, second launch and shutdown
-        run: python -m tests.desktop_smoke desktop/out/CareerOS-Preview.exe
+        run: python -m tests.preview_roundtrip desktop/out/CareerOS-Preview.exe
