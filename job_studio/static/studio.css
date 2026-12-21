@@ -999,9 +999,8 @@ aside .brand img { width: 44px; height: 44px; }
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .brand img {
-    transition: transform .68s cubic-bezier(.22,.75,.22,1), filter .36s ease;
+    transition: filter .36s ease;
   }
-  .brand:hover img { transform: rotate(45deg); }
 }
 .brand span, aside .nav.active .icon { color: var(--primary); }
 aside .quick { font-size: 12px; padding: 8px; border-radius: 10px; }
