@@ -14,6 +14,15 @@ class DesktopHandler(server.Handler):
     guard = threading.Lock()
     sequence = -1
 
+    def end_headers(self):
+        if self.path == "/":
+            self.send_header("Content-Security-Policy",
+                             "default-src 'self'; connect-src 'self'; frame-ancestors 'none'; "
+                             "object-src 'none'; base-uri 'none'; style-src 'self' 'unsafe-inline'; "
+                             "img-src 'self' data:; form-action 'none'")
+            self.send_header("Referrer-Policy", "no-referrer")
+        super().end_headers()
+
     def _get(self):
         if self.path != "/api/desktop/view":
             return super()._get()

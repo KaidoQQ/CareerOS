@@ -109,6 +109,19 @@ def main():
         import google.genai, seleniumbase, mcp.server, docx, pypdf, keyring
         from playwright.sync_api import sync_playwright
         from job_studio import prescore
+        from job_studio.browser.worker import _session
+        parent, child = multiprocessing.Pipe()
+        worker = multiprocessing.get_context("spawn").Process(target=_session, args=(child, {}, data, None))
+        worker.start()
+        child.close()
+        parent.send("cancel")
+        worker.join(timeout=20)
+        parent.close()
+        if worker.exitcode != 0:
+            if worker.is_alive():
+                worker.kill()
+                worker.join()
+            raise RuntimeError("Application worker failed to start")
         with sync_playwright() as pw:
             if not pw.chromium.name:
                 raise RuntimeError("Browser driver unavailable")
