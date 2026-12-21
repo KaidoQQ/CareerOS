@@ -96,6 +96,8 @@ def main():
         actions.add_argument("--" + arg, action="store_true")
     actions.add_argument("--import-from", type=Path)
     actions.add_argument("--reinstate", type=Path)
+    actions.add_argument("--prepare-upgrade")
+    actions.add_argument("--restore-upgrade", action="store_true")
     args = parser.parse_args()
     data = configure()
     from job_studio import desktop_workspace as workspace
@@ -112,6 +114,15 @@ def main():
             root.destroy()
         return
     verify_bundle()
+    if args.prepare_upgrade or args.restore_upgrade:
+        from job_studio import upgrade, core
+        if args.restore_upgrade:
+            if input("Restore last checkpoint and archive current data? Type RESTORE: ") == "RESTORE":
+                print(upgrade.rollback(data))
+        else:
+            config = core.ROOT / "desktop" / "tauri.conf.json"
+            upgrade.prepare(data, json.loads(config.read_text("utf8"))["version"], args.prepare_upgrade)
+        return
     if args.mcp:
         from job_studio.desktop_service import mcp
         return mcp()

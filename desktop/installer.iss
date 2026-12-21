@@ -78,9 +78,17 @@ begin
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
+var Code: Integer; Runtime: String;
 begin
   Result := '';
-  if Busy() then Result := CustomMessage('Busy');
+  if Busy() then begin
+    Result := CustomMessage('Busy');
+    exit;
+  end;
+  Runtime := ExpandConstant('{app}\runtime\runtime.exe');
+  if FileExists(Runtime) and FileExists(ExpandConstant('{localappdata}\CareerOS\workspace\desktop.json')) then
+    if not Exec(Runtime, '--prepare-upgrade {#BuildVersion}', '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
+      Result := 'Cannot verify the workspace backup. Close CareerOS, check available space and review pending sends.';
 #ifdef InterruptUpdate
   ExtractTemporaryFile('acceptance-probe.ico');
   Result := 'Simulated interruption during staging';

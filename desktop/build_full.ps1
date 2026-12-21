@@ -14,6 +14,7 @@ try {
     }
     $manifest | ConvertTo-Json | Set-Content desktop/target/resources.json -Encoding utf8
     $argsBuild=@(
+        "--add-data","$PWD/desktop/tauri.conf.json;desktop",
         "--add-data","$PWD/desktop/target/resources.json;.",
         "--noconfirm","--onedir","--name","runtime","--paths",".","--distpath","desktop/out",
         "--workpath","desktop/target/full","--specpath","desktop/target",
