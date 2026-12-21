@@ -28,18 +28,21 @@ def document(text):
     </style>""" + "".join(blocks)
 
 
+def local_browser(pw):
+    desktop = os.getenv("JOB_STUDIO_DESKTOP") == "1"
+    channels = ("chromium", "msedge", "chrome") if desktop else ("chromium",)
+    for channel in channels:
+        try:
+            return pw.chromium.launch(channel=channel)
+        except Error:
+            if channel == channels[-1]:
+                raise
+
+
 def render(text):
     try:
         with sync_playwright() as pw:
-            desktop = os.getenv("JOB_STUDIO_DESKTOP") == "1"
-            channels = ("chromium", "msedge", "chrome") if desktop else ("chromium",)
-            for channel in channels:
-                try:
-                    browser = pw.chromium.launch(channel=channel)
-                    break
-                except Error:
-                    if channel == channels[-1]:
-                        raise
+            browser = local_browser(pw)
             try:
                 page = browser.new_page(offline=True, java_script_enabled=False)
                 page.set_content(document(text))

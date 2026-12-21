@@ -39,7 +39,7 @@ english.Erase=Keep your data? Choose No only to open a separate permanent deleti
 russian.Erase=Сохранить данные? Только если хотите удалить их навсегда, нажмите «Нет» и подтвердите удаление отдельно для
 [Files]
 #ifdef InterruptUpdate
-Source: "icons\icon.ico"; DestDir: "{app}"; DestName: "acceptance-probe.ico"; AfterInstall: Interrupt
+Source: "icons\icon.ico"; DestName: "acceptance-probe.ico"; Flags: dontcopy
 #else
 Source: "out\CareerOS.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "out\runtime\*"; DestDir: "{app}\runtime"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -54,12 +54,6 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 function InitializeSetup(): Boolean;
 begin
   Result := False;
-end;
-#endif
-#ifdef InterruptUpdate
-procedure Interrupt();
-begin
-  RaiseException('Simulated installation failure');
 end;
 #endif
 function CreateFile(Name: string; Access, Share, Security, Disposition, Flags, Template: LongWord): THandle;
@@ -82,6 +76,10 @@ function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
   if Busy() then Result := CustomMessage('Busy');
+#ifdef InterruptUpdate
+  ExtractTemporaryFile('acceptance-probe.ico');
+  Result := 'Simulated interruption during staging';
+#endif
 end;
 
 function InitializeUninstall(): Boolean;

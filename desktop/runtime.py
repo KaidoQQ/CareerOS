@@ -92,7 +92,7 @@ def verify_bundle():
 def main():
     parser = argparse.ArgumentParser()
     actions = parser.add_mutually_exclusive_group()
-    for arg in ("new", "mcp", "credentials", "review", "retire", "doctor", "erase-local-data"):
+    for arg in ("new", "mcp", "credentials", "review", "retire", "doctor", "check-forms", "erase-local-data"):
         actions.add_argument("--" + arg, action="store_true")
     actions.add_argument("--import-from", type=Path)
     actions.add_argument("--reinstate", type=Path)
@@ -117,6 +117,22 @@ def main():
         return mcp()
     if args.credentials:
         return credentials()
+    if args.check_forms:
+        from playwright.sync_api import sync_playwright
+        from job_studio.browser.forms import fill_form
+        from job_studio.resume_pdf import local_browser
+        with sync_playwright() as pw:
+            browser = local_browser(pw)
+            try:
+                page = browser.new_page(offline=True)
+                page.set_content('<form><label>Name<input required></label></form>')
+                fill_form(page, {"first_name": "Local", "last_name": "Fixture", "answers": {}}, "")
+                if page.locator("input").input_value() != "Local Fixture":
+                    raise RuntimeError("Local form check failed")
+                print("Offline form OK")
+            finally:
+                browser.close()
+        return
     if args.doctor:
         import google.genai, seleniumbase, mcp.server, docx, pypdf, keyring
         from playwright.sync_api import sync_playwright

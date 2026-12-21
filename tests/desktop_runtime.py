@@ -1,6 +1,7 @@
 """Run with python -m tests.desktop_runtime [desktop/out/runtime/runtime.exe]."""
 import asyncio
-from contextlib import contextmanager
+from contextlib import contextmanager, closing
+import sqlite3
 import json
 import os
 from pathlib import Path
@@ -56,7 +57,10 @@ def run(base):
     subprocess.run(COMMAND+["--new"], env=env, check=True)
     with patch.object(core, "DATA", data):
         core.put(dict(title="Python Engineer", company="Fixture", location="Remote",
-                      url="https://example.org/job", source="Fixture", description="Offline"))
+                      url="https://justjoin.it/job-offer/careeros-fixture", source="Fixture", description="Offline"))
+        with core.connect() as db:
+            db.execute("UPDATE jobs SET draft='Fixture letter'")
+            job = db.execute("SELECT id, url FROM jobs").fetchone()
     asyncio.run(check_mcp(env))
     with service(env) as (proc, url):
         asyncio.run(check_mcp(env))
@@ -66,15 +70,34 @@ def run(base):
             browser = launch_browser(pw)
             page = browser.new_page()
             page.goto(url)
+            page.locator('[data-page="diagnostics"]').click(timeout=10000)
+            expect(page.locator(".desktop-checks")).to_contain_text("Playwright")
+            for width in (480, 320, 240):
+                page.set_viewport_size({"width":width, "height":600})
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+            page.set_viewport_size({"width":1280, "height":820})
             page.locator('[data-page="inbox"]').click(timeout=7000)
-            for path, body in (("save", {"text": "Offline CV", "revision": 0}), ("pdf", {"revision": 1})):
-                response = page.evaluate("""async ([path, data]) => {
-                    const res = await fetch('/api/cv/'+path, {method:'POST',
+
+            def post(path, body):
+                result = page.evaluate("""async ([path, data]) => {
+                    const res = await fetch('/api/'+path, {method:'POST',
                       headers:{'Content-Type':'application/json','X-Studio-Token':sessionStorage.studioToken},
                       body:JSON.stringify(data)});
                     return res.json();
                 }""", [path, body])
-                assert "error" not in response, response.get("error")
+                assert "error" not in result, result.get("error")
+                return result
+
+            assert post("schedule", dict(owner=1, operation="set", confirmed=True, zone="UTC",
+                                         days=[1, 3], at="09:30"))["enabled"]
+            assert not post("schedule", dict(owner=1, operation="disable", confirmed=True))["enabled"]
+            assert post("parse-plus", dict(url=job[1], apply=False))["ok"]
+            page.wait_for_function("""async id => {
+                const state = await (await fetch('/api/state',{headers:{'X-Studio-Token':sessionStorage.studioToken}})).json();
+                return !state.parse_plus.running && state.parse_plus.job_id === id;
+            }""", arg=job[0], timeout=8000)
+            for path, body in (("save", {"text": "Offline CV", "revision": 0}), ("pdf", {"revision": 1})):
+                response = post("cv/"+path, body)
             assert response["base64"].startswith("JVBER")
             page.locator("#inbox .toolbar input").fill("Python")
             page.get_by_role("button", name="Python Engineer").first.click(timeout=6500)
@@ -86,13 +109,25 @@ def run(base):
                 page.wait_for_timeout(100)
             else:
                 raise AssertionError("Desktop snapshot missing")
-            proc.kill()
+            # Durable boundaries immediately before a simulated transport failure.
+            with closing(sqlite3.connect(data/"jobs.sqlite3")) as db:
+                db.execute("INSERT INTO mail_queue(owner,company,state) VALUES(1,7,'sending')")
+                db.execute("INSERT INTO applications VALUES(?, 'submitting', '', ?, 1)", tuple(job))
+                db.commit()
+                db.execute("UPDATE jobs SET title='Incomplete collection'")
+                proc.kill()
+                proc.wait()
+                db.rollback()
             proc.wait()
             with socket.socket() as busy:
                 busy.bind(("127.0.0.1", urlsplit(url).port))
                 busy.listen()
                 with service(env) as (_, fresh):
                     assert urlsplit(fresh).port != urlsplit(url).port
+                    with closing(sqlite3.connect(data/"jobs.sqlite3")) as db:
+                        assert db.execute("SELECT state FROM mail_queue").fetchall() == [("unknown",)]
+                        assert db.execute("SELECT state FROM applications").fetchall() == [("uncertain",)]
+                        assert db.execute("SELECT title FROM jobs").fetchone()[0] == "Python Engineer"
                     page = browser.new_page()
                     page.goto(fresh)
                     expect(page.locator("#inbox .toolbar input")).to_have_value("Python")

@@ -101,3 +101,43 @@ os._exit(42)
                 patch("keyring.get_password", side_effect=["fixture-id","fixture-secret"]) as vault:
             self.assertEqual(mail_accounts.client()["client_id"], "fixture-id")
             self.assertEqual([call.args[0] for call in vault.call_args_list], ["CareerOS.Desktop"]*2)
+
+    def test_erase_requires_confirmation_and_exclusive_access(self):
+        with patch.dict(os.environ, JOB_STUDIO_DESKTOP="1", LOCALAPPDATA=str(self.source.parent)), \
+                patch("keyring.get_password", return_value=None):
+            data = ws.location()
+            ws.provision(data)
+            sibling = data.parent / "other"
+            sibling.mkdir()
+            self.assertFalse(ws.erase_local(lambda path: False))
+            self.assertTrue(data.is_dir())
+            with FileLock(data / "server.lock"), self.assertRaises(Timeout):
+                ws.erase_local(lambda path: True)
+            previous = ws.retire(data)
+            ws.provision(data)
+            self.assertTrue(ws.erase_local(lambda path: path == data.parent))
+            self.assertFalse(previous.exists() or data.exists())
+            self.assertTrue(sibling.exists())
+            self.assertTrue(self.source.exists())
+
+    def test_erase_rejects_unmanaged_data(self):
+        with patch.dict(os.environ, JOB_STUDIO_DESKTOP="1", LOCALAPPDATA=str(self.source.parent)):
+            data = ws.location()
+            data.mkdir(parents=True)
+            with self.assertRaisesRegex(ValueError, "Unrecognized"):
+                ws.erase_local(lambda path: True)
+            self.assertTrue(data.exists())
+
+    def test_diagnostics_and_file_picker(self):
+        from job_studio import desktop_tools
+        with patch.object(desktop_tools.credentials, "get_key", return_value="secret-fixture"):
+            self.assertNotIn("secret-fixture", json.dumps(desktop_tools.checks()))
+        pdf = self.source / "fixture.pdf"
+        with patch("tkinter.Tk"), patch("tkinter.filedialog.askopenfilename", return_value=str(pdf)) as dialog:
+            pdf.write_bytes(b"bad")
+            with self.assertRaises(ValueError):
+                desktop_tools.pick_pdf()
+            pdf.write_bytes(b"%PDF-1.7")
+            self.assertEqual(desktop_tools.pick_pdf(), str(pdf))
+            dialog.return_value = ""
+            self.assertEqual(desktop_tools.pick_pdf(), "")

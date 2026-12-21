@@ -26,7 +26,7 @@ foreach ($version in '0.0.9','0.1.0') {
             if ($LASTEXITCODE) {throw 'Failed to build fault fixture'}
             $test = Start-Process -FilePath "$PSScriptRoot\out\CareerOS-0.0.10-windows-x64.exe" -WindowStyle Hidden -Wait -PassThru -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-'
             if ((Test-Path "$app\acceptance-probe.ico") -or !$test.ExitCode -or (Get-FileHash $db).Hash -ne $before -or (Get-FileHash "$app\CareerOS.exe").Hash -ne $exeHash) {
-                throw "Rollback failed for $mode"
+                throw "Rollback failed for $mode (exit $($test.ExitCode))"
             }
         }
     }
@@ -34,6 +34,8 @@ foreach ($version in '0.0.9','0.1.0') {
 if ((Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue).CareerOS) {throw 'Unexpected auto-start'}
 if (!(Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\CareerOS.lnk")) { throw 'No shortcut' }
 if ((Get-FileHash $db).Hash -ne $before) {throw 'Database changed during upgrade'}
+& "$app\runtime\runtime.exe" --check-forms
+if ($LASTEXITCODE) {throw 'Offline form failed'}
 python -m tests.desktop_runtime "$app\runtime\runtime.exe"
 if ($LASTEXITCODE) {throw 'Runtime smoke failed'}
 Invoke-SetupCheck "$app\unins000.exe"
