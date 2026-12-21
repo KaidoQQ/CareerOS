@@ -17,3 +17,6 @@ windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_
 [profile.dev]
 debug = 0
 incremental = false
+
+[features]
+desktop = []

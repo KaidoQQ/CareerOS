@@ -14,6 +14,8 @@ use std::{
 use tauri::{webview::NewWindowResponse, Manager, Url, WebviewUrl, WebviewWindowBuilder};
 use windows_sys::Win32::System::JobObjects::*;
 
+const DESKTOP: bool = cfg!(feature = "desktop");
+
 struct Backend {
     child: Child,
     // Closing the last handle also cleans up on an unexpected shell exit.
@@ -65,12 +67,18 @@ fn parse_launch(line: &str) -> io::Result<Url> {
 
 impl Backend {
     fn start() -> io::Result<(Self, Url)> {
-        let folder = std::env::current_exe()?
-            .parent()
-            .unwrap()
-            .join("preview-server");
+        let folder = std::env::current_exe()?.parent().unwrap().join(if DESKTOP {
+            "runtime"
+        } else {
+            "preview-server"
+        });
         let group = job()?;
-        let mut child = Command::new(folder.join("preview-server.exe"))
+        let name = if DESKTOP {
+            "runtime.exe"
+        } else {
+            "preview-server.exe"
+        };
+        let mut child = Command::new(folder.join(name))
             .current_dir(folder)
             .creation_flags(0x08000000)
             .stdin(Stdio::piped())
@@ -86,15 +94,27 @@ impl Backend {
         }
         let mut backend = Backend { child, _job: group };
         let output = backend.child.stdout.take().unwrap();
+        let pid = backend.child.id();
         let (tx, rx) = mpsc::channel();
         thread::spawn(move || {
             let mut reader = BufReader::new(output);
             let mut line = String::new();
-            let _ = tx.send(
-                reader
-                    .read_line(&mut line)
-                    .and_then(|_| parse_launch(&line)),
-            );
+            let result = (|| {
+                reader.read_line(&mut line)?;
+                if DESKTOP && line.trim() == "SETUP" {
+                    let _ = tx.send(Ok(None));
+                    line.clear();
+                    reader.read_line(&mut line)?;
+                }
+                if DESKTOP {
+                    let msg: serde_json::Value = serde_json::from_str(&line)?;
+                    if msg["pid"] != pid {
+                        return Err(io::Error::other("Unexpected service process"));
+                    }
+                }
+                parse_launch(&line).map(Some)
+            })();
+            let _ = tx.send(result);
             let _ = io::copy(&mut reader, &mut io::sink());
         });
         backend
@@ -103,9 +123,14 @@ impl Backend {
             .as_mut()
             .unwrap()
             .write_all(b"START\n")?;
-        let url = rx
-            .recv_timeout(Duration::from_secs(30))
-            .map_err(|_| io::Error::other("Preview backend startup timeout"))??;
+        let receive = |seconds| {
+            rx.recv_timeout(Duration::from_secs(seconds))
+                .map_err(|_| io::Error::other("Backend startup timeout"))?
+        };
+        let url = match receive(45)? {
+            Some(url) => url,
+            None => receive(1800)?.ok_or_else(|| io::Error::other("Setup cancelled"))?,
+        };
         Ok((backend, url))
     }
 }
@@ -146,9 +171,13 @@ fn main() {
         .setup(|app| {
             let (backend, launch) = Backend::start()?;
             let origin = launch.origin();
-            app.manage(backend);
+            app.manage(std::sync::Mutex::new(Some(backend)));
             WebviewWindowBuilder::new(app, "main", WebviewUrl::External(launch))
-                .title("CareerOS Preview · Demo")
+                .title(if DESKTOP {
+                    "CareerOS"
+                } else {
+                    "CareerOS Preview · Demo"
+                })
                 .inner_size(1280.0, 840.0)
                 .min_inner_size(800.0, 580.0)
                 .on_navigation(move |url| {
@@ -163,8 +192,14 @@ fn main() {
                 .build()?;
             Ok(())
         })
+        .on_window_event(|window, event| {
+            if matches!(event, tauri::WindowEvent::Destroyed) && window.label() == "main" {
+                let state = window.state::<std::sync::Mutex<Option<Backend>>>();
+                let _ = state.lock().unwrap().take();
+            }
+        })
         .run(tauri::generate_context!())
-        .expect("CareerOS preview failed to start");
+        .expect("CareerOS failed to start");
 }
 
 #[cfg(test)]
