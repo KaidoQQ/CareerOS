@@ -41,6 +41,8 @@ if ((Get-FileHash $db).Hash -ne $before) {throw 'Database changed during upgrade
 if ($LASTEXITCODE) {throw 'Offline form failed'}
 python -m tests.desktop_runtime "$app\runtime\runtime.exe"
 if ($LASTEXITCODE) {throw 'Runtime smoke failed'}
+python -m tests.installed_shell "$app\CareerOS.exe"
+if ($LASTEXITCODE) {throw 'Installed shell failed'}
 Invoke-SetupCheck "$app\unins000.exe"
 if ((Test-Path "$app\CareerOS.exe") -or (Get-FileHash $db).Hash -ne $before) {throw 'Unsafe uninstall'}
 Invoke-SetupCheck $setup
