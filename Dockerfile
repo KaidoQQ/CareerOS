@@ -2,6 +2,7 @@ FROM node:22-bookworm-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6
 WORKDIR /app/frontend
 COPY frontend/package*.json ./
 RUN npm ci --no-audit --no-fund
+COPY desktop/icons/icon.png /app/desktop/icons/icon.png
 COPY frontend/src ./src
 RUN npm run build
 

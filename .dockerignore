@@ -1,6 +1,9 @@
 **
 !Dockerfile
 !requirements.txt
+!desktop/
+!desktop/icons/
+!desktop/icons/icon.png
 !frontend/
 !frontend/package.json
 !frontend/package-lock.json
