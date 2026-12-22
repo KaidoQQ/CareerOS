@@ -34,7 +34,7 @@ class PublicRelease(unittest.TestCase):
             self.assertNotIn(".exe\"", (out / "index.html").read_text("utf8"))
             build.build(out, build.stable(release, lambda item: data[item["name"]], key))
             self.assertIn(release["assets"][-1]["browser_download_url"], (out/"index.html").read_text("utf8"))
-            self.assertEqual({p.name for p in out.iterdir()}, {"index.html", "style.css"})
+            self.assertEqual({p.name for p in out.iterdir()}, {"index.html", "style.css", "compass.js", "site.js"})
 
     def test_wrong_assets(self):
         release, data, key = sample()

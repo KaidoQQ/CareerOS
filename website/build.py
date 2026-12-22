@@ -1,5 +1,6 @@
 """Build only static, public assets. A verified release is optional."""
 import argparse
+import base64
 import json
 from pathlib import Path
 import shutil
@@ -55,9 +56,12 @@ def latest(key):
     return stable(json.loads(api("latest", "application/vnd.github+json")), fetch, key)
 
 
+PUBLIC = {"index.html", "style.css", "compass.js", "site.js"}
+
+
 def build(out, release=None):
     out.mkdir(exist_ok=True, parents=True)
-    if set(p.name for p in out.iterdir()) - {"index.html", "style.css"}:
+    if set(p.name for p in out.iterdir()) - PUBLIC:
         raise ValueError("Build directory must contain public assets only")
     if release:
         version, url, checksum = release
@@ -71,9 +75,12 @@ def build(out, release=None):
         status = 'No stable download available yet'
         verification = ''
     html = (ROOT / "src/index.html").read_text("utf8")
+    logo = (ROOT / "src/compass.png").read_bytes()
+    html = html.replace("@LOGO@", "data:image/png;base64," + base64.b64encode(logo).decode("ascii"))
     (out / "index.html").write_text(html.replace("@ACTION@", action).replace("@VERSION@", status)
                                     .replace("@VERIFY@", verification), "utf8")
-    shutil.copyfile(ROOT / "src/style.css", out / "style.css")
+    for name in PUBLIC - {"index.html"}:
+        shutil.copyfile(ROOT / "src" / name, out / name)
 
 
 if __name__ == "__main__":
