@@ -1,5 +1,6 @@
 """Public page keyboard, responsive and download checks on synthetic data."""
 from pathlib import Path
+import re
 from tempfile import TemporaryDirectory
 from playwright.sync_api import sync_playwright, expect
 from tests.browser.support import launch_browser
@@ -61,7 +62,7 @@ def run():
                 assert target.startswith(build.BASE)
         page.emulate_media(reduced_motion="no-preference")
         page.evaluate("window.scrollTo({top:300,behavior:'instant'})")
-        page.wait_for_function("parseFloat(document.querySelector('#scene').style.getPropertyValue('--p')) > 0.3")
+        expect(page.locator("#scene")).to_have_attribute("style", re.compile(r"--p:\s*0\.[3-9]"))
         page.locator("#tour").scroll_into_view_if_needed()
         expect(page.locator("#workspace")).to_have_count(0)
         page.emulate_media(reduced_motion="reduce")
@@ -140,10 +141,9 @@ def run():
         page.locator("#paths button").nth(2).click()
         advance("Generate letter")
         expect(page.get_by_role("progressbar")).to_be_visible()
-        page.wait_for_function("""() => {
-            const value = Number(document.querySelector('.track')?.ariaValueNow);
-            return value > 0 && value < 33;
-        }""", timeout=3500)
+        expect(page.get_by_role("progressbar")).to_have_attribute(
+            "aria-valuenow", re.compile(r"^(?:[1-9]|[12][0-9]|3[012])$"), timeout=3500
+        )
         page.locator("#paths button").nth(3).click()
         advance("Sync sample inbox")
         expect(page.locator("#sample")).to_contain_text("One reply needs you")
