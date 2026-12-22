@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src data:; font-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="description" content="CareerOS is an open-source Windows app for tracking jobs, preparing applications and reviewing replies.">
   <title>CareerOS — Your job search, organized</title>
@@ -17,38 +17,21 @@
 <div id="scene">
 <div class="hero">
 <header><a class="brand" href="#main"><img id="brand" src="@LOGO@" alt="">CareerOS</a>
-<nav><a href="#tour">Live demo</a><a href="#privacy">Privacy</a><a href="#faq">FAQ</a></nav>
+<nav><a href="demo.html" target="_blank" rel="noopener noreferrer">Live demo ↗</a><a href="#privacy">Privacy</a><a href="#faq">FAQ</a></nav>
 <a class="github" href="https://github.com/KaidoQQ/CareerOS">GitHub ↗</a></header>
 <div class="instrument" aria-hidden="true"><canvas id="dial"></canvas><div class="fallback"><img src="@LOGO@" alt=""></div></div>
 <div class="intro">
 <h1>Keep your search<br>on course.</h1>
 <p>Find jobs, draft applications and track replies in one Windows app.</p>
-<div class="actions"><a class="button" href="#tour">Try the demo <span>↓</span></a><a href="#download">Get CareerOS ↗</a></div>
+<div class="actions"><a class="button" href="demo.html#match" target="_blank" rel="noopener noreferrer">Try the demo <span>↗</span></a><a href="#download">Get CareerOS ↗</a></div>
 </div>
 <a class="scroll" href="#tour"><i></i> Scroll to explore</a>
 </div>
 </div>
 <section id="tour">
-<div class="heading"><h2>Explore the workspace</h2><small>Demo data · Nothing is sent</small></div>
-<div id="paths" hidden role="group" aria-label="Demo scenarios">
-<button aria-pressed="true">Workspace</button>
-<button><span>01</span> Find a match</button>
-<button><span>02</span> Draft a letter</button>
-<button><span>03</span> Check replies</button>
-</div>
-<div id="walkthrough" hidden>
-<div id="guide"></div>
-<div id="sample"></div>
-</div>
-<div id="workspace" hidden>
-<div class="list"><h3>Applications</h3>
-<input type="search" id="search" aria-label="Search jobs" placeholder="Search role, company or skill">
-<div class="filters"><button aria-pressed="true">All</button><button>Saved</button><button>Applied</button><button>Interview</button></div>
-<div id="rows"></div></div>
-<div id="panel" aria-live="polite"></div></div>
-<noscript>Enable JavaScript for the interactive demo. You can still download the app below.</noscript>
-<details><summary>How do I try the demo?</summary><p>Choose a numbered scenario to try a search, draft a letter or handle an interview invitation. Each uses simulated results. Switch to Workspace to explore on your own. Reload to reset.</p></details>
-<details><summary>Can I use my own data here?</summary><p>This preview uses fictional jobs. Import your job history in the desktop app.</p></details>
+  <div><small>Interactive walkthrough</small><h2>From job search to interview</h2>
+  <p>Match a vacancy to a CV, edit a letter and reply to a recruiter using sample data.</p></div>
+  <a class="button" href="demo.html#match" target="_blank" rel="noopener noreferrer">Open live demo ↗</a>
 </section>
 <section id="download"><div><h2>CareerOS for Windows</h2><p>Windows 10 or 11 · x64 · WebView2</p></div><div>@ACTION@<p>@VERSION@</p></div></section>
 <section id="privacy">

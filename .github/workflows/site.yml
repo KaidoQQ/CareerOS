@@ -4,7 +4,7 @@ on:
   release:
     types: [published, edited, unpublished, deleted]
   push:
-    branches: [main, codex/e7-download-site]
+    branches: [main, codex/e7-download-site, codex/compass-site]
     paths: ['website/**', 'desktop/update.pub', '.github/workflows/site.yml', 'tests/**/website.py', 'tests/test_website.py']
 permissions:
   contents: read

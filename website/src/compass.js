@@ -1,5 +1,5 @@
 // Revolve a machined cross-section around Z. The face and needle turn independently.
-function createCompass(canvas) {
+function createCompass(canvas, logo) {
   const gl = canvas.getContext("webgl", {alpha:true, antialias:true});
   if (!gl) return null;
   const program = gl.createProgram();
@@ -14,7 +14,7 @@ function createCompass(canvas) {
     attribute vec3 position, normal;
     attribute float metal;
     uniform float t;
-    varying vec3 local, n, point;
+    varying vec3 local, n, point; varying vec2 radial;
     varying float material;
     mat2 rot(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
     void main(){
@@ -25,53 +25,75 @@ function createCompass(canvas) {
       v.xy=spin*v.xy; s.xy=spin*s.xy;
       v.yz=tilt*v.yz; s.yz=tilt*s.yz;
       v.xz=yaw*v.xz; s.xz=yaw*s.xz;
-      n=s; point=v;
-      gl_Position=vec4(v.xy*.855,-v.z*.5,1.-v.z*.22);
+      n=s; point=v; radial=spin*position.xy;
+      gl_Position=vec4(v.xy*.855,-v.z*.5,1.-v.z*.115);
     }`);
   shader(gl.FRAGMENT_SHADER, `
     precision highp float;
-    varying vec3 local,n,point;
+    varying vec3 local,n,point; varying vec2 radial;
     varying float material;
     uniform sampler2D face;
     uniform float resolution;
     float lobe(float x, float width) {
       return exp(-x*x*width);
     }
+    float grain(vec2 p){
+      vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));
+      q+=dot(q,q.yzx+33.33);
+      return fract((q.x+q.y)*q.z)-.5;
+    }
     void main(){
       float r=length(local.xy), a=atan(local.y,local.x);
-      vec3 N=normalize(n), V=normalize(vec3(0.,0.,4.5)-point);
+      vec3 N=normalize(n), V=normalize(vec3(0.,0.,8.7)-point);
       vec3 R=reflect(-V,N);
-      // The reflection follows the world lights while the radial brushing
-      // follows the lathe. Fade fine grooves before they alias on small screens.
-      float angle=atan(point.y,point.x)+.22*point.y;
-      float brush=.982+.018*sin(r*450.)+
-        smoothstep(800.,1650.,resolution)*(.026*sin(r*1330.)+.017*sin(r*1910.));
-      float key=lobe(sin(angle+.69),11.);
-      float rim=lobe(sin(angle-1.08),28.);
-      float softbox=lobe(R.x+.19*R.y+.28,32.)+.6*lobe(R.x-.77,52.);
-      vec3 warm=vec3(1.,.58,.26), white=vec3(1.,.94,.83);
-      float depth=clamp(.65+.45*N.z+.26*N.y,0.,1.);
-      vec3 c=vec3(.078,.073,.071)+white*(.055*softbox+.13*key+.046*rim);
+      vec2 d=radial/max(r,.0001);
+      vec3 warm=vec3(1.,.51,.155), white=vec3(1.,.855,.765);
+      float fine=smoothstep(520.,1600.,resolution);
+      // Concentric lathe cuts with short, irregular breaks in the grain.
+      float grit=grain(floor(local.xy*830.));
+      float cuts=grain(vec2(floor(r*398.),1.));
+      float brush=1.+.23*cuts+fine*(.45*grain(vec2(floor(r*805.),2.))
+        +.28*grit+.08*sin(r*3190.+a*2.));
+      float left=lobe(d.y-.36,12.)*max(-d.x,0.);
+      float right=lobe(d.y+.54,28.)*max(d.x,0.);
+      float edge=lobe(d.y-.58,24.)*max(d.x,0.)+lobe(d.y+.63,25.)*max(-d.x,0.);
+      float copper=lobe(d.y-.24,9.)*max(-d.x,0.)+lobe(d.y+.06,17.)*max(d.x,0.);
+      float strip=lobe(R.x-.75,70.)+lobe(R.x+.78,42.)+.5*lobe(R.y+.92,35.);
+      float depth=clamp(.24+.66*N.z+.12*N.y,.09,1.);
+      vec3 c=(vec3(.082,.069,.061)+white*(.19*strip+.12*edge)+warm*.24*copper)*depth;
       if(material>1.5 && material<3.5){
-        c=vec3(.09,.074,.065)+white*(.49*key+.28*rim+.37*softbox)+warm*.08;
-        if(material>2.5) c=warm*(.34+.63*softbox+.68*key+.27*rim)+white*.24*key;
+        float band=lobe(d.x-.04,26.)+.9*right+.58*edge;
+        float polish=.38+.62*abs(N.z);
+        c=(vec3(.086,.067,.059)+white*(.56*band+.33*strip)+warm*(.22*edge+.94*copper))*polish;
+        if(material>2.5)c*=vec3(1.23,.73,.36);
       }
       if(material>4.5){
-        float flute=.5+.5*sin(172.*a+local.z*8.);
-        float sparkle=pow(flute,5.)*smoothstep(470.,1050.,resolution);
-        c=vec3(.062,.047,.039)+(.16*flute+.72*sparkle)*(.22+key+softbox+rim)*warm;
+        // Cross-cut knurling. Two intersecting V cuts form four angled facets.
+        vec2 uv=fract(a*111./6.2831853+vec2(1.,-1.)*local.z*14.)-.5;
+        float peak=1.-2.*max(abs(uv.x),abs(uv.y));
+        float facet=abs(uv.x)>abs(uv.y)?sign(uv.x):-sign(uv.y);
+        float side=sign(uv.x+uv.y);
+        float hot=lobe(d.x+.80,25.)+lobe(d.x-.73,13.)+.5*lobe(d.y,16.);
+        float sparkle=smoothstep(.02,.19,peak)*(1.-smoothstep(.19,.62,peak));
+        float light=hot*(.07+.44*peak+sparkle*(.3+.68*facet-.54*side*sign(d.x)));
+        c=vec3(.048,.033,.026)+warm*max(0.,light)*smoothstep(-.23,-.145,local.z)
+          +white*.14*peak*(.22+hot);
+        brush=1.+.24*grit;
       }
-      c*=brush*depth;
+      c*=brush;
       if(material<.5){
         vec4 mark=texture2D(face,vec2(.5)+local.xy*vec2(.5,-.5));
-        float ao=smoothstep(.566,.64,r)*(1.-smoothstep(.866,.907,r));
-        c=mix(c*.62*ao,mark.rgb,mark.a);
+        float ao=smoothstep(.553,.644-.046*d.y,r)*(1.-.77*smoothstep(.878,.908,r));
+        c=(vec3(.085,.069,.062)+white*(.29*edge+.19*right+.124*left+.037*strip)
+          +warm*(.068*copper+.047*lobe(d.x+.18,185.)))*brush*ao;
+        c=mix(c,mark.rgb,mark.a);
       }else if(material>3.5 && material<4.5){
         vec4 star=texture2D(face,vec2(.5)+local.xy*vec2(.5,-.5));
-        vec3 hub=vec3(.075,.067,.062)+white*(.22*key+.086*rim+.044*softbox)
-          +warm*(.08*rim+.085*pow(key,5.));
-        hub*=brush*brush*(1.-.66*smoothstep(.46,.492,r));
-        c=mix(hub,star.rgb*(.96+.12*key),star.a);
+        float beam=d.y+.43*d.x;
+        float highlight=.21*lobe(beam,10.)+.54*lobe(beam,73.);
+        vec3 hub=vec3(.085,.069,.062)+white*(highlight*(.87-.17*d.x)+.046*edge+.033*strip);
+        hub*=brush*(1.-.71*smoothstep(.468,.492,r));
+        c=mix(hub,star.rgb,star.a);
       }
       gl_FragColor=vec4(c,1.);
     }`);
@@ -94,11 +116,11 @@ function createCompass(canvas) {
   }
   // Hub, copper inlays, recessed scale, beveled rim and fluted barrel.
   const profile=[[0,.149],[.49,.149,4],[.502,.146,2],[.514,.132,2],
-    [.517,.126,3],[.517,.048,1],[.527,.032,1],[.55,.032,3],[.56,.04,2],
+    [.517,.126,3],[.517,.048,1],[.527,.032,1],[.55,.032,1],[.56,.04,1],
     [.568,.063,1],[.904,.063,0],[.912,.088,1],[.918,.102,3],
     [.929,.105,2],[.934,.098,1],[.961,.098,1],[.974,.094,2],
-    [.992,.075,2],[1,.055,1],[1,.042,3],[1,-.148,5],[.994,-.161,2],
-    [.98,-.172,3],[.98,-.187,1],[.986,-.193,2],[.986,-.23,1],[.96,-.26,2]];
+    [.992,.075,2],[1,.055,1],[1,.042,3],[1,-.208,5],[.994,-.221,2],
+    [.98,-.232,3],[.98,-.247,1],[.986,-.253,2],[.986,-.28,1],[.96,-.30,2]];
   profile.slice(1).forEach(([r,z,k],i)=>ring(...profile[i].slice(0,2),r,z,k));
 
   gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
@@ -112,32 +134,38 @@ function createCompass(canvas) {
   map.width=map.height=2048;
   const ctx=map.getContext("2d");
   ctx.translate(1024,1024);
-  // Vector inlay instead of upscaling the small header icon.
-  const emblem = new Path2D("M-402 45 Q-102 21 -70 -310 Q-48 -152 -26 -135 L380 -335 L-90 2 L-260 36 L-98 23 L266 -220 L65 -19 Q98 22 306 45 Q-18 65 -70 343 Q-110 75 -402 45 Z M160 -47 l34 -44 36 44 -36 38 Z");
-  const copper = ctx.createLinearGradient(-165,-230,90,246);
-  for(const [at,color] of [[0,"#ff690b"],[.37,"#ffb334"],[.57,"#ffde72"],[.76,"#ff8b17"],[1,"#e84d04"]])
-    copper.addColorStop(at,color);
-  ctx.save();
-  ctx.shadowBlur=18; ctx.shadowOffsetY=9; ctx.shadowColor="#000";
-  ctx.fillStyle=copper;
-  ctx.fill(emblem);
-  ctx.restore();
-  ctx.font="500 68px Segoe UI, sans-serif";
+  // The same approved, transparent image supplies the header and inlay.
+  const extent = 724;
+  const scale = extent / Math.max(logo.naturalWidth, logo.naturalHeight);
+  const width = logo.naturalWidth * scale, height = logo.naturalHeight * scale;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(logo, -width/2, -height/2, width, height);
+  ctx.font="500 102px Segoe UI, sans-serif";
   ctx.textAlign="center";
-  for(let i=0;i<120;i++){
+  for(let i=0;i<48;i++){
     ctx.save();
-    ctx.rotate(i*Math.PI/60);
-    ctx.fillStyle=i%10 ? "#bda995" : "#ffa247";
-    if(i%10===0){ctx.shadowBlur=34;ctx.shadowColor="#ff6500";}
+    ctx.rotate(i*Math.PI/24);
+    ctx.fillStyle=i%12 ? "#ff9e22" : "#fff2ab";
+    if(i%12===0){ctx.shadowBlur=45;ctx.shadowColor="#ff6500";}
     ctx.beginPath();
-    ctx.roundRect(i%10?-2:-8,-747,i%10?4:16,i%10?34:116,3);
-    ctx.fill();
+    ctx.roundRect(i%12?-3:-11,-730,i%12?6:22,i%12?44:100,5);
+    ctx.fill(); if(i%12===0){ctx.shadowBlur=15;ctx.fill();ctx.fill();}
     ctx.restore();
   }
-  for(const [text,angle] of [["Saved",-1.38],["Applied",0],["Interview",1.38],["Offer",Math.PI]]){
-    ctx.save();ctx.rotate(angle);ctx.fillStyle="#f6e5d1";
-    if(text==='Offer'){ctx.rotate(Math.PI);ctx.fillText(text,0,855);}
-    else ctx.fillText(text,0,-799);ctx.restore();
+  for(const [text,angle] of [["Saved",-1.56],["Applied",0],["Interview",1.56],["Offer",Math.PI]]){
+    const sign=text==="Offer"?-1:1;
+    const radius=sign===1?769:842;
+    ctx.save();
+    ctx.rotate(angle+(sign===1?0:Math.PI)-sign*ctx.measureText(text).width/(2*radius));
+    ctx.fillStyle="#efdbc4";
+    ctx.shadowColor="#000";ctx.shadowOffsetY=3;ctx.shadowBlur=4;
+    for(const letter of text){
+      const half=sign*ctx.measureText(letter).width/(2*radius);
+      ctx.rotate(half);
+      ctx.fillText(letter,0,-radius*sign);
+      ctx.rotate(half);
+    }
+    ctx.restore();
   }
   gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,map);

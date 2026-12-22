@@ -7,6 +7,14 @@ from tests.test_website import sample
 from website import build
 
 
+def check_fonts(page):
+    loaded = page.evaluate("""async () => {
+        await document.fonts.ready;
+        return Array.from(document.fonts, font => [font.family, font.status]);
+    }""")
+    assert dict(loaded) == {name: "loaded" for name in ("Manrope", "Bricolage Grotesque", "Unbounded")}, loaded
+
+
 def run():
     with TemporaryDirectory() as tmp, sync_playwright() as pw:
         browser = launch_browser(pw)
@@ -15,11 +23,58 @@ def run():
         out = Path(tmp)
         build.build(out)
         url = (out / "index.html").as_uri()
+        # Capture the source and aspect ratio of the actual texture upload.
+        page.add_init_script("""
+            const paint = CanvasRenderingContext2D.prototype.drawImage;
+            CanvasRenderingContext2D.prototype.drawImage = function(image, ...args) {
+                if (image === document.getElementById("brand") && args.length === 4) {
+                    window.brandRatio = args[2] / args[3];
+                }
+                return paint.call(this, image, ...args);
+            };
+        """)
         page.goto(url)
+        check_fonts(page)
+        assert page.evaluate("""() => {
+            const logo = document.getElementById("brand");
+            if (!logo.naturalWidth) return false;
+            if (!document.createElement("canvas").getContext("webgl")) {
+                return document.querySelector(".fallback img").src === logo.src;
+            }
+            return document.getElementById("dial").classList.contains("ready") &&
+                window.brandRatio === logo.naturalWidth / logo.naturalHeight;
+        }""")
         expect(page.get_by_text("Windows release in preparation")).to_be_visible()
         expect(page.locator("a[href$='.exe']")).to_have_count(0)
         page.keyboard.press("Tab")
         expect(page.locator(".skip")).to_be_focused()
+        for width in (320,375,480,768,900,1440):
+            page.set_viewport_size({"width":width,"height":800})
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        for link in page.locator("a").all():
+            target = link.get_attribute("href")
+            if target.startswith("#"):
+                expect(page.locator(target)).to_have_count(1)
+            elif target.startswith("demo.html"):
+                expect(link).to_have_attribute("target", "_blank")
+            else:
+                assert target.startswith(build.BASE)
+        page.emulate_media(reduced_motion="no-preference")
+        page.evaluate("window.scrollTo({top:300,behavior:'instant'})")
+        page.wait_for_function("parseFloat(document.querySelector('#scene').style.getPropertyValue('--p')) > 0.3")
+        page.locator("#tour").scroll_into_view_if_needed()
+        expect(page.locator("#workspace")).to_have_count(0)
+        page.emulate_media(reduced_motion="reduce")
+        page.evaluate("window.scrollTo(0,0)")
+        with page.expect_popup() as popup:
+            page.locator(".actions .button").click()
+        landing = page
+        page = popup.value
+        page.emulate_media(reduced_motion="reduce")
+        expect(page.locator("#sample h3")).to_have_text("What are you looking for?")
+        assert page.evaluate("window.opener === null")
+        check_fonts(page)
+        page.locator("#paths button").first.click()
         for width in (320,375,480,768,900,1440):
             page.set_viewport_size({"width":width,"height":800})
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -39,21 +94,9 @@ def run():
         page.locator("#search").fill("absent")
         expect(page.locator("#panel")).to_be_hidden()
         page.locator("#search").fill("")
-        page.locator("#tour summary").nth(1).focus()
+        page.locator("#studio summary").nth(1).focus()
         page.keyboard.press("Enter")
-        expect(page.locator("#tour details").nth(1)).to_have_attribute("open", "")
-        for link in page.locator("a").all():
-            target = link.get_attribute("href")
-            if target.startswith("#"):
-                expect(page.locator(target)).to_have_count(1)
-            else:
-                assert target.startswith(build.BASE)
-        page.emulate_media(reduced_motion="no-preference")
-        page.evaluate("window.scrollTo({top:300,behavior:'instant'})")
-        page.wait_for_function("parseFloat(document.querySelector('#scene').style.getPropertyValue('--p')) > 0.3")
-        page.locator("#tour").scroll_into_view_if_needed()
-        expect(page.locator("#workspace")).to_be_visible()
-        page.emulate_media(reduced_motion="reduce")
+        expect(page.locator("#studio details").nth(1)).to_have_attribute("open", "")
         # Run the guided demo end to end using only fictional data.
         def advance(label):
             page.locator('#sample, #panel').get_by_role("button", name=label, exact=True).click(timeout=5000)
@@ -96,11 +139,17 @@ def run():
         page.emulate_media(reduced_motion="no-preference")
         page.locator("#paths button").nth(2).click()
         advance("Generate letter")
-        expect(page.locator("#sample progress")).to_be_visible()
+        expect(page.get_by_role("progressbar")).to_be_visible()
+        page.wait_for_function("""() => {
+            const value = Number(document.querySelector('.track')?.ariaValueNow);
+            return value > 0 && value < 33;
+        }""", timeout=3500)
         page.locator("#paths button").nth(3).click()
         advance("Sync sample inbox")
         expect(page.locator("#sample")).to_contain_text("One reply needs you")
         page.emulate_media(reduced_motion="reduce")
+        page.close()
+        page = landing
         release, data, key = sample()
         info = build.stable(release, lambda asset: data[asset["name"]], key)
         build.build(out, info)

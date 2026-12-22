@@ -56,7 +56,12 @@ def latest(key):
     return stable(json.loads(api("latest", "application/vnd.github+json")), fetch, key)
 
 
-PUBLIC = {"index.html", "style.css", "compass.js", "site.js"}
+PUBLIC = {
+    "index.html", "style.css", "compass.js", "site.js", "demo.html", "demo.js",
+    "bricolage-grotesque.woff2", "bricolage-grotesque-OFL.txt",
+    "manrope.woff2", "manrope-OFL.txt",
+    "unbounded.woff2", "unbounded-OFL.txt",
+}
 
 
 def build(out, release=None):
@@ -79,7 +84,10 @@ def build(out, release=None):
     html = html.replace("@LOGO@", "data:image/png;base64," + base64.b64encode(logo).decode("ascii"))
     (out / "index.html").write_text(html.replace("@ACTION@", action).replace("@VERSION@", status)
                                     .replace("@VERIFY@", verification), "utf8")
-    for name in PUBLIC - {"index.html"}:
+    demo = (ROOT / "src/demo.html").read_text("utf8")
+    (out / "demo.html").write_text(demo.replace("@LOGO@", "data:image/png;base64," +
+                                                  base64.b64encode(logo).decode("ascii")), "utf8")
+    for name in PUBLIC - {"index.html", "demo.html"}:
         shutil.copyfile(ROOT / "src" / name, out / name)
 
 
