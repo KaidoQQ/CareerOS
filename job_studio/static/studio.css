@@ -1041,29 +1041,16 @@ main > header {
   background: radial-gradient(ellipse at 84% 60%,#ff7b3852,transparent 47%),linear-gradient(110deg,#202024,#32211d);
 }
 .view-overview header h1 { font-size: clamp(28px,3vw,42px); margin: 0; line-height: 1.15; }
-.copper-wave { position: absolute; right: 0; top: 0; width: 70%; height: 100%; z-index: -1; pointer-events: none; }
-@media (prefers-reduced-motion: no-preference) {
-  /* Anchor the strands at the right edge so the banner stays filled. */
-  .copper-wave > g {
-    transform-box: view-box;
-    transform-origin: 100% 50%;
-    animation: copper-tide 24s ease-in-out infinite;
-  }
-  .copper-wave > g:nth-of-type(2) {
-    animation-duration: 31s;
-    animation-delay: -12s;
-    animation-direction: reverse;
-  }
-  .copper-wave > g:nth-of-type(3) {
-    animation-duration: 38s;
-    animation-delay: -27s;
-  }
-  @keyframes copper-tide {
-    0%, 100% { transform: translateY(0) scale(1) skewY(0deg); }
-    30% { transform: translateY(-6%) scale(1.055, 1.06) skewY(-1deg); }
-    65% { transform: translateY(5%) scale(.94, .96) skewY(1.4deg); }
-  }
+.copper-wave {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+  mask-image: linear-gradient(90deg, #0008, #0009 30%, #000 60%);
 }
+.view-overview header h1 { text-shadow: 0 2px 8px #18141a; }
 .subtitle { margin: 12px 0; }
 .panel, .job, .stat, .company-row, .account-entry {
   background-image: linear-gradient(135deg,#ffffff06,transparent 65%);

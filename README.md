@@ -1,4 +1,4 @@
-![CareerOS compass logo and wordmark](docs/careeros-banner.svg)
+![CareerOS — copper compass and animated waves](docs/careeros-banner.svg)
 
 # CareerOS
 

@@ -1,3 +1,4 @@
+import { CopperWave } from "./CopperWave";
 import Account, { Identity } from "./Account";
 import { managed } from "./studio";
 import React, { useEffect, useState } from "react";
@@ -61,30 +62,6 @@ const navIcons = {
   assistant: "spark", setup: "user", settings: "settings", activity: "activity",
   restore: "restore", about: "info",
 };
-
-const CopperWave = React.memo(function CopperWave() {
-  return (
-    <svg className="copper-wave" viewBox="0 0 730 260" preserveAspectRatio="none" aria-hidden="true">
-      <defs>
-        <linearGradient id="silk">
-          <stop stopColor="#ff6938" stopOpacity="0" />
-          <stop offset=".45" stopColor="#ff7335" />
-          <stop offset=".8" stopColor="#ffce91" />
-          <stop offset="1" stopColor="#ff883c" />
-        </linearGradient>
-      </defs>
-      {[0, 1, 2].map(layer => (
-        <g key={layer} fill="none" stroke="url(#silk)">
-          {Array.from({ length: 48 }, (_, i) => {
-            const u = i / 47, a = layer * 45, peak = layer === 1 ? 150 : 70;
-            return <path key={i} opacity={(1-u)*.74+.06} strokeWidth={i ? 1 : 2.3}
-              d={`M0 ${180+a+u*52} C170 ${110+a-u*70} 220 ${312-a-u*40} 383 ${130+a-u*35} S570 ${peak+a+u*154} 730 ${a-10+u*137}`} />;
-          })}
-        </g>
-      ))}
-    </svg>
-  );
-});
 
 function App({ user, desktop }) {
   const view = desktop?.view;
