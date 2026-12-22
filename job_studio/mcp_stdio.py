@@ -62,7 +62,15 @@ async def serve(catalog):
         return await catalog.call(name, arguments, server.request_context.session)
 
     options = server.create_initialization_options(NotificationOptions(tools_changed=True))
-    async with stdio_server() as streams:
+    options_io = {}
+    import sys
+    if getattr(sys, "frozen", False):
+        # The bootloader flushes the original streams at exit. Keep their buffers open.
+        import anyio
+        import os
+        options_io = {name: anyio.wrap_file(os.fdopen(stream.fileno(), mode, encoding="utf-8", closefd=False))
+                      for name, stream, mode in (("stdin", sys.stdin, "r"), ("stdout", sys.stdout, "w"))}
+    async with stdio_server(**options_io) as streams:
         await server.run(*streams, options)
 
 

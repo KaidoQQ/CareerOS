@@ -1,6 +1,7 @@
 """Compact stdio MCP adapter to the running Job Studio HTTP service."""
 
 import asyncio
+import os
 import time
 from http.client import HTTPException
 import json
@@ -30,7 +31,7 @@ class NoRedirect(HTTPRedirectHandler):
 
 def request(path, payload=None, *, timeout=10):
     file = DATA / "endpoint.json"
-    endpoint = read_endpoint(file)
+    endpoint = live_endpoint(file) if os.getenv('JOB_STUDIO_DESKTOP') == '1' else read_endpoint(file)
     if not endpoint:
         endpoint = _replacement(file, {})
     if not endpoint:

@@ -14,6 +14,10 @@ def model_name(provider):
     return os.environ.get(f"{provider.upper()}_MODEL") or defaults[provider]
 
 
+def vault():
+    return "CareerOS.Desktop" if os.environ.get("JOB_STUDIO_DESKTOP") == "1" else "UpWorkAITool"
+
+
 def get_key(name):
     if os.environ.get("JOB_STUDIO_ACCOUNT_WORKER") == "1":
         return None
@@ -22,6 +26,6 @@ def get_key(name):
     import keyring
 
     try:
-        return keyring.get_password("UpWorkAITool", name)
+        return keyring.get_password(vault(), name)
     except keyring.errors.NoKeyringError:
         return None

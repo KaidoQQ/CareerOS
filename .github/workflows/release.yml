@@ -1,0 +1,113 @@
+name: Desktop release
+on:
+  push:
+    tags: ['careeros-v*']
+    branches: [codex/e6-release]
+    paths: ['.github/workflows/release.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.number }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: version
+        shell: bash
+        env:
+          PROTECTED: ${{ github.ref_protected }}
+        run: |
+          set -eu
+          number=$(python -c 'import json;print(json.load(open("desktop/tauri.conf.json"))["version"])')
+          [[ "$number" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            test "$PROTECTED" = true
+            test "$GITHUB_REF_NAME" = "careeros-v$number"
+            git merge-base --is-ancestor HEAD origin/main
+          fi
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+  checks:
+    needs: gate
+    uses: ./.github/workflows/ci.yml
+  package:
+    needs: [gate, checks]
+    runs-on: windows-latest
+    timeout-minutes: 50
+    env:
+      VERSION: ${{ needs.gate.outputs.version }}
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: |
+          if (!(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup -y --no-progress
+          }
+      - run: python -m pip install -r requirements.txt pyinstaller==6.22.3 psutil
+      - run: npm ci --prefix frontend
+      - run: ./desktop/build_full.ps1
+      - run: python -m desktop.release inspect desktop/out
+      - run: ./desktop/acceptance.ps1 -TargetVersion $env:VERSION
+      - if: github.ref_type == 'tag' && github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-installer
+          path: desktop/out/CareerOS-${{ env.VERSION }}-windows-x64.exe
+          if-no-files-found: error
+          retention-days: 1
+  sign:
+    needs: [gate, package]
+    if: github.ref_type == 'tag' && github.ref_protected && github.event_name == 'push'
+    environment: desktop-signing
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: unsigned-installer
+          path: dist
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install 'cryptography>=43'
+      - run: ./desktop/sign.ps1
+        env:
+          PFX: ${{ secrets.WINDOWS_SIGNING_PFX_BASE64 }}
+          PFX_PASSWORD: ${{ secrets.WINDOWS_SIGNING_PASSWORD }}
+          CERT_SHA256: ${{ vars.WINDOWS_CERT_SHA256 }}
+      - run: python -m desktop.release sign dist
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signed-assets
+          path: dist/*
+          retention-days: 2
+  draft:
+    needs: sign
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: signed-assets
+          path: dist
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "CareerOS ${GITHUB_REF_NAME#careeros-v}" --notes-file dist/CHANGELOG.md dist/*

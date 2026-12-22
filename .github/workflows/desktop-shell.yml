@@ -1,0 +1,34 @@
+name: Desktop shell
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/e3-e4-desktop, codex/e5-desktop, codex/e8-acceptance]
+    paths: ["desktop/src/**", "desktop/Cargo.*", "desktop/tauri.conf.json", "desktop/build.rs", ".github/workflows/desktop-shell.yml"]
+permissions:
+  contents: read
+jobs:
+  shell:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      TAURI_CONFIG: '{"productName":"CareerOS","identifier":"app.careeros.desktop"}'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: desktop/target/debug
+          key: desktop-msvc-${{ hashFiles('desktop/Cargo.lock','desktop/Cargo.toml') }}
+          restore-keys: preview-msvc-
+      - name: Isolate the benchmark instance from regular and designer windows
+        if: github.ref == 'refs/heads/codex/e8-acceptance'
+        run: |
+          'TAURI_CONFIG={"productName":"CareerOS","identifier":"app.careeros.acceptance"}' | Add-Content $env:GITHUB_ENV
+          cargo clean --manifest-path desktop/Cargo.toml -p careeros-preview
+      - run: cargo build --locked --features desktop --manifest-path desktop/Cargo.toml
+      - run: cargo test --locked --features desktop --manifest-path desktop/Cargo.toml
+      - run: Copy-Item desktop/target/debug/careeros-preview.exe CareerOS.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-shell
+          path: CareerOS.exe
+          retention-days: 5

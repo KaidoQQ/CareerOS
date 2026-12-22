@@ -1,0 +1,43 @@
+param([string]$Python="python", [switch]$BackendOnly)
+$ErrorActionPreference="Stop"
+Push-Location "$PSScriptRoot/.."
+try {
+    npm run build --prefix frontend
+    if ($LASTEXITCODE) {throw "Frontend build failed"}
+    $node=(Get-Command node.exe).Source
+    New-Item -ItemType Directory -Force desktop/target | Out-Null
+    $manifest=@{}
+    foreach ($path in @("job_studio/static/index.html","job_studio/static/studio.js","job_studio/static/studio.css",
+        "job_studio/static/launch.js","job_studio/static/recovery.js","job_studio/mcp_server.py",
+        "integrations/career-ops/score.mjs","integrations/career-ops/prescore.generated.mjs")) {
+        $manifest[$path]=(Get-FileHash $path -Algorithm SHA256).Hash.ToLowerInvariant()
+    }
+    $manifest | ConvertTo-Json | Set-Content desktop/target/resources.json -Encoding utf8
+    $argsBuild=@(
+        "--add-data","$PWD/desktop/tauri.conf.json;desktop",
+        "--add-data","$PWD/desktop/target/resources.json;.",
+        "--noconfirm","--onedir","--name","runtime","--paths",".","--distpath","desktop/out",
+        "--workpath","desktop/target/full","--specpath","desktop/target",
+        "--add-data","$PWD/job_studio/static;job_studio/static",
+        "--add-data","$PWD/job_studio/mcp_server.py;job_studio",
+        "--add-data","$PWD/integrations/career-ops/score.mjs;integrations/career-ops",
+        "--add-data","$PWD/integrations/career-ops/prescore.generated.mjs;integrations/career-ops",
+        "--add-binary","$node;.","--collect-submodules","job_studio","--collect-all","playwright",
+        "--collect-submodules","seleniumbase","--copy-metadata","seleniumbase","--collect-data","seleniumbase",
+        "--collect-all","docx","--exclude-module","google.genai.tests","--hidden-import","keyring.backends.Windows",
+        "--hidden-import","keyring.backends.null","--copy-metadata","mcp","desktop/runtime.py"
+    )
+    if (Test-Path desktop/update.pub) {
+        $argsBuild = @("--add-data","$PWD/desktop/update.pub;desktop") + $argsBuild
+    }
+    & $Python -m PyInstaller @argsBuild
+    if ($LASTEXITCODE) {throw "Packaging failed"}
+    & desktop/out/runtime/runtime.exe --doctor
+    if ($LASTEXITCODE) {throw "Doctor failed"}
+    if (!$BackendOnly) {
+        $env:TAURI_CONFIG='{"productName":"CareerOS","identifier":"app.careeros.desktop"}'
+        cargo build --manifest-path desktop/Cargo.toml --release --locked --features desktop
+        if ($LASTEXITCODE) {throw "Shell build failed"}
+        Copy-Item desktop/target/release/careeros-preview.exe desktop/out/CareerOS.exe
+    }
+} finally {Pop-Location}

@@ -1,3 +1,4 @@
+import { PdfPicker } from "./Desktop";
 import { managed } from "./studio";
 import React, { useState } from "react";
 import { Button, Field } from "./ui";
@@ -69,6 +70,7 @@ export default function Settings({ state, act, busy, collect }) {
             </Field>
           ))}
         </div>
+        <PdfPicker onChoose={path => setPerson(prev => ({ ...prev, cv_path: path }))} />
         <Field label="Подтверждённые ответы (JSON: текст поля → ответ)">
           <textarea
             rows="4"

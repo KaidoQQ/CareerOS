@@ -26,3 +26,6 @@ recovery-key.json
 last-port.json
 *.key
 *.enc
+/desktop/target/
+/desktop/gen/
+/desktop/out/

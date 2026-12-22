@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src data:; font-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="CareerOS is an open-source Windows app for tracking jobs, preparing applications and reviewing replies.">
+  <title>Live demo · CareerOS</title>
+  <link rel="stylesheet" href="style.css">
+<script defer src="demo.js"></script>
+</head>
+<body class="demo">
+<a class="skip" href="#paths">Skip to scenarios</a>
+<header><a class="brand" href="index.html"><img src="@LOGO@" alt="">CareerOS</a>
+<a class="back" href="index.html">← Back to site</a></header>
+<main><section id="studio">
+<div class="heading"><h2>Live demo</h2><small>Demo data · Nothing is sent</small></div>
+<div id="paths" hidden role="group" aria-label="Demo scenarios">
+<button aria-pressed="true">Workspace</button>
+<button><span>01</span> Find a match</button>
+<button><span>02</span> Draft a letter</button>
+<button><span>03</span> Check replies</button>
+</div>
+<div id="walkthrough" hidden>
+<div id="guide"></div>
+<div id="sample"></div>
+</div>
+<div id="workspace" hidden>
+<div class="list"><h3>Applications</h3>
+<input type="search" id="search" aria-label="Search jobs" placeholder="Search role, company or skill">
+<div class="filters"><button aria-pressed="true">All</button><button>Saved</button><button>Applied</button><button>Interview</button></div>
+<div id="rows"></div></div>
+<div id="panel" aria-live="polite"></div></div>
+<noscript>Enable JavaScript for the interactive demo. You can still download the app below.</noscript>
+<details><summary>How do I try the demo?</summary><p>Choose a numbered scenario to try a search, draft a letter or handle an interview invitation. Each uses simulated results. Switch to Workspace to explore on your own. Reload to reset.</p></details>
+<details><summary>Can I use my own data here?</summary><p>This preview uses fictional jobs. Import your job history in the desktop app.</p></details>
+</section>
+</main>
+</body></html>

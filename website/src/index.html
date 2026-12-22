@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src data:; font-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="CareerOS is an open-source Windows app for tracking jobs, preparing applications and reviewing replies.">
+  <title>CareerOS — Your job search, organized</title>
+  <link rel="stylesheet" href="style.css">
+<script defer src="compass.js"></script>
+<script defer src="site.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<main id="main">
+<div id="scene">
+<div class="hero">
+<header><a class="brand" href="#main"><img id="brand" src="@LOGO@" alt="">CareerOS</a>
+<nav><a href="demo.html" target="_blank" rel="noopener noreferrer">Live demo ↗</a><a href="#privacy">Privacy</a><a href="#faq">FAQ</a></nav>
+<a class="github" href="https://github.com/KaidoQQ/CareerOS">GitHub ↗</a></header>
+<div class="instrument" aria-hidden="true"><canvas id="dial"></canvas><div class="fallback"><img src="@LOGO@" alt=""></div></div>
+<div class="intro">
+<h1>Keep your search<br>on course.</h1>
+<p>Find jobs, draft applications and track replies in one Windows app.</p>
+<div class="actions"><a class="button" href="demo.html#match" target="_blank" rel="noopener noreferrer">Try the demo <span>↗</span></a><a href="#download">Get CareerOS ↗</a></div>
+</div>
+<a class="scroll" href="#tour"><i></i> Scroll to explore</a>
+</div>
+</div>
+<section id="tour">
+  <div><small>Interactive walkthrough</small><h2>From job search to interview</h2>
+  <p>Match a vacancy to a CV, edit a letter and reply to a recruiter using sample data.</p></div>
+  <a class="button" href="demo.html#match" target="_blank" rel="noopener noreferrer">Open live demo ↗</a>
+</section>
+<section id="download"><div><h2>CareerOS for Windows</h2><p>Windows 10 or 11 · x64 · WebView2</p></div><div>@ACTION@<p>@VERSION@</p></div></section>
+<section id="privacy">
+  <div><small>01 / Storage</small><h2>On your PC</h2><p>Your workspace, drafts and application history live in a local database. This download page uses no analytics or cookies.</p></div>
+  <div><small>02 / Connections</small><h2>Your providers</h2><p>Add your own Gemini or Infercom key to generate drafts. Selected job and profile data goes to that provider. Gmail access is optional.</p></div>
+  <div><small>03 / Automation</small><h2>Connect an agent</h2><p>Use the built-in MCP server with Codex or Claude. Choose which actions to authorize and review uncertain submissions before retrying.</p></div>
+</section>
+<section id="faq">
+  <h2>Before you start</h2>
+  @VERIFY@
+  <details><summary>What do I need to install?</summary><p>Windows x64 with WebView2. Install Edge, Chrome or a compatible Chromium browser for web forms and PDF export. The desktop bundle includes Python and Node.</p></details>
+  <details><summary>How do I connect a provider?</summary><p>Open the installation folder in a terminal and run <code>runtime\runtime.exe --credentials</code>. Enter your own keys. Check Diagnostics to confirm setup. Third-party providers may charge for use.</p></details>
+  <details><summary>How do I set up MCP?</summary><p>Finish the first launch. In your MCP client, choose stdio and enter the full path to <code>runtime\runtime.exe</code> as the command. Add <code>--mcp</code> as its only argument.</p></details>
+  <details><summary>Can I keep my existing data?</summary><p>Close the previous service before importing its workspace. Keep a backup and review the imported records before resuming submissions. Uninstalling keeps your data by default.</p></details>
+</section>
+</main>
+<footer><span>CareerOS</span><a href="https://github.com/KaidoQQ/CareerOS/blob/main/LICENSE">MIT license</a><a href="https://github.com/KaidoQQ/CareerOS/releases">Release history ↗</a></footer>
+</body></html>

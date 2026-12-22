@@ -1,0 +1,33 @@
+name: Static download site
+on:
+  workflow_dispatch:
+  release:
+    types: [published, edited, unpublished, deleted]
+  push:
+    branches: [main, codex/e7-download-site, codex/compass-site]
+    paths: ['website/**', 'desktop/update.pub', '.github/workflows/site.yml', 'tests/**/website.py', 'tests/test_website.py']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install 'cryptography>=43' playwright
+      - run: python -m unittest tests.test_website
+      - run: python -m playwright install chromium
+      - run: python -m tests.browser.website
+      - run: python -m website.build --latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: static-site
+          path: website/dist
+          if-no-files-found: error
+          retention-days: 7

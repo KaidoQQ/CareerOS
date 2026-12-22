@@ -1,0 +1,41 @@
+name: Windows preview
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/e1-e2-desktop, codex/ui-ux-preview]
+    paths: ["desktop/**", "frontend/**", "job_studio/**", "tests/desktop_smoke.py", "tests/preview_roundtrip.*", ".github/workflows/preview.yml"]
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: actions/cache@v4
+        with:
+          path: desktop/target/debug
+          key: preview-msvc-${{ hashFiles('desktop/Cargo.lock', 'desktop/Cargo.toml') }}
+      - name: Compile Tauri and test the navigation policy
+        run: |
+          ./desktop/build.ps1 -ShellOnly
+          cargo test --manifest-path desktop/Cargo.toml --locked
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-preview-shell
+          path: desktop/out/CareerOS-Preview.exe
+          retention-days: 5
+      - name: Package the offline backend
+        run: |
+          python -m pip install -r requirements.txt pyinstaller psutil
+          ./desktop/build.ps1 -BackendOnly
+          python -m playwright install chromium
+          python -m benchmarks.desktop_preview frozen --runs 1
+      - name: Exercise packaged WebView2, second launch and shutdown
+        run: python -m tests.preview_roundtrip desktop/out/CareerOS-Preview.exe

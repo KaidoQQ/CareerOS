@@ -383,6 +383,29 @@ The server creates the SQLite tables and triggers when it first opens the databa
 
 ## Development
 
+### Windows desktop preview
+
+This developer build opens the existing React UI in Tauri 2 and WebView2. It creates three synthetic vacancies in `%LOCALAPPDATA%\CareerOS-Preview\demo-v1`. You can search, inspect a vacancy, edit a draft and reload it. Avoid entering personal information. The demo database persists between launches. Live dispatch, imports, AI, Gmail, the MCP endpoint and the browser automation worker are unavailable in this mode. Other screens may show unavailable actions. The regular web launcher and Docker entry points are unchanged.
+
+Use a clean Python 3.11 x64 environment with the repository requirements, PyInstaller and psutil. The shell build uses the Rust MSVC toolchain, Visual Studio C++ Build Tools, Windows SDK, Node 24 and npm. Windows needs WebView2 Runtime to open the result.
+
+```powershell
+python -m pip install -r requirements.txt pyinstaller psutil
+./desktop/build.ps1
+cargo test --locked --manifest-path desktop/Cargo.toml
+python -m tests.desktop_smoke desktop/out/CareerOS-Preview.exe
+./desktop/out/CareerOS-Preview.exe
+```
+
+Keep the executable and adjacent `preview-server` directory together. This is an unsigned developer preview. Do not distribute the test build as an installer. To update React without recompiling Rust, close the preview, run `./desktop/build.ps1 -BackendOnly` and reopen it. The standalone shell artifact from Windows CI needs the corresponding backend folder.
+
+**Launch contract.** The desktop supervisor starts its adjacent executable in a Windows job, signals readiness to start over stdin and waits up to 30 seconds for a protocol 1 response on stdout. The child binds a random loopback port and returns a single-use launch URL over the pipe. Never log the handshake. The native window accepts only the child origin and the launch and root paths. HTTPS links in new windows open externally. The preview grants no privileged Tauri commands to page content.
+
+**Lifecycle.** A second launch focuses the first window. Closing stdin asks the child to shut down. The job terminates remaining children if the host exits. A failed startup aborts the launch. After losing a running backend, close and reopen the preview. Only saved drafts survive. Requests are never automatically resubmitted by the shell.
+
+**Measurements.** Run `python -m benchmarks.desktop_preview frozen source` with a Playwright browser installed. For a separate local comparison, run `python desktop/compare_runtime.py` from a disposable Windows venv and include `isolated` in the benchmark. This copies a complete environment for measurement only. Never publish that directory.
+
+
 ### Repository layout
 
 | Path | Purpose |

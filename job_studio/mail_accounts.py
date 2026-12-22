@@ -22,8 +22,15 @@ SCHEMA = """CREATE TABLE IF NOT EXISTS gmail_accounts(
 
 
 def client():
-    values = {k: os.getenv("GOOGLE_" + k.upper(), "").strip() for k in ("client_id", "client_secret")}
+    from .credentials import get_key
+    def credential(name):
+        if os.environ.get("JOB_STUDIO_DESKTOP") == "1":
+            return get_key(name) or ""
+        return os.getenv(name, "")
+    values = {k: credential("GOOGLE_" + k.upper()).strip() for k in ("client_id", "client_secret")}
     if not all(values.values()):
+        if os.environ.get("JOB_STUDIO_DESKTOP") == "1":
+            raise ValueError("Настрой Google OAuth через runtime.exe --credentials")
         raise ValueError("Настрой GOOGLE_CLIENT_ID и GOOGLE_CLIENT_SECRET в .env")
     return values
 

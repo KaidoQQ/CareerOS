@@ -1,3 +1,4 @@
+import { PdfPicker } from "./Desktop";
 import React, { useState } from "react";
 import { Button, Field, workplace, statuses } from "./ui";
 import Prescore, { signalLabels } from "./Prescore";
@@ -279,6 +280,7 @@ export function Setup({ action, busy }) {
               />
             </Field>
             {field("cv_path", "Путь к PDF-резюме на компьютере")}
+            <PdfPicker onChoose={path => set(prev => ({ ...prev, cv_path: path }))} />
           </>
         )}
         {step === 3 && (

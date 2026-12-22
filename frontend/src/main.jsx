@@ -1,3 +1,4 @@
+import Diagnostics, { isDesktop } from "./Desktop";
 import Account, { Identity } from "./Account";
 import { managed } from "./studio";
 import React, { useEffect, useState } from "react";
@@ -12,7 +13,7 @@ import ResumeEditor from "./ResumeEditor";
 import ParsePlus from "./ParsePlus";
 import Application from "./Application";
 import { Icon, Button } from "./ui";
-import { post, useStudio, useDisconnected } from "./studio";
+import { readOnly, post, useStudio, useDisconnected } from "./studio";
 
 import { Overview, Pipeline } from "./Overview";
 
@@ -35,6 +36,7 @@ const pages = [
   ["settings", "Настройки"],
   ["activity", "Активность"],
   ["restore", "Восстановить вкладку"],
+  ...(isDesktop ? [["diagnostics", "Диагностика"]] : []),
   ["about", "О CareerOS"],
 ].filter(([id]) => !managed || !["restore", "schedule", "parseplus", "imports"].includes(id));
 
@@ -55,11 +57,13 @@ function Activity({ state }) {
 
 const preferences = managed ? sessionStorage : localStorage;
 
-function App({ user }) {
+function App({ user, desktop }) {
+  const view = desktop?.view;
+  const [saveError, setSaveError] = useState(false);
   const offline = useDisconnected();
   const [transfer,setTransfer] = useState(null);
   const [owner, setOwner] = useState(() => {
-    const saved = Number(preferences.getItem("reviewOwner"));
+    const saved = view?.owner || Number(preferences.getItem("reviewOwner"));
     return Number.isSafeInteger(saved) && saved > 0 ? saved : 1;
   });
   const [archive, setArchive] = useState(window.location.hash === "#review");
@@ -74,7 +78,7 @@ function App({ user }) {
   const page = pages.some(([id]) => id === route) ? route : route === "review" ? "settings" : "inbox";
   function setPage(target) { location.hash = target; }
   const { selected, choose, edit, setEdit, filters, setFilters, offset, setOffset, cursor, resetPage, restore } =
-    useWorkspace(owner);
+    useWorkspace(owner, view && { ...view, edit: view.edit ? { ...view.edit, recovered: true } : null });
   function receive(value) {
     restore(value.owner,value);
     discovery.restore(value.owner,{filters:value.discovery});
@@ -86,7 +90,16 @@ function App({ user }) {
   }
   const recovered = transfer?.owner===owner ? transfer : null;
   const board = useWorkspace(owner);
-  const discovery = useWorkspace(owner);
+  const discovery = useWorkspace(owner, view && { filters: view.discovery });
+  useEffect(() => {
+    if (!view || offline) return;
+    const timer = setTimeout(() => {
+      sequence = Math.max(Date.now(), sequence + 1);
+      post("desktop/view", { owner, selected, edit, filters, discovery: discovery.filters,
+        tab: hash.slice(1), seq: sequence }).then(() => setSaveError(false), () => setSaveError(true));
+    }, 180);
+    return () => clearTimeout(timer);
+  }, [view, offline, owner, selected, edit, filters, discovery.filters, hash]);
   const activeWorkspace = page === "discovery" ? discovery : page === "pipeline" ? board : null;
   const summary = page === "overview" || page === "pipeline";
   function quickSearch() {
@@ -103,6 +116,11 @@ function App({ user }) {
   const [focusSearch, setFocusSearch] = useState(false);
   useEffect(() => {
     function shortcut(event) {
+      if (isDesktop && event.altKey && ["ArrowLeft", "ArrowRight"].includes(event.key)) {
+        event.preventDefault();
+        history.go(event.key === "ArrowLeft" ? -1 : 1);
+        return;
+      }
       if ((event.ctrlKey || event.metaKey) && event.code === "KeyK") {
         event.preventDefault();
         quickSearch();
@@ -181,6 +199,8 @@ function App({ user }) {
         </nav>
       </aside>
       <main>
+        {desktop?.hold && <p role="status">Отправки на паузе после импорта. Проверьте CV и историю, затем запустите runtime.exe --review.</p>}
+        {(saveError || desktop?.error) && <p role="alert">Не удалось сохранить или загрузить состояние окна.</p>}
         <header>
           <h1>{pages.find(([id]) => id === page)[1]}</h1>
           {user && <Identity user={user} />}
@@ -244,6 +264,7 @@ function App({ user }) {
               ...pages.map(([id])=>id).filter(id=>id!=="restore"),
               ...["companies","review","sent","gmail","stats","csv"].map(id=>"outreach/"+id)
             ]}/>}
+            {isDesktop && page === "diagnostics" && <Diagnostics/>}
             {page === "about" && <About/>}
             {page === "overview" && <Overview state={state} open={open} />}
             {page === "pipeline" && <Pipeline showStatus={status => {
@@ -290,4 +311,18 @@ function App({ user }) {
     </>
   );
 }
-createRoot(document.getElementById("root")).render(managed ? <Account>{user => <App user={user} />}</Account> : <App />);
+let sequence = 0;
+async function start() {
+  let desktop;
+  if (isDesktop) {
+    desktop = await readOnly("desktop/view", AbortSignal.timeout(8000)).catch(() => ({ error: true }));
+    const tab = desktop.view?.tab;
+    if (!location.hash && tab && /^[a-z]+(\/[a-z-]+)?$/.test(tab) && tab !== "restore")
+      history.replaceState(null, "", "#" + tab);
+    sequence = desktop.view?.seq || 0;
+  }
+  createRoot(document.getElementById("root")).render(
+    managed ? <Account>{user => <App user={user} />}</Account> : <App desktop={desktop} />
+  );
+}
+start();
