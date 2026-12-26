@@ -1,3 +1,4 @@
+import LetterStyle from "./LetterStyle";
 import { tr } from "./locale";
 import { PdfPicker } from "./Desktop";
 import { managed } from "./studio";
@@ -100,6 +101,7 @@ export default function Settings({ state, act, busy, collect }) {
       </div>
       <div className="panel">
         <h2>{tr("Твой профиль")}</h2>
+        <LetterStyle value={cfg} onChange={v => setCfg(prev => ({ ...prev, ...v }))} />
         <Field label={tr("Целевые должности для Career-Ops (через запятую)")}>
           <input placeholder="Python Developer, ML Engineer" {...field("prescore_roles")} />
         </Field>

@@ -72,13 +72,13 @@ def save(owner, job_id, text, revision):
     return {"revision": revision+1}
 
 
-def advisory(owner, job_id):
+def advisory(owner, job_id, *, include_skills=False):
     cfg = filter_review.profile(owner)
     with core.connect() as db:
         _setup(db)
         row = db.execute("SELECT body,revision FROM resumes WHERE owner=? AND job_id=''", (owner,)).fetchone()
     return prescore.score_vacancy(job_id, cfg, saved_cv=row["body"] if row else "",
-                                  owner=owner, revision=row["revision"] if row else 0)
+                                  owner=owner, revision=row["revision"] if row else 0, include_skills=include_skills)
 
 
 def guidance(owner, job_id):

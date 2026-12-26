@@ -4168,3 +4168,4 @@ function prescore({
 }
 
 export { prescore };
+export { extractJdSkillsByClass, requirementsWithoutAllowances, classifySkillGaps, extractSkills, canonicalize, skillMentionedInText, collapseMarkdownLinks };

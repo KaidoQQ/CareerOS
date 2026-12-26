@@ -1166,3 +1166,17 @@ input:focus,textarea:focus,select:focus { box-shadow: 0 0 0 3px #ff84381c,0 0 20
 .brand-row { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px; }
 .locale-toggle { padding:5px 8px; min-height:32px; font-size:13px; color:var(--primary); }
 @media (max-width:660px) { .shell > aside .brand-row { grid-column:1 / -1; } }
+
+.letter-style { display:grid; gap:8px; flex:1 1 200px; min-width:0; margin-block:8px; }
+.letter-style label { display:grid; gap:6px; font-size:14px; }
+.letter-style textarea { min-height:82px; height:auto; }
+.skill-comparison { padding:16px; margin-block:16px; border:1px solid var(--line); border-radius:14px; background:#ffffff04; overflow-wrap:anywhere; }
+.skill-comparison h4 { margin:16px 0 6px; font-size:14px; }
+.skill-counts { display:flex; flex-wrap:wrap; gap:8px 18px; margin-top:10px; }
+.skill-comparison [data-status] { font-size:13px; font-weight:650; color:#cbc6c2; }
+.skill-comparison [data-status=matched] { color:#82dfbb; }
+.skill-comparison [data-status=review] { color:var(--primary); }
+.skill-comparison details { border-top:1px solid #ffffff17; padding:0; margin:0; }
+.skill-comparison summary { cursor:pointer; padding:10px 0; font-size:15px; }
+.skill-comparison summary span { float:right; margin-left:6px; }
+.skill-comparison p { margin:7px 0 12px; font-size:14px; line-height:1.55; }

@@ -25,7 +25,7 @@ def run_session(core, data):
     ]})
     core.put(dict(title="Python Engineer", company="Example", location="Remote",
                   url="https://justjoin.it/job-offer/example", source="Fixture",
-                  description="Test role"))
+                  description="Test role\nRequirements:\n- Python\n- Kafka\nPreferred qualifications:\n- Kubernetes"))
     process = subprocess.Popen([sys.executable, "-m", "job_studio.server", "--no-browser"],
                                stdout=subprocess.PIPE, text=True)
     try:
@@ -224,9 +224,11 @@ def check_workspace(page, url, token, core):
     page.get_by_label("Если Career-Ops", exact=False).select_option("ask")
     profile.fill("Python and SQL")
     page.get_by_label("Целевые должности для Career-Ops", exact=False).fill("Python Engineer")
+    page.get_by_label("Стиль письма").select_option("professional")
     page.get_by_role("button", name="Сохранить настройки").click()
     expect(page.get_by_text("Настройки сохранены", exact=True)).to_be_visible()
     assert core.settings()["prescore_failure"] == "ask"
+    assert core.settings()["letter_style"] == "professional"
     assert [s["enabled"] for s in core.settings()["sources"]] == [False, True]
     page.get_by_role("button", name="Parse plus").click()
     expect(page.get_by_role("heading", level=1)).to_have_text("Parse plus")
@@ -244,6 +246,17 @@ def check_workspace(page, url, token, core):
     apply = page.get_by_role("button", name="Откликнуться", exact=True)
     expect(apply).to_be_disabled()
     generate = page.get_by_role("button", name="Сгенерировать письмо", exact=True)
+    comparison = page.locator(".detail .skill-comparison")
+    expect(comparison).to_contain_text("Желательные")
+    comparison.locator("summary").filter(has_text="Kafka").click()
+    expect(comparison).to_contain_text("В доступных данных нет подтверждения опыта.")
+    style = page.locator(".detail .letter-style select")
+    expect(style).to_have_value("profile")
+    style.select_option("custom")
+    expect(generate).to_be_disabled()
+    page.locator(".detail .letter-style textarea").fill("Short paragraphs")
+    expect(generate).to_be_enabled()
+    style.select_option("conversational")
     page.route("**/api/job/generate", lambda route: route.fulfill(status=400,json={"error":"Fixture error"}))
     generate.click()
     expect(page.locator(".detail [role=alert]")).to_contain_text("Fixture error")
@@ -253,7 +266,9 @@ def check_workspace(page, url, token, core):
     def fixture_letter(route):
         args = route.request.post_data_json
         with patch.object(core, "complete_prompt", return_value="Generated fixture"):
-            result = core.generate_one(args["id"], args["revision"], args["owner"])
+            assert args["letter_style"] == "conversational"
+            result = core.generate_one(args["id"], args["revision"], args["owner"],
+                                       letter_style=args["letter_style"])
         route.fulfill(json=result)
     page.route("**/api/job/generate", fixture_letter)
     generate.click()

@@ -109,7 +109,7 @@ def _extract(owner, cv_path, inode, size, modified, created):
         return "\n".join(page.extract_text() or "" for page in PdfReader(stream).pages[:10])
 
 
-def score_vacancy(job_id, cfg=None, saved_cv="", *, owner=1, revision=0):
+def score_vacancy(job_id, cfg=None, saved_cv="", *, owner=1, revision=0, include_skills=False):
     with core.connect() as db:
         job = db.execute(
             "SELECT title, company, description FROM jobs WHERE id = ?", (job_id,)
@@ -117,13 +117,19 @@ def score_vacancy(job_id, cfg=None, saved_cv="", *, owner=1, revision=0):
     if job is None:
         raise ValueError("Vacancy not found")
 
-    inputs, notes = scoring_inputs(cfg or core.settings(), owner=owner, cv_path="" if saved_cv else cfg["cv_path"] if cfg else None)
+    cv_path = "" if saved_cv else cfg["cv_path"] if cfg else None
+    cfg = cfg or core.settings()
+    inputs, notes = scoring_inputs(cfg, owner=owner, cv_path=cv_path)
     if saved_cv:
         inputs["cvText"] = (inputs["cvText"] + "\n" + saved_cv)[:56000]
         notes = [note for note in notes if note != "missing_experience"]
+    if include_skills:
+        inputs["compareSkills"] = True
+        inputs["profileLength"] = len(cfg["profile"][:16000].encode("utf-16-le")) // 2
     result = _advisory(owner, revision, job_id, json.dumps(_vacancy(job)), json.dumps(inputs, sort_keys=True))
     return {"job_id": job_id, "mode": "advisory", "score": result["score"],
-            "signals": result["signals"], "notes": notes}
+            "signals": result["signals"], "notes": notes,
+            **({"skills": result["skills"]} if include_skills else {})}
 
 
 @lru_cache(maxsize=64)

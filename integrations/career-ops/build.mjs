@@ -12,7 +12,7 @@ if (git("rev-parse", "HEAD") !== revision || git("status", "--porcelain", "--unt
   throw Error("Build from a clean Career-Ops checkout at " + revision);
 }
 
-// Export only the library function. Imported CLI entrypoints and their YAML/file
+// Export only in-memory library functions. Imported CLI entrypoints and their YAML/file
 // loaders are unreachable in Studio, which passes all inputs in memory.
 const entry = "\0studio-prescore";
 const bundle = await rollup({
@@ -33,6 +33,7 @@ const bundle = await rollup({
 const { output: [chunk] } = await bundle.generate({ format: "es" });
 if (chunk.imports.length || chunk.dynamicImports.length) throw Error("Unexpected runtime imports: " + chunk.imports);
 const banner = "// Generated from career-ops " + revision + ". See LICENSE and build.mjs.";
-await bundle.write({ file: join(destination, "prescore.generated.mjs"), format: "es", banner });
+const footer = "export { extractJdSkillsByClass, requirementsWithoutAllowances, classifySkillGaps, extractSkills, canonicalize, skillMentionedInText, collapseMarkdownLinks };";
+await bundle.write({ footer, file: join(destination, "prescore.generated.mjs"), format: "es", banner });
 await bundle.close();
 await copyFile(join(source, "LICENSE"), join(destination, "LICENSE"));

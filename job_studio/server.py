@@ -304,7 +304,8 @@ class Handler(BaseHTTPRequestHandler):
                 page = filter_review.search(value.get("owner",1), value.get("offset",0), value.get("limit",20), value.get("cursor",""))
                 return self.reply(page_format.encode(page, value.get("layout", "objects"), "jobs"))
             elif self.path == "/api/prescore":
-                return self.reply(resume.advisory(value.get("owner",1), value["id"]))
+                return self.reply(resume.advisory(value.get("owner",1), value["id"],
+                    include_skills=value.get("include_skills") is True))
             elif self.path.startswith("/api/cv/"):
                 owner, job_id = value.get("owner",1), value.get("job_id","")
                 if self.path == "/api/cv/read":
@@ -378,7 +379,8 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/api/stop":
                 RUNNER.stop.set()
             elif self.path == "/api/job/generate":
-                return self.reply(generate_one(value.get("id"), value.get("revision"), value.get("owner")))
+                return self.reply(generate_one(value.get("id"), value.get("revision"), value.get("owner"),
+                    letter_style=value.get("letter_style"), letter_custom=value.get("letter_custom", "")))
             elif self.path == "/api/job":
                 return self.reply(workspace_api.save_letter(
                     value["id"], value.get("draft", workspace_api.UNCHANGED), value.get("status"), value.get("revision")
