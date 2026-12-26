@@ -41,6 +41,20 @@ Before enabling signing, restrict the desktop-signing environment to approved re
 
 Automatic downloads and execution are disabled. Once the public key ships, `runtime/runtime.exe --verify-update PATH` checks a release directory containing the signed manifest, signature and installer. Verify Windows publisher identity separately. Close all windows and MCP clients before running the installer. Existing installations with upgrade support create a verified encrypted checkpoint before changing files. If recovery is needed, close all clients and run `runtime/runtime.exe --restore-upgrade` from a compatible build. Confirm explicitly. The current workspace is archived and the restored copy starts on hold. Review external CV paths and reconcile sends before releasing the hold. Keep the previous signed installer separately. This recovery command restores data only.
 
+## Inspecting a candidate for SignPath
+
+Run `python -m desktop.signpath_check` from the repository root for offline
+source checks. Add `--github` to read up to 100 releases via the GitHub CLI.
+On Windows, use `--app-dir <installation-directory>` and
+`--installer <path-to-setup.exe>` to inspect product metadata without
+launching either binary. The command prints to stdout and submits nothing.
+
+The checks identify literal references in source files. A policy mention,
+runner label or published asset alone cannot establish compliance. Review
+the [Foundation terms](https://signpath.org/terms) and
+[GitHub integration requirements](https://docs.signpath.io/trusted-build-systems/github)
+against the actual release workflow and package contents.
+
 ## Checking for a Windows update
 
 Run `runtime.exe --check-update` from the installed runtime directory to read
