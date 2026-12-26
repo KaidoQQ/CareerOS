@@ -155,9 +155,9 @@ def snapshot(data, reason="manual"):
         return target
 
 
-def restore(folder, target):
-    with unpack(folder, b"desktop") as source:
-        _restore(source, target)
+def restore(folder, target, *, recovery_key=None):
+    with unpack(folder, b"desktop", recovery_key=recovery_key) as source:
+        return _restore(source, target)
 
 
 def _restore(folder, target):
@@ -176,6 +176,7 @@ def _restore(folder, target):
             raise ValueError("Restored DB mismatch")
         (stage / HOLD).write_text(str(manifest["created"]), "ascii")
         stage.rename(target)
+    return manifest["created"]
 
 
 def schedule(data):

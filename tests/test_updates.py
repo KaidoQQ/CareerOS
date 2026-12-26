@@ -13,6 +13,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from filelock import FileLock, Timeout
 
 from desktop import release
+from tests import desktop_transfer
 from job_studio import backup, desktop_workspace, update_package as package, upgrade
 
 
@@ -47,6 +48,50 @@ class UpdateTests(unittest.TestCase):
             package.stage(BytesIO(payload), target, raw, sig, public, "1.2.2")
         ready = package.stage(BytesIO(payload), target, raw, sig, public, "1.2.2")
         self.assertEqual(ready.read_bytes(), payload)
+
+    def test_portable_restore(self):
+        source = self.root / "source"
+        desktop_transfer.create(source)
+        desktop_transfer.restore(source)
+        key = self.root / "wrong"
+        key.write_text("00" * 32, "ascii")
+        key.chmod(0o600)
+        with self.assertRaisesRegex(ValueError, "Wrong backup key"):
+            upgrade.recover_portable(self.data, source / "encrypted", key)
+        self.assertFalse(self.data.exists())
+        with self.assertRaisesRegex(ValueError, "encrypted snapshot"):
+            upgrade.recover_portable(self.data, source, key)
+        desktop_workspace.provision(self.data)
+        with self.assertRaises(FileExistsError):
+            upgrade.recover_portable(self.data, source / "encrypted", key)
+
+    def test_signed_rollback_requires_exact_checkpoint_and_intact_package(self):
+        desktop_workspace.provision(self.data)
+        upgrade.prepare(self.data, "0.1.0", "0.2.0")
+        key = Ed25519PrivateKey.generate()
+        public = base64.b64encode(key.public_key().public_bytes_raw())
+        def sign(number):
+            folder = self.root / number
+            folder.mkdir()
+            installer = folder / package.name(number)
+            installer.write_bytes(b"synthetic release")
+            release.sign(folder, number, base64.b64encode(key.private_bytes_raw()), public)
+            return installer
+        def rollback(current="0.2.0"):
+            return upgrade.rollback(self.data, signed_package=(installer.parent, public, current))
+        installer = sign("0.0.9")
+        with self.assertRaises(ValueError):
+            rollback()
+        installer = sign("0.1.0")
+        with self.assertRaises(ValueError):
+            rollback("0.3.0")
+        installer.write_bytes(b"modified release!")
+        with self.assertRaises(ValueError):
+            rollback()
+        self.assertFalse(list(self.root.glob("previous-*")))
+        installer.write_bytes(b"synthetic release")
+        self.assertTrue((rollback() / backup.DB).is_file())
+        self.assertTrue((self.data / backup.HOLD).exists())
 
     def test_switch_on_failure_preserves_both_databases(self):
         desktop_workspace.provision(self.data)

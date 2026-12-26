@@ -40,6 +40,56 @@ Use a protected tag in the form `careeros-v0.1.0` on a commit already in main. M
 Before enabling signing, restrict the desktop-signing environment to approved release tags and reviewers. Configure WINDOWS_SIGNING_PFX_BASE64 and WINDOWS_SIGNING_PASSWORD as environment secrets for a compatible Windows signing certificate. Pin the certificate hash in the WINDOWS_CERT_SHA256 variable. For a hardware-backed signing service replace sign.ps1 with the provider's signing step. Separately provision UPDATE_SIGNING_KEY as an environment secret containing a base64-encoded raw Ed25519 private key. Commit only its base64 raw public key in desktop/update.pub after independent verification. Never provide either private key to PR jobs. Missing signing material blocks a draft.
 
 Automatic downloads and execution are disabled. Once the public key ships, `runtime/runtime.exe --verify-update PATH` checks a release directory containing the signed manifest, signature and installer. Verify Windows publisher identity separately. Close all windows and MCP clients before running the installer. Existing installations with upgrade support create a verified encrypted checkpoint before changing files. If recovery is needed, close all clients and run `runtime/runtime.exe --restore-upgrade` from a compatible build. Confirm explicitly. The current workspace is archived and the restored copy starts on hold. Review external CV paths and reconcile sends before releasing the hold. Keep the previous signed installer separately. This recovery command restores data only.
+
+## Recovery on a replacement computer
+
+Close CareerOS and all MCP clients first. Use the installed runtime directory.
+Run `runtime.exe --snapshot` on the source machine. Copy the entire printed
+snapshot directory to the destination. Export the backup key separately with
+`runtime.exe --export-recovery-key E:\protected\recovery.key`. Use encrypted,
+private offline media. This key can open other backups made with the same key.
+Never put it in a ticket, CI artifact or the same storage as the snapshot.
+Existing key files are never overwritten.
+
+On the replacement computer, install CareerOS and run the following command
+before initializing a workspace, using paths to your own trusted files.
+
+```powershell
+.\runtime.exe --recover "D:\transfer\snapshot-folder" "E:\protected\recovery.key"
+```
+
+The destination retains its own backup key. The import checks the snapshot,
+schema and history and puts outbound operations on hold. Reconnect Gmail,
+reconfigure provider credentials, inspect external CV paths and reconcile
+messages with the provider before running `runtime.exe --review`. Anything
+after the snapshot may be missing, including records of successful sends.
+The output reports snapshot time and local restore duration. Include transfer,
+provisioning and manual review when measuring total recovery time.
+
+## Returning to the previous version
+
+Keep the previous signed installer together with its update.json and update.sig.
+Back up the current workspace separately. With CareerOS and MCP closed, run
+`runtime.exe --rollback-package D:\previous` and confirm with RESTORE. Requires
+the embedded release verification key and the matching upgrade checkpoint.
+The command verifies the signed manifest and installer, archives the newer
+workspace and restores data on hold. It never executes the installer. Verify
+the Windows publisher signature independently before removing the newer app,
+retaining its data and installing the verified previous version. Stop if the
+publisher, version or integrity check fails. The older data-only
+`--restore-upgrade` command cannot verify a release package.
+
+## Private beta rehearsal
+
+Use an isolated Windows profile, synthetic records and an approved private
+distribution channel. Verify the publisher first. Do not send applications,
+connect personal accounts or share logs, CVs or credentials. Check setup,
+first launch, navigation, search, draft editing, restart, recovery and uninstall.
+Keep a disposable copy of the test runtime for feedback after uninstall.
+Run `runtime.exe --beta-feedback` to print a voluntary JSON summary. Review it
+before sharing privately. No automatic upload occurs. Stop testing on data loss,
+profile crossover, unexpected network submissions or a package mismatch.
+
 ## Verify the installer on a disposable Windows x64 VM
 
 Use a fresh snapshot with WebView2 and an ordinary local user. Keep the VM

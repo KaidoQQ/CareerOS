@@ -26,17 +26,37 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def verify(raw, signature, public_key, current):
+def _signed_manifest(raw, signature, public_key):
     if len(raw) > 4096:
         raise ValueError("Manifest too large")
     key = Ed25519PublicKey.from_public_bytes(base64.b64decode(public_key, validate=True))
     key.verify(base64.b64decode(signature, validate=True), raw)
     info = json.loads(raw)
-    if (set(info) != {"version", "file", "size", "sha256"} or version(info["version"]) <= version(current)
+    if (set(info) != {"version", "file", "size", "sha256"}
             or info["file"] != name(info["version"]) or type(info["size"]) is not int
             or not 0 < info["size"] <= 2**31 or not re.fullmatch("[a-f0-9]{64}", info["sha256"])):
         raise ValueError("Invalid or outdated update")
     return info
+
+
+def verify(raw, signature, public_key, current):
+    info = _signed_manifest(raw, signature, public_key)
+    if version(info["version"]) <= version(current):
+        raise ValueError("Invalid or outdated update")
+    return info
+
+
+def verify_rollback(folder, public_key, current, checkpoint):
+    """Verify an offline installer without authorizing execution or changing update policy."""
+    info = _signed_manifest((folder / "update.json").read_bytes(),
+                            (folder / "update.sig").read_bytes(), public_key)
+    if (checkpoint["target"] != current or checkpoint["previous"] != info["version"]
+            or version(info["version"]) >= version(current)):
+        raise ValueError("Installer does not match the previous release")
+    path = folder / info["file"]
+    if path.is_symlink() or path.stat().st_size != info["size"] or digest(path) != info["sha256"]:
+        raise ValueError("Installer content mismatch")
+    return info["version"]
 
 
 def stage(stream, folder, raw, signature, public_key, current):

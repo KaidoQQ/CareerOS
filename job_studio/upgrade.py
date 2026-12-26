@@ -1,10 +1,12 @@
 """Offline Windows upgrade checkpoints for already initialized workspaces."""
 from contextlib import closing, contextmanager
 import json
+import os
 from pathlib import Path
 import shutil
 import sqlite3
 import tempfile
+import time
 from uuid import uuid4
 
 from filelock import FileLock
@@ -47,11 +49,34 @@ def prepare(data, current, target):
         core.write_config(data / "upgrade.json", dict(snapshot=folder.name, previous=current, target=target))
 
 
-def rollback(data):
+def recover_portable(data, folder, key_file):
+    """Restore a trusted encrypted snapshot without replacing the destination vault."""
+    started = time.monotonic()
+    if data.exists() or data.is_symlink():
+        raise FileExistsError("Recovery requires a new workspace")
+    if (key_file.is_symlink() or not key_file.is_file() or key_file.stat().st_size > 128
+            or key_file.resolve().is_relative_to(folder.resolve())
+            or (os.name != "nt" and key_file.stat().st_mode & 0o077)):
+        raise ValueError("Use a separate protected recovery key")
+    raw = key_file.read_text("ascii").strip()
+    if len(raw) != 64 or any(c not in "0123456789abcdefABCDEF" for c in raw):
+        raise ValueError("Invalid recovery key")
+    data.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=data.parent) as tmp:
+        source = Path(tmp) / "transfer"
+        created = backup.restore(folder, source, recovery_key=bytes.fromhex(raw))
+        missing = desktop_workspace.provision(data, source)
+    return dict(snapshot_created=created, restore_seconds=round(time.monotonic()-started, 3),
+                missing_cv=missing, hold=True)
+
+
+def rollback(data, *, signed_package=None):
     """Keep the entire newer workspace aside and put the verified copy on hold."""
     with FileLock(data.parent / "provision.lock", timeout=0), tempfile.TemporaryDirectory(dir=data.parent) as tmp:
         with inactive(data):
             checkpoint = json.loads((data / "upgrade.json").read_text("utf8"))
+            if signed_package is not None:
+                update_package.verify_rollback(*signed_package, checkpoint)
             root = data / "backups"
             folder = root / checkpoint["snapshot"]
             if folder.resolve().parent != root or not folder.name.startswith("snapshot-migration-"):

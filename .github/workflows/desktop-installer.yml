@@ -2,12 +2,31 @@ name: Desktop installer acceptance
 on:
   workflow_dispatch:
   push:
-    branches: [codex/e5-desktop, codex/e8-acceptance, codex/r3-r4-acceptance]
+    branches: [codex/e5-desktop, codex/e8-acceptance, codex/r3-r4-acceptance, codex/r5-r6-recovery]
     paths: ["desktop/**", "job_studio/**", "tests/desktop*", ".github/workflows/desktop-installer.yml"]
 permissions:
   contents: read
 jobs:
+  synthetic-backup:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - run: python -m pip install -r requirements.txt
+      - run: python -m tests.desktop_transfer create transfer
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-transfer
+          path: |
+            transfer/encrypted/snapshot.enc
+            transfer/failure.json
+          if-no-files-found: error
+          retention-days: 1
   install:
+    needs: synthetic-backup
     runs-on: windows-latest
     timeout-minutes: 35
     env:
@@ -36,6 +55,11 @@ jobs:
       - run: npm ci --prefix frontend
       - run: cargo build --locked --features desktop --manifest-path desktop/Cargo.toml
       - run: ./desktop/build_full.ps1 -BackendOnly
+      - uses: actions/download-artifact@v4
+        with:
+          name: synthetic-transfer
+          path: transfer
+      - run: python -m tests.desktop_transfer restore transfer desktop/out/runtime/runtime.exe
       - run: Copy-Item desktop/target/debug/careeros-preview.exe desktop/out/CareerOS.exe
       - run: ./desktop/acceptance.ps1
       - uses: actions/upload-artifact@v4
