@@ -40,3 +40,33 @@ Use a protected tag in the form `careeros-v0.1.0` on a commit already in main. M
 Before enabling signing, restrict the desktop-signing environment to approved release tags and reviewers. Configure WINDOWS_SIGNING_PFX_BASE64 and WINDOWS_SIGNING_PASSWORD as environment secrets for a compatible Windows signing certificate. Pin the certificate hash in the WINDOWS_CERT_SHA256 variable. For a hardware-backed signing service replace sign.ps1 with the provider's signing step. Separately provision UPDATE_SIGNING_KEY as an environment secret containing a base64-encoded raw Ed25519 private key. Commit only its base64 raw public key in desktop/update.pub after independent verification. Never provide either private key to PR jobs. Missing signing material blocks a draft.
 
 Automatic downloads and execution are disabled. Once the public key ships, `runtime/runtime.exe --verify-update PATH` checks a release directory containing the signed manifest, signature and installer. Verify Windows publisher identity separately. Close all windows and MCP clients before running the installer. Existing installations with upgrade support create a verified encrypted checkpoint before changing files. If recovery is needed, close all clients and run `runtime/runtime.exe --restore-upgrade` from a compatible build. Confirm explicitly. The current workspace is archived and the restored copy starts on hold. Review external CV paths and reconcile sends before releasing the hold. Keep the previous signed installer separately. This recovery command restores data only.
+## Verify the installer on a disposable Windows x64 VM
+
+Use a fresh snapshot with WebView2 and an ordinary local user. Keep the VM
+offline during this check. Do not use a personal profile. Copy the verified
+installer as `setup.exe` and `standard-user.ps1` into an otherwise empty
+directory. Open Windows PowerShell there and run the following command.
+
+```powershell
+powershell.exe -NoProfile -File .\standard-user.ps1 -CleanVM
+```
+
+The probe refuses administrator sessions, existing CareerOS workspaces and
+development commands on PATH (including Python Store aliases). It checks
+WebView2, installs under a Unicode directory with a space, starts the bundled
+runtime, initializes a synthetic workspace, runs an in-place reinstall,
+uninstalls and reinstalls, and checks the database digest. Require exit code 0.
+Launch CareerOS from Start, verify the dashboard and diagnostics, then close
+and reopen it. Revert the snapshot when finished.
+
+The installer workflow runs the same runtime checks on a second Windows
+runner with two disposable accounts and a restricted PATH. Hosted runners
+have preinstalled tools. They cannot establish that a stock Windows client
+will work without those tools. The packaged WebView2 checks run separately.
+
+## Offline integration tests
+
+Run `python -m unittest tests.test_desktop_google tests.test_desktop_ai` and
+`python -m tests.desktop_runtime` from the repository root. Gmail and AI use
+test doubles. MCP uses a real stdio client and a temporary workspace.
+Pass a packaged runtime path to the second command to test the frozen build.
