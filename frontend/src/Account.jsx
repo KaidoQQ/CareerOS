@@ -1,3 +1,4 @@
+import { tr } from "./locale";
 import { Brand } from "./ui";
 import React, { useEffect, useState } from "react";
 import { post, readOnly } from "./studio";
@@ -16,7 +17,7 @@ export default function Account({ children }) {
     if (!sessionStorage.studioToken) return;
     readOnly("account/me").then(setUser).catch(() => {
       sessionStorage.removeItem("studioToken");
-      setError("Сессия истекла или сервер недоступен.");
+      setError(tr("Сессия истекла или сервер недоступен."));
     }).finally(() => setBusy(false));
   }, []);
   async function login(event) {
@@ -42,11 +43,11 @@ export default function Account({ children }) {
     <div className="account-entry">
       <form className="panel" onSubmit={login}>
         <Brand />
-        <h1>Вход в рабочее пространство</h1>
-        <label>Имя пользователя<input name="name" required autoComplete="username" maxLength={40} /></label>
-        <label>Пароль<input type="password" name="password" required autoComplete="current-password" maxLength={256} /></label>
+        <h1>{tr("Вход в рабочее пространство")}</h1>
+        <label>{tr("Имя пользователя")}<input name="name" required autoComplete="username" maxLength={40} /></label>
+        <label>{tr("Пароль")}<input type="password" name="password" required autoComplete="current-password" maxLength={256} /></label>
         {error && <div role="alert">{error}</div>}
-        <button className="primary" disabled={busy}>{busy ? "Проверяем…" : "Войти"}</button>
+        <button className="primary" disabled={busy}>{busy ? tr("Проверяем…") : tr("Войти")}</button>
       </form>
     </div>
   );
@@ -56,16 +57,16 @@ export function Identity({ user }) {
   const [error, setError] = useState("");
   return <div className="actions">
     <strong>{user.name}</strong>
-    <span className="muted">{user.role === "viewer" ? "Просмотр" : "Редактор"}</span>
+    <span className="muted">{user.role === "viewer" ? tr("Просмотр") : tr("Редактор")}</span>
     <button onClick={async () => {
-      if (!confirm("Выйти из CareerOS? Несохранённые изменения будут потеряны.")) return;
+      if (!confirm(tr("Выйти из CareerOS? Несохранённые изменения будут потеряны."))) return;
       try {
         await post("account/logout");
         signOut();
       } catch {
-        setError("Сервер не подтвердил выход.");
+        setError(tr("Сервер не подтвердил выход."));
       }
-    }}>Выйти</button>
+    }}>{tr("Выйти")}</button>
     {error && <span role="alert">{error}</span>}
   </div>;
 }

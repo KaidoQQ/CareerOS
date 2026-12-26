@@ -1162,3 +1162,7 @@ input:focus,textarea:focus,select:focus { box-shadow: 0 0 0 3px #ff84381c,0 0 20
     animation: reveal-pane .22s ease-out;
   }
 }
+
+.brand-row { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px; }
+.locale-toggle { padding:5px 8px; min-height:32px; font-size:13px; color:var(--primary); }
+@media (max-width:660px) { .shell > aside .brand-row { grid-column:1 / -1; } }

@@ -36,6 +36,10 @@ def run():
         """)
         page.goto(url)
         check_fonts(page)
+        tour = page.locator("#film video")
+        expect(tour).to_have_attribute("preload", "none")
+        expect(tour.locator("track")).to_have_attribute("srclang", "en")
+        assert tour.evaluate("v => v.controls && !v.autoplay")
         assert page.evaluate("""() => {
             const logo = document.getElementById("brand");
             if (!logo.naturalWidth) return false;

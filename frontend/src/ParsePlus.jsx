@@ -1,3 +1,4 @@
+import { tr } from "./locale";
 import React, { useState } from "react";
 import { Button, Field } from "./ui";
 import { post } from "./studio";
@@ -13,8 +14,8 @@ export default function ParsePlus({ state, open, act, busy }) {
   return (
     <section className="section settings">
       <div className="panel">
-        <h2>Разобрать одну вакансию</h2>
-        <Field label="Ссылка на вакансию">
+        <h2>{tr("Разобрать одну вакансию")}</h2>
+        <Field label={tr("Ссылка на вакансию")}>
           <input
             type="url"
             aria-invalid={invalidLink || undefined}
@@ -24,9 +25,9 @@ export default function ParsePlus({ state, open, act, busy }) {
           />
         </Field>
         {invalidLink && (
-          <p id="parse-url-error" role="status">Введите полную ссылку, начинающуюся с https://</p>
+          <p id="parse-url-error" role="status">{tr("Введите полную ссылку, начинающуюся с https://")}</p>
         )}
-        <Field label="Название (необязательно)">
+        <Field label={tr("Название (необязательно)")}>
           <input value={title} onChange={(e) => setTitle(e.target.value)} />
         </Field>
         <div className="actions">
@@ -36,7 +37,7 @@ export default function ParsePlus({ state, open, act, busy }) {
             disabled={busy || p.running || !validLink}
             onClick={() => start(false)}
           >
-            Разобрать и подготовить письмо
+            {tr("Разобрать и подготовить письмо")}
           </Button>
           <Button
             icon="send"
@@ -45,21 +46,20 @@ export default function ParsePlus({ state, open, act, busy }) {
             }
             onClick={() => start(true)}
           >
-            Разобрать и начать отклик
+            {tr("Разобрать и начать отклик")}
           </Button>
         </div>
         <p className="muted">
-          Финальную отправку с расходом Connects подтверждаешь на Upwork
-          самостоятельно.
+          {tr("Финальную отправку с расходом Connects подтверждаешь на Upwork самостоятельно.")}
         </p>
       </div>
       <div className="panel">
-        <h2>Ход выполнения</h2>
-        <p>{p.message}</p>
+        <h2>{tr("Ход выполнения")}</h2>
+        <p>{tr(p.message)}</p>
         <pre>{p.events?.join("\n")}</pre>
         {p.job_id && (
           <Button onClick={() => open(p.job_id)}>
-            Открыть карточку вакансии ↗
+            {tr("Открыть карточку вакансии ↗")}
           </Button>
         )}
       </div>

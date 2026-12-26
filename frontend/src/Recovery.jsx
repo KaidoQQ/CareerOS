@@ -1,3 +1,4 @@
+import { tr } from "./locale";
 import React, { useEffect, useRef, useState } from "react";
 import { readOnly, useDisconnected } from "./studio";
 import { Button, statuses } from "./ui";
@@ -55,7 +56,7 @@ export function Recovery(props) {
   async function deposit() {
     if (
       !window.confirm(
-        "Передать фильтры и тексты черновиков в новую вкладку CareerOS? Вложения, ключи настроек и очередь не переносятся.",
+        tr("Передать фильтры и тексты черновиков в новую вкладку CareerOS? Вложения, ключи настроек и очередь не переносятся."),
       )
     )
       return;
@@ -66,17 +67,17 @@ export function Recovery(props) {
       const data = snapshot(props);
       if (new TextEncoder().encode(JSON.stringify(data)).length > 99000) {
         setMessage(
-          "Объём данных больше 99 000 байт. Скопируйте черновики вручную.",
+          tr("Объём данных больше 99 000 байт. Скопируйте черновики вручную."),
         );
         return;
       }
       await api.deposit(code, data);
       setMessage(
-        "Проверьте получение в новой вкладке. До проверки не закрывайте эту страницу.",
+        tr("Проверьте получение в новой вкладке. До проверки не закрывайте эту страницу."),
       );
     } catch {
       setMessage(
-        "Не удалось передать данные. Проверьте код и установку CareerOS. Для новой попытки получите новый код.",
+        tr("Не удалось передать данные. Проверьте код и установку CareerOS. Для новой попытки получите новый код."),
       );
     } finally {
       setCode("");
@@ -86,24 +87,22 @@ export function Recovery(props) {
   return (
     <>
       <Button onClick={() => dialog.current.showModal()}>
-        Перенести данные в новую вкладку
+        {tr("Перенести данные в новую вкладку")}
       </Button>
       <dialog
         className="panel recovery"
         ref={dialog}
         onCancel={(e) => e.preventDefault()}
       >
-        <h2>Нет соединения с CareerOS</h2>
+        <h2>{tr("Нет соединения с CareerOS")}</h2>
         <p>
-          Оставьте вкладку открытой. Запустите start_job_studio.bat. В новой
-          вкладке откройте «Система → Восстановить вкладку» и скопируйте код.
+          {tr("Оставьте вкладку открытой. Запустите start_job_studio.bat. В новой вкладке откройте «Система → Восстановить вкладку» и скопируйте код.")}
         </p>
         <p>
-          Запросы остановлены. Результат прерванной отправки неизвестен.
-          Проверьте историю перед повтором.
+          {tr("Запросы остановлены. Результат прерванной отправки неизвестен. Проверьте историю перед повтором.")}
         </p>
         <label>
-          Код из новой вкладки
+          {tr("Код из новой вкладки")}
           <input
             autoComplete="off"
             disabled={busy}
@@ -116,11 +115,11 @@ export function Recovery(props) {
           disabled={busy || !code.trim()}
           onClick={deposit}
         >
-          Передать черновики
+          {tr("Передать черновики")}
         </Button>
         <p role="status">{message}</p>
         <Button onClick={() => dialog.current.close()}>
-          Просмотреть старую вкладку
+          {tr("Просмотреть старую вкладку")}
         </Button>
       </dialog>
     </>
@@ -253,7 +252,7 @@ export function Authorize({ pages, restore }) {
       setTicket({ id, code, until: start + seconds * 1000 });
     } catch {
       setMessage(
-        "Не удалось получить код. Откройте CareerOS через файл запуска.",
+        tr("Не удалось получить код. Откройте CareerOS через файл запуска."),
       );
     } finally {
       setBusy(false);
@@ -271,7 +270,7 @@ export function Authorize({ pages, restore }) {
     const timer = setInterval(() => {
       const seconds = Math.ceil((ticket.until - Date.now()) / 1000);
       if (seconds <= 0)
-        stop("Срок действия кода истёк. Получение не подтверждено.");
+        stop(tr("Срок действия кода истёк. Получение не подтверждено."));
       else setLeft(seconds);
     }, 500);
     async function poll() {
@@ -292,7 +291,7 @@ export function Authorize({ pages, restore }) {
         setMessage("");
       } catch {
         if (!ctl.signal.aborted)
-          stop("Получение не подтверждено. Запросите новый код.");
+          stop(tr("Получение не подтверждено. Запросите новый код."));
       }
     }
     next = setTimeout(poll, 1200);
@@ -312,7 +311,7 @@ export function Authorize({ pages, restore }) {
   async function apply() {
     if (
       !window.confirm(
-        "Проверить историю и заменить локальные фильтры и черновики выбранного профиля? Данные не будут отправлены работодателям.",
+        tr("Проверить историю и заменить локальные фильтры и черновики выбранного профиля? Данные не будут отправлены работодателям."),
       )
     )
       return;
@@ -326,7 +325,7 @@ export function Authorize({ pages, restore }) {
       if (mounted.current) restore(value);
     } catch {
       setMessage(
-        "Не удалось проверить профиль, записи или историю. Оставьте прежнюю вкладку открытой.",
+        tr("Не удалось проверить профиль, записи или историю. Оставьте прежнюю вкладку открытой."),
       );
     } finally {
       setBusy(false);
@@ -335,28 +334,27 @@ export function Authorize({ pages, restore }) {
   if (offline) return null;
   return (
     <section className="panel narrow">
-      <h2>Перенос из прежней вкладки</h2>
+      <h2>{tr("Перенос из прежней вкладки")}</h2>
       <p>
-        Скопируйте одноразовый код в прежнюю вкладку CareerOS и подтвердите
-        передачу там. Не сообщайте код другим людям.
+        {tr("Скопируйте одноразовый код в прежнюю вкладку CareerOS и подтвердите передачу там. Не сообщайте код другим людям.")}
       </p>
       {received ? (
         <>
           <p>
-            Данные получены. Перед восстановлением проверьте профиль №
+            {tr("Данные получены. Перед восстановлением проверьте профиль №")}
             {Number.isSafeInteger(received.owner) ? received.owner : "—"}.
           </p>
           <Button disabled={busy} onClick={apply}>
-            Проверить и восстановить
+            {tr("Проверить и восстановить")}
           </Button>
           <Button disabled={busy} onClick={() => setReceived(null)}>
-            Отменить
+            {tr("Отменить")}
           </Button>
         </>
       ) : ticket ? (
         <>
           <label>
-            Одноразовый код · {left} с
+            {tr("Одноразовый код ·")} {left} {tr("с")}
             <textarea
               readOnly
               rows={5}
@@ -368,19 +366,19 @@ export function Authorize({ pages, restore }) {
             onClick={async () => {
               try {
                 await navigator.clipboard.writeText(ticket.code);
-                setMessage("Код скопирован.");
+                setMessage(tr("Код скопирован."));
               } catch {
-                setMessage("Выделите и скопируйте код вручную.");
+                setMessage(tr("Выделите и скопируйте код вручную."));
               }
             }}
           >
-            Скопировать код
+            {tr("Скопировать код")}
           </Button>
-          <Button onClick={() => setTicket(null)}>Прекратить ожидание</Button>
+          <Button onClick={() => setTicket(null)}>{tr("Прекратить ожидание")}</Button>
         </>
       ) : (
         <Button className="primary" disabled={busy} onClick={issue}>
-          Получить код
+          {tr("Получить код")}
         </Button>
       )}
       <p role="status">{message}</p>

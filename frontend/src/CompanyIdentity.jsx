@@ -1,3 +1,4 @@
+import { tr } from "./locale";
 import React, { useEffect, useState } from "react";
 import { post } from "./studio";
 import { Button, Field } from "./ui";
@@ -28,7 +29,7 @@ export default function CompanyIdentity({owner,data,update}) {
     return ()=>{clearTimeout(timer);ctl.abort();};
   },[query,owner,data]);
   async function change(operation,item,title) {
-    if (!window.confirm(title+"? Изменится общий каталог всех профилей. История сохранится.")) return;
+    if (!window.confirm(title+tr("? Изменится общий каталог всех профилей. История сохранится."))) return;
     setBusy(true);setError("");
     try {
       await post("outreach/identity",{owner,id:data.id,operation,confirmed:true,...item});
@@ -37,22 +38,22 @@ export default function CompanyIdentity({owner,data,update}) {
     finally {setBusy(false);}
   }
   return <details onToggle={e=>setExpanded(e.currentTarget.open)}>
-    <summary>Объединить или разделить компании · #{data.id}</summary>
-    <p>Основной останется карточка «{data.name}». Контакты и черновики второй компании доступны после отмены объединения.</p>
-    <Field label="Найди вторую компанию"><input value={query} onChange={e=>setQuery(e.target.value)} /></Field>
+    <summary>{tr("Объединить или разделить компании · #")}{data.id}</summary>
+    <p>{tr("Основной останется карточка «")}{data.name}{tr("». Контакты и черновики второй компании доступны после отмены объединения.")}</p>
+    <Field label={tr("Найди вторую компанию")}><input value={query} onChange={e=>setQuery(e.target.value)} /></Field>
     {items.map(c=><Button key={c.id} disabled={busy} onClick={()=>change("merge",{other:c.id,name:c.name},
-      "Объединить "+c.name+" с "+data.name)}>Объединить с {c.name} #{c.id} · {c.website}</Button>)}
+      tr("Объединить") + " "+c.name+" " + tr("с") + " "+data.name)}>{tr("Объединить с")} {c.name} #{c.id} · {c.website}</Button>)}
     {data.aliases.map(c=><Button key={c.id} disabled={busy} onClick={()=>change("unmerge",{other:c.id,name:c.name},
-      "Отменить объединение с "+c.name)}>Отделить {c.name} #{c.id}</Button>)}
-    <p>Выделить вакансию в отдельную компанию. История останется в исходной карточке.</p>
+      tr("Отменить объединение с") + " "+c.name)}>{tr("Отделить")} {c.name} #{c.id}</Button>)}
+    <p>{tr("Выделить вакансию в отдельную компанию. История останется в исходной карточке.")}</p>
     {sources.slice(0,10).map(j=><Button key={j.id} disabled={busy} onClick={()=>{
-      const name=window.prompt("Название новой компании",data.name);
-      if(name) change("split",{name,job:j.id},"Перенести "+j.title+" в отдельную карточку «"+name+"»");
+      const name=window.prompt(tr("Название новой компании"),data.name);
+      if(name) change("split",{name,job:j.id},tr("Перенести") + " "+j.title+" " + tr("в отдельную карточку «")+name+"»");
     }}>{j.title} · {j.source} · {j.id.slice(0,8)}</Button>)}
-    {offset>0 && <Button onClick={()=>setOffset(offset-10)}>Назад</Button>}
-    {sources.length>10 && <Button onClick={()=>setOffset(offset+10)}>Ещё вакансии</Button>}
+    {offset>0 && <Button onClick={()=>setOffset(offset-10)}>{tr("Назад")}</Button>}
+    {sources.length>10 && <Button onClick={()=>setOffset(offset+10)}>{tr("Ещё вакансии")}</Button>}
     {data.splits.map(s=><Button key={s.job_id} disabled={busy} onClick={()=>change("restore",{job:s.job_id},
-      "Вернуть вакансию и присоединить карточку "+s.name)}>Вернуть из {s.name} #{s.id}</Button>)}
+      tr("Вернуть вакансию и присоединить карточку") + " "+s.name)}>{tr("Вернуть из")} {s.name} #{s.id}</Button>)}
     {error && <p role="alert">{error}</p>}
   </details>;
 }

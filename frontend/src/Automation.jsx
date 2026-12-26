@@ -1,21 +1,22 @@
+import { tr, dateLocale } from "./locale";
 import { useTransferField } from "./Recovery";
 import React, { useEffect, useState } from "react";
 import { Button, Field } from "./ui";
 import { post } from "./studio";
 
 const outcomes = {
-  running: "Выполняется",
-  done: "Завершён",
-  partial: "Частично завершён",
-  stopped: "Остановлен",
-  failed: "Ошибка",
-  interrupted: "Прерван",
-  missed: "Пропущен",
+  get running() { return tr("Выполняется"); },
+  get done() { return tr("Завершён"); },
+  get partial() { return tr("Частично завершён"); },
+  get stopped() { return tr("Остановлен"); },
+  get failed() { return tr("Ошибка"); },
+  get interrupted() { return tr("Прерван"); },
+  get missed() { return tr("Пропущен"); },
 };
 const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 function date(seconds, zone = localZone) {
   if (!seconds) return "—";
-  return new Date(seconds * 1000).toLocaleString("ru-RU", {
+  return new Date(seconds * 1000).toLocaleString(dateLocale(), {
     timeZone: zone,
     dateStyle: "short",
     timeStyle: "short",
@@ -39,12 +40,12 @@ function useOperation(path, owner) {
     } catch (e) {
       setError(
         e.status === 404
-          ? "Функция пока недоступна на этом сервере. Обновите CareerOS."
+          ? tr("Функция пока недоступна на этом сервере. Обновите CareerOS.")
           : e.status === 403
-            ? "Сессия истекла. Восстановите доступ."
+            ? tr("Сессия истекла. Восстановите доступ.")
             : e.status
               ? e.message
-              : "Нет ответа сервера. Проверьте состояние перед повтором.",
+              : tr("Нет ответа сервера. Проверьте состояние перед повтором."),
       );
     } finally {
       setBusy(false);
@@ -74,8 +75,8 @@ export function Schedule({ owner }) {
     if (
       !window.confirm(
         enable
-          ? "Запускать поиск по этому расписанию без отправки откликов?"
-          : "Отключить автоматический поиск?",
+          ? tr("Запускать поиск по этому расписанию без отправки откликов?")
+          : tr("Отключить автоматический поиск?"),
       )
     )
       return;
@@ -85,20 +86,19 @@ export function Schedule({ owner }) {
     <section className="automation">
       <div className="panel">
         <div className="split">
-          <h2>Автоматический поиск</h2>
+          <h2>{tr("Автоматический поиск")}</h2>
           <Button
             disabled={busy}
             onClick={status ? refresh : () => run("status", {}, load)}
           >
-            Обновить
+            {tr("Обновить")}
           </Button>
         </div>
         <p>
-          Поиск работает при запущенном сервере. Письма и отклики не
-          отправляются.
+          {tr("Поиск работает при запущенном сервере. Письма и отклики не отправляются.")}
         </p>
         {error && <p role="alert">{error}</p>}
-        {busy && <p role="status">Обновляем расписание…</p>}
+        {busy && <p role="status">{tr("Обновляем расписание…")}</p>}
         {status && (
           <>
             <strong
@@ -107,20 +107,20 @@ export function Schedule({ owner }) {
               }
             >
               {status.hold
-                ? "Поиск приостановлен после восстановления"
+                ? tr("Поиск приостановлен после восстановления")
                 : status.enabled
-                  ? "Расписание включено"
-                  : "Расписание отключено"}
+                  ? tr("Расписание включено")
+                  : tr("Расписание отключено")}
             </strong>
             <div className="row">
-              <Field label="Время запуска">
+              <Field label={tr("Время запуска")}>
                 <input
                   type="time"
                   value={form.at}
                   onChange={(e) => setForm({ ...form, at: e.target.value })}
                 />
               </Field>
-              <Field label="Часовой пояс">
+              <Field label={tr("Часовой пояс")}>
                 <input
                   list="zones"
                   value={form.zone}
@@ -135,8 +135,8 @@ export function Schedule({ owner }) {
                 ),
               )}
             </datalist>
-            <div className="actions" role="group" aria-label="Дни недели">
-              {["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"].map((day, i) => {
+            <div className="actions" role="group" aria-label={tr("Дни недели")}>
+              {[tr("Пн"), tr("Вт"), tr("Ср"), tr("Чт"), tr("Пт"), tr("Сб"), tr("Вс")].map((day, i) => {
                 const checked = form.days.includes(i + 1);
                 return (
                   <Button
@@ -167,12 +167,12 @@ export function Schedule({ owner }) {
                 onClick={() => save("set")}
               >
                 {status.enabled
-                  ? "Сохранить расписание"
-                  : "Включить расписание"}
+                  ? tr("Сохранить расписание")
+                  : tr("Включить расписание")}
               </Button>
               {status.enabled && (
                 <Button disabled={busy} onClick={() => save("disable")}>
-                  Отключить
+                  {tr("Отключить")}
                 </Button>
               )}
             </div>
@@ -182,21 +182,21 @@ export function Schedule({ owner }) {
       {status && (
         <div className="metrics">
           <div className="panel">
-            Следующий запуск
+            {tr("Следующий запуск")}
             <h3>
-              {status.hold ? "Приостановлен" : date(status.due, status.zone)}
+              {status.hold ? tr("Приостановлен") : date(status.due, status.zone)}
             </h3>
             <small>{status.zone}</small>
           </div>
           <div className="panel">
-            Предыдущий запуск<h3>{date(status.last_slot, status.zone)}</h3>
+            {tr("Предыдущий запуск")}<h3>{date(status.last_slot, status.zone)}</h3>
             <small>{status.zone}</small>
           </div>
           <div className="panel">
-            Последний результат
-            <h3>{outcomes[status.outcome] || "Запусков пока нет"}</h3>
+            {tr("Последний результат")}
+            <h3>{outcomes[status.outcome] || tr("Запусков пока нет")}</h3>
             {status.added != null && (
-              <small>Новых вакансий · {status.added}</small>
+              <small>{tr("Новых вакансий ·")} {status.added}</small>
             )}
           </div>
         </div>
@@ -224,7 +224,7 @@ function Pager({ data, offset, go, busy }) {
         disabled={busy || !offset}
         onClick={() => go(Math.max(0, offset - 25))}
       >
-        Назад
+        {tr("Назад")}
       </Button>
       <small>
         {offset + 1}–{offset + data.items.length}
@@ -233,7 +233,7 @@ function Pager({ data, offset, go, busy }) {
         disabled={busy || data.next_offset == null}
         onClick={() => go(data.next_offset)}
       >
-        Дальше
+        {tr("Дальше")}
       </Button>
     </div>
   );
@@ -266,7 +266,7 @@ export function Imports({ owner, initial }) {
     if (
       live &&
       !window.confirm(
-        "Запросить страницу вакансий у Arbeitnow? Фильтры применяются локально.",
+        tr("Запросить страницу вакансий у Arbeitnow? Фильтры применяются локально."),
       )
     )
       return;
@@ -290,29 +290,29 @@ export function Imports({ owner, initial }) {
   function commit() {
     if (
       !window.confirm(
-        "Импортировать все компании из предпросмотра (" +
+        tr("Импортировать все компании из предпросмотра (") +
           preview.total +
-          "), включая другие страницы и скрытые фильтром строки?",
+          tr("), включая другие страницы и скрытые фильтром строки?"),
       )
     )
       return;
     run("commit", { preview: preview.preview, confirmed: true }, (data) => {
       clear();
-      setMessage("Импорт №" + data.batch + " · добавлено " + data.added);
+      setMessage(tr("Импорт №") + data.batch + " " + tr("· добавлено") + " " + data.added);
       batches();
     });
   }
   function undo(batch) {
     if (
       !window.confirm(
-        "Отменить импорт №" +
+        tr("Отменить импорт №") +
           batch +
-          "? Неиспользуемые компании будут удалены. История работы и проверенные контакты сохранятся.",
+          tr("? Неиспользуемые компании будут удалены. История работы и проверенные контакты сохранятся."),
       )
     )
       return;
     run("undo", { batch, confirmed: true }, (data) => {
-      setMessage("Импорт отменён. Удалено компаний · " + data.removed);
+      setMessage(tr("Импорт отменён. Удалено компаний ·") + " " + data.removed);
       batches();
     });
   }
@@ -325,9 +325,9 @@ export function Imports({ owner, initial }) {
   return (
     <section className="automation">
       <div className="panel">
-        <h2>Импорт компаний</h2>
+        <h2>{tr("Импорт компаний")}</h2>
         <fieldset disabled={busy} onChange={clear}>
-          <Field label="Источник импорта">
+          <Field label={tr("Источник импорта")}>
             <select
               value={source}
               onChange={(e) => {
@@ -346,7 +346,7 @@ export function Imports({ owner, initial }) {
           {live ? (
             <>
               <div className="row">
-                <Field label="Страница Arbeitnow">
+                <Field label={tr("Страница Arbeitnow")}>
                   <input
                     type="number"
                     min="1"
@@ -355,7 +355,7 @@ export function Imports({ owner, initial }) {
                     onChange={(e) => setFeed({ ...feed, page: e.target.value })}
                   />
                 </Field>
-                <Field label="Фильтр по должности">
+                <Field label={tr("Фильтр по должности")}>
                   <input
                     maxLength={120}
                     value={feed.query}
@@ -373,12 +373,12 @@ export function Imports({ owner, initial }) {
                     setFeed({ ...feed, remote: e.target.checked })
                   }
                 />
-                Только удалённые вакансии
+                {tr("Только удалённые вакансии")}
               </label>
             </>
           ) : (
             <>
-              <Field label="Файл UTF-8 до 64 КиБ">
+              <Field label={tr("Файл UTF-8 до 64 КиБ")}>
                 <input
                   type="file"
                   key={source}
@@ -389,7 +389,7 @@ export function Imports({ owner, initial }) {
                     setFileInput(true);
                     setText("");
                     if (file.size > 65536) {
-                      window.alert("Файл больше 64 КиБ");
+                      window.alert(tr("Файл больше 64 КиБ"));
                       return;
                     }
                     try {
@@ -399,12 +399,12 @@ export function Imports({ owner, initial }) {
                         ),
                       );
                     } catch {
-                      setMessage("Проверьте кодировку файла UTF-8.");
+                      setMessage(tr("Проверьте кодировку файла UTF-8."));
                     }
                   }}
                 />
               </Field>
-              <Field label="Данные компаний">
+              <Field label={tr("Данные компаний")}>
                 <textarea
                   rows={5}
                   value={text}
@@ -427,24 +427,24 @@ export function Imports({ owner, initial }) {
             }
             onClick={prepare}
           >
-            Предпросмотр
+            {tr("Предпросмотр")}
           </Button>
         </fieldset>
         {error && <p role="alert">{error}</p>}
-        <p role="status">{busy ? "Загрузка…" : message}</p>
+        <p role="status">{busy ? tr("Загрузка…") : message}</p>
       </div>
       {preview && (
         <div className="panel">
-          <h3>Предпросмотр · {preview.total}</h3>
+          <h3>{tr("Предпросмотр ·")} {preview.total}</h3>
           {!!preview.total && (
-            <Field label="Фильтр на этой странице">
+            <Field label={tr("Фильтр на этой странице")}>
               <input
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
               />
             </Field>
           )}
-          {!rows.length && <p>Компаний не найдено</p>}
+          {!rows.length && <p>{tr("Компаний не найдено")}</p>}
           {rows.map((row, i) => (
             <div className="import-row" key={i}>
               <b>{row.name}</b>
@@ -455,11 +455,11 @@ export function Imports({ owner, initial }) {
           <hr />
           <div className="actions">
             <Button disabled={busy} onClick={clear}>
-              Отменить
+              {tr("Отменить")}
             </Button>
             {preview.preview && (
               <Button disabled={busy} className="primary" onClick={commit}>
-                Импортировать все ({preview.total})
+                {tr("Импортировать все (")}{preview.total})
               </Button>
             )}
           </div>
@@ -467,12 +467,12 @@ export function Imports({ owner, initial }) {
       )}
       <div className="panel">
         <div className="split">
-          <h3>История импорта</h3>
+          <h3>{tr("История импорта")}</h3>
           <Button disabled={busy} onClick={() => batches()}>
-            Обновить
+            {tr("Обновить")}
           </Button>
         </div>
-        {history && !history.items.length && <p>Импортов пока нет</p>}
+        {history && !history.items.length && <p>{tr("Импортов пока нет")}</p>}
         {history?.items.map((row) => (
           <div key={row.id} className="import-row">
             <span>
@@ -480,7 +480,7 @@ export function Imports({ owner, initial }) {
               <small>{date(row.created)}</small>
             </span>
             <Button disabled={busy} onClick={() => undo(row.id)}>
-              Отменить импорт
+              {tr("Отменить импорт")}
             </Button>
           </div>
         ))}

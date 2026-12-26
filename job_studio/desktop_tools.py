@@ -35,7 +35,7 @@ def checks():
     ]}
 
 
-def pick_pdf():
+def pick_pdf(language=None):
     if not _picker.acquire(blocking=False):
         raise ValueError("Окно выбора уже открыто")
     try:
@@ -44,7 +44,8 @@ def pick_pdf():
         try:
             root.withdraw()
             root.attributes("-topmost", True)
-            name = filedialog.askopenfilename(parent=root, title="Выберите резюме", filetypes=[("PDF", "*.pdf")])
+            title = "Choose your CV" if language == "en" else "Выберите резюме"
+            name = filedialog.askopenfilename(parent=root, title=title, filetypes=[("PDF", "*.pdf")])
         finally:
             root.destroy()
         if not name:

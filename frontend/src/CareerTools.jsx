@@ -1,3 +1,4 @@
+import { tr } from "./locale";
 import { PdfPicker } from "./Desktop";
 import React, { useState } from "react";
 import { Button, Field, workplace, statuses } from "./ui";
@@ -28,8 +29,8 @@ export function Discovery({ state, workspace, open, openCv }) {
     <section className="discovery">
       <input
         type="search"
-        aria-label="Поиск по вакансиям"
-        placeholder="⌕  Компания, должность, источник…"
+        aria-label={tr("Поиск по вакансиям")}
+        placeholder={tr("⌕  Компания, должность, источник…")}
         value={filters.query}
         onChange={(e) => filter({ query: e.target.value })}
       />
@@ -41,11 +42,11 @@ export function Discovery({ state, workspace, open, openCv }) {
               filter({ scope: filters.scope === "matches" ? "all" : "matches" })
             }
           >
-            По профилю {filters.scope === "matches" && "×"}
+            {tr("По профилю")} {filters.scope === "matches" && "×"}
           </Button>
           {[
-            ["days", "7", "За неделю"],
-            ["status", "new", "Новые"],
+            ["days", "7", tr("За неделю")],
+            ["status", "new", tr("Новые")],
           ].map(([key, value, label]) => (
             <Button
               key={key}
@@ -59,17 +60,17 @@ export function Discovery({ state, workspace, open, openCv }) {
         {job && (
           <div className="split discovery-nav">
             <Button disabled={!position && !offset} onClick={() => move(-1)}>
-              ← Назад
+              {tr("← Назад")}
             </Button>
             <small>
-              {offset + position + 1} из {list.total}
+              {offset + position + 1} {tr("из")} {list.total}
             </small>
-            <Button onClick={() => open(job.id)}>Открыть вакансию ↗</Button>
+            <Button onClick={() => open(job.id)}>{tr("Открыть вакансию ↗")}</Button>
           </div>
         )}
       </div>
       {!job ? (
-        <p>{list ? "Вакансий по этим фильтрам нет." : "Загрузка…"}</p>
+        <p>{list ? tr("Вакансий по этим фильтрам нет.") : tr("Загрузка…")}</p>
       ) : (
         <article className="panel">
           <Prescore
@@ -97,8 +98,8 @@ export function Discovery({ state, workspace, open, openCv }) {
                   <span>{job.source}</span>
                 </div>
                 <hr />
-                <h3>Как вакансия соответствует профилю</h3>
-                {pending && <p>Оцениваю совпадение…</p>}
+                <h3>{tr("Как вакансия соответствует профилю")}</h3>
+                {pending && <p>{tr("Оцениваю совпадение…")}</p>}
                 {error && <p role="alert">{error}</p>}
                 {result && Object.entries(result.signals).map(([key, signal]) => {
                   const caution = signal.unknown || signal.score < 3;
@@ -106,7 +107,7 @@ export function Discovery({ state, workspace, open, openCv }) {
                     <details key={key} className={caution ? "warning" : "green"}>
                       <summary>
                         {caution ? "! " : "✓ "}{signalLabels[key] || key}
-                        {" · "}{signal.unknown ? "мало данных" : signal.score + " из 5"}
+                        {" · "}{signal.unknown ? tr("мало данных") : signal.score + " " + tr("из 5")}
                       </summary>
                       <p>{signal.evidence}</p>
                     </details>
@@ -121,13 +122,13 @@ export function Discovery({ state, workspace, open, openCv }) {
                     }
                     onClick={() => move(1)}
                   >
-                    Пропустить
+                    {tr("Пропустить")}
                   </Button>
                   <Button disabled={pending} onClick={refresh}>
-                    Переоценить
+                    {tr("Переоценить")}
                   </Button>
                   <Button className="primary" onClick={() => openCv(job.id)}>
-                    Подготовить CV
+                    {tr("Подготовить CV")}
                   </Button>
                 </div>
               </>
@@ -142,38 +143,38 @@ export function Discovery({ state, workspace, open, openCv }) {
 export function Guide({ job, openCv, open }) {
   const [query, setQuery] = useState("");
   const actions = [
-    ["Редактировать резюме", () => openCv(job?.id || "")],
+    [tr("Редактировать резюме"), () => openCv(job?.id || "")],
     [
-      "Проверить совпадение с вакансией",
+      tr("Проверить совпадение с вакансией"),
       () => (job ? open(job.id) : (location.hash = "discovery")),
     ],
-    ["Посмотреть отклики", () => (location.hash = "pipeline")],
-    ["Изучить компании", () => (location.hash = "outreach/companies")],
+    [tr("Посмотреть отклики"), () => (location.hash = "pipeline")],
+    [tr("Изучить компании"), () => (location.hash = "outreach/companies")],
   ].filter(([label]) =>
     label.toLowerCase().includes(query.trim().toLowerCase()),
   );
   return (
     <section className="panel narrow">
       <h3 className="orange">✦ CareerOS Assistant</h3>
-      <small>Навигатор по рабочему пространству</small>
-      <div className="field">{job ? job.title : "С чего начать поиск?"}</div>
+      <small>{tr("Навигатор по рабочему пространству")}</small>
+      <div className="field">{job ? job.title : tr("С чего начать поиск?")}</div>
       <p>
         {job
           ? [job.company, workplace(job)].filter(Boolean).join(" · ")
-          : "Выберите вакансию в подборке, чтобы проверить требования и подготовить резюме."}
+          : tr("Выберите вакансию в подборке, чтобы проверить требования и подготовить резюме.")}
       </p>
       <hr />
-      <small>Доступные действия</small>
+      <small>{tr("Доступные действия")}</small>
       {actions.map(([label, run]) => (
         <Button className="field" key={label} onClick={run}>
           {label} ↗
         </Button>
       ))}
-      {!actions.length && <p>Нет подходящих действий.</p>}
+      {!actions.length && <p>{tr("Нет подходящих действий.")}</p>}
       <input
         className="field"
-        aria-label="Найти действие"
-        placeholder="Найти действие…"
+        aria-label={tr("Найти действие")}
+        placeholder={tr("Найти действие…")}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
@@ -200,11 +201,11 @@ export function Setup({ action, busy }) {
     size: 30,
   });
   const titles = [
-    "Новый профиль",
-    "Какую работу вы ищете?",
-    "Ваш опыт",
-    "Настройки подборки",
-    "Проверьте профиль",
+    tr("Новый профиль"),
+    tr("Какую работу вы ищете?"),
+    tr("Ваш опыт"),
+    tr("Настройки подборки"),
+    tr("Проверьте профиль"),
   ];
   function field(key, label, props = {}) {
     return (
@@ -218,7 +219,7 @@ export function Setup({ action, busy }) {
       </Field>
     );
   }
-  const modes = { remote: "Удалённо", hybrid: "Гибрид", office: "В офисе" };
+  const modes = { remote: tr("Удалённо"), hybrid: tr("Гибрид"), office: tr("В офисе") };
   async function submit(e) {
     e.preventDefault();
     if (step < 4) return setStep(step + 1);
@@ -234,8 +235,8 @@ export function Setup({ action, busy }) {
   return (
     <form className="panel narrow" onSubmit={submit}>
       <div className="split">
-        <small>ПЕРВЫЕ ШАГИ</small>
-        <small>Шаг {step + 1} из 5</small>
+        <small>{tr("ПЕРВЫЕ ШАГИ")}</small>
+        <small>{tr("Шаг")} {step + 1} {tr("из 5")}</small>
       </div>
       <div className="meter">
         <i style={{ width: (step + 1) * 20 + "%" }} />
@@ -243,15 +244,15 @@ export function Setup({ action, busy }) {
       <h2>{titles[step]}</h2>
       <div key={step}>
         {step === 0 &&
-          field("name", "Название профиля", {
+          field("name", tr("Название профиля"), {
             required: true,
             pattern: ".*\\S.*",
           })}
         {step === 1 && (
           <>
-            <p>Настроим подборку с учётом ваших целей.</p>
-            {field("prescore_roles", "Желаемая должность", { required: true })}
-            <small>Предпочитаемый формат</small>
+            <p>{tr("Настроим подборку с учётом ваших целей.")}</p>
+            {field("prescore_roles", tr("Желаемая должность"), { required: true })}
+            <small>{tr("Предпочитаемый формат")}</small>
             <div className="actions">
               {Object.entries(modes).map(([key, label]) => (
                 <Button
@@ -264,14 +265,14 @@ export function Setup({ action, busy }) {
                 </Button>
               ))}
             </div>
-            {form.office && field("office_cities", "Города для офиса")}
+            {form.office && field("office_cities", tr("Города для офиса"))}
             {form.hybrid &&
-              field("hybrid_cities", "Города для гибридной работы")}
+              field("hybrid_cities", tr("Города для гибридной работы"))}
           </>
         )}
         {step === 2 && (
           <>
-            <Field label="Подтверждённый опыт">
+            <Field label={tr("Подтверждённый опыт")}>
               <textarea
                 className="field"
                 rows={5}
@@ -279,26 +280,26 @@ export function Setup({ action, busy }) {
                 onChange={(e) => set({ ...form, profile: e.target.value })}
               />
             </Field>
-            {field("cv_path", "Путь к PDF-резюме на компьютере")}
+            {field("cv_path", tr("Путь к PDF-резюме на компьютере"))}
             <PdfPicker onChoose={path => set(prev => ({ ...prev, cv_path: path }))} />
           </>
         )}
         {step === 3 && (
           <>
-            {field("keywords", "Ключевые слова в заголовке через запятую")}
-            {field("size", "Вакансий в подборке", {
+            {field("keywords", tr("Ключевые слова в заголовке через запятую"))}
+            {field("size", tr("Вакансий в подборке"), {
               type: "number",
               min: 1,
               max: 100,
               required: true,
             })}
-            {field("days", "Свежесть в днях", {
+            {field("days", tr("Свежесть в днях"), {
               type: "number",
               min: 1,
               max: 90,
               required: true,
             })}
-            {field("prescore_annual_pln", "Минимум PLN в год", {
+            {field("prescore_annual_pln", tr("Минимум PLN в год"), {
               type: "number",
               min: 0,
             })}
@@ -308,7 +309,7 @@ export function Setup({ action, busy }) {
                 checked={form.unknown}
                 onChange={(e) => set({ ...form, unknown: e.target.checked })}
               />
-              Включать вакансии без данных о формате или городе
+              {tr("Включать вакансии без данных о формате или городе")}
             </label>
           </>
         )}
@@ -321,21 +322,21 @@ export function Setup({ action, busy }) {
               .map((key) => modes[key])
               .join(" · ")}
             <br />
-            Вакансий в подборке — {form.size}, за последние {form.days} дн.
+            {tr("Вакансий в подборке —")} {form.size}{tr(", за последние")} {form.days} {tr("дн.")}
           </p>
         )}
       </div>
       <div className="actions">
         {step > 0 && (
           <Button disabled={busy} onClick={() => setStep(step - 1)}>
-            Назад
+            {tr("Назад")}
           </Button>
         )}
         <button
           className="primary"
           disabled={busy || !Object.keys(modes).some((key) => form[key])}
         >
-          {step === 4 ? "Создать профиль" : "Продолжить →"}
+          {step === 4 ? tr("Создать профиль") : tr("Продолжить →")}
         </button>
       </div>
     </form>

@@ -1,3 +1,4 @@
+import { tr } from "./locale";
 import { useTransferField } from "./Recovery";
 import React, { useEffect, useRef, useState } from "react";
 import { post } from "./studio";
@@ -19,7 +20,7 @@ export default function ResumeEditor({ owner, jobId, title, close, initial }) {
         if (initial?.id===jobId && initial.revision===result.revision) setText(initial.text);
         else {
           setText(result.text);
-          if(initial?.id===jobId) setMessage("Версия CV изменилась. Сверьте текст с прежней вкладкой.");
+          if(initial?.id===jobId) setMessage(tr("Версия CV изменилась. Сверьте текст с прежней вкладкой."));
         } }
     }).catch(err => { if (active) setMessage(err.message); })
       .finally(() => { if (active) setBusy(false); });
@@ -27,7 +28,7 @@ export default function ResumeEditor({ owner, jobId, title, close, initial }) {
   }, [owner, jobId]);
 
   function leave() {
-    if (!busy && (!cv || text === cv.text || window.confirm("Закрыть без сохранения изменений CV?"))) close();
+    if (!busy && (!cv || text === cv.text || window.confirm(tr("Закрыть без сохранения изменений CV?")))) close();
   }
   async function run(task) {
     setBusy(true);
@@ -38,7 +39,7 @@ export default function ResumeEditor({ owner, jobId, title, close, initial }) {
     const saved = await post("cv/save", { ...target, revision: cv.revision, text });
     setCv({ ...saved, text: text.trim() });
     setText(text.trim());
-    setMessage("CV сохранено");
+    setMessage(tr("CV сохранено"));
   }
   async function download(pdf = false) {
     const file = await post(pdf ? "cv/pdf" : "cv/export", { ...target, download: true, revision: cv.revision });
@@ -51,20 +52,20 @@ export default function ResumeEditor({ owner, jobId, title, close, initial }) {
   }
   return <dialog ref={dialog} className="panel resume-editor" aria-labelledby="cv-title"
     onCancel={e => { e.preventDefault(); leave(); }}>
-    <h2 id="cv-title">{jobId ? "CV под вакансию" : "Моё CV"}</h2>
-    <p>{jobId ? title : "Базовая версия профиля"}</p>
-    <textarea aria-label="Текст CV" rows="16" maxLength="40000" disabled={busy || !cv}
+    <h2 id="cv-title">{jobId ? tr("CV под вакансию") : tr("Моё CV")}</h2>
+    <p>{jobId ? title : tr("Базовая версия профиля")}</p>
+    <textarea aria-label={tr("Текст CV")} rows="16" maxLength="40000" disabled={busy || !cv}
       value={text} onChange={e => setText(e.target.value)} />
     <div className="actions">
       <Button icon="file" disabled={busy || !cv} onClick={() => run(async () => {
         const result = await post("cv/preview", { ...target, text });
-        setText(result.text); setMessage("Черновик готов. Проверьте факты перед сохранением.");
-      })}>{jobId ? "Адаптировать с AI" : "Составить с AI"}</Button>
-      <Button className="primary" disabled={busy || !cv || !text.trim()} onClick={() => run(save)}>Сохранить CV</Button>
-      <Button disabled={busy || !cv?.revision || text !== cv.text} onClick={() => run(download)}>Скачать DOCX</Button>
-      <Button disabled={busy || !cv?.revision || text !== cv.text} onClick={() => run(() => download(true))}>Скачать PDF</Button>
-      <Button disabled={busy} onClick={leave}>Закрыть</Button>
+        setText(result.text); setMessage(tr("Черновик готов. Проверьте факты перед сохранением."));
+      })}>{jobId ? tr("Адаптировать с AI") : tr("Составить с AI")}</Button>
+      <Button className="primary" disabled={busy || !cv || !text.trim()} onClick={() => run(save)}>{tr("Сохранить CV")}</Button>
+      <Button disabled={busy || !cv?.revision || text !== cv.text} onClick={() => run(download)}>{tr("Скачать DOCX")}</Button>
+      <Button disabled={busy || !cv?.revision || text !== cv.text} onClick={() => run(() => download(true))}>{tr("Скачать PDF")}</Button>
+      <Button disabled={busy} onClick={leave}>{tr("Закрыть")}</Button>
     </div>
-    <p role="status">{busy ? "Обработка…" : message}</p>
+    <p role="status">{busy ? tr("Обработка…") : message}</p>
   </dialog>;
 }

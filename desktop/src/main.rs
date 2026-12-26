@@ -160,24 +160,34 @@ fn external(url: &Url) -> bool {
 }
 
 #[cfg(feature = "desktop")]
+fn localized(ru: &'static str, en: &'static str) -> &'static str {
+    let Some(base) = std::env::var_os("LOCALAPPDATA") else { return ru };
+    let path = std::path::PathBuf::from(base).join("CareerOS/workspace/language.json");
+    match std::fs::read_to_string(path) {
+        Ok(value) if value.trim() == "\"en\"" => en,
+        _ => ru,
+    }
+}
+
+#[cfg(feature = "desktop")]
 fn tray(app: &tauri::App) -> tauri::Result<()> {
     use tauri::menu::MenuBuilder;
     let menu = MenuBuilder::new(app)
-        .text("show", "Открыть CareerOS")
+        .text("show", localized("Открыть CareerOS", "Open CareerOS"))
         .separator()
-        .text("quit", "Завершить работу…")
+        .text("quit", localized("Завершить работу…", "Quit…"))
         .build()?;
     tauri::tray::TrayIconBuilder::with_id("status")
         .icon(app.default_window_icon().expect("application icon").clone())
         .menu(&menu)
-        .tooltip("CareerOS · окно открыто")
+        .tooltip(localized("CareerOS · окно открыто", "CareerOS · window open"))
         .on_menu_event(|app, event| {
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.show();
                 let _ = window.unminimize();
                 let _ = window.set_focus();
                 if let Some(icon) = app.tray_by_id("status") {
-                    let _ = icon.set_tooltip(Some("CareerOS · окно открыто"));
+                    let _ = icon.set_tooltip(Some(localized("CareerOS · окно открыто", "CareerOS · window open")));
                 }
                 if event.id().as_ref() == "quit" {
                     let _ = window.close();
@@ -191,13 +201,18 @@ fn tray(app: &tauri::App) -> tauri::Result<()> {
 #[cfg(feature = "desktop")]
 fn close_choice(window: &tauri::Window) -> i32 {
     use windows_sys::Win32::UI::WindowsAndMessaging::*;
-    let text: Vec<u16> = concat!(
+    let text: Vec<u16> = localized(concat!(
         "Завершить работу CareerOS?\n\n",
         "Да — выйти. Активные операции могут прерваться. Перед повторной отправкой сверьте историю.\n",
         "Нет — свернуть в трей и продолжить работу.\n",
         "Отмена — вернуться в окно.\0"
-    ).encode_utf16().collect();
-    let title: Vec<u16> = "CareerOS · Выход\0".encode_utf16().collect();
+    ), concat!(
+        "Quit CareerOS?\n\n",
+        "Yes — quit. Active operations may be interrupted. Check history before resubmitting.\n",
+        "No — minimize to the tray and keep running.\n",
+        "Cancel — return to the window.\0"
+    )).encode_utf16().collect();
+    let title: Vec<u16> = localized("CareerOS · Выход\0", "CareerOS · Quit\0").encode_utf16().collect();
     let Ok(handle) = window.hwnd() else {
         return IDCANCEL;
     };
@@ -221,7 +236,7 @@ fn main() {
                 let _ = window.set_focus();
                 #[cfg(feature = "desktop")]
                 if let Some(icon) = app.tray_by_id("status") {
-                    let _ = icon.set_tooltip(Some("CareerOS · окно открыто"));
+                    let _ = icon.set_tooltip(Some(localized("CareerOS · окно открыто", "CareerOS · window open")));
                 }
             }
         }))
@@ -262,7 +277,7 @@ fn main() {
                         api.prevent_close();
                         if window.hide().is_ok() {
                             if let Some(icon) = window.app_handle().tray_by_id("status") {
-                                let _ = icon.set_tooltip(Some("CareerOS · работает в фоне"));
+                                let _ = icon.set_tooltip(Some(localized("CareerOS · работает в фоне", "CareerOS · running in background")));
                             }
                         }
                     }

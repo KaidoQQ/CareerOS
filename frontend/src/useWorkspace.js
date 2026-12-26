@@ -1,3 +1,4 @@
+import { tr } from "./locale";
 import { useState } from "react";
 
 export const defaults = { query: "", status: "", days: "", scope: "matches" };
@@ -21,7 +22,7 @@ export function useWorkspace(owner, initial) {
 
   function choose(id) {
     if (selected === id) return true;
-    if (edit && !window.confirm("Не сохранять изменения письма?")) return false;
+    if (edit && !window.confirm(tr("Не сохранять изменения письма?"))) return false;
     updateWorkspace({ selected: id, edit: null });
     return true;
   }

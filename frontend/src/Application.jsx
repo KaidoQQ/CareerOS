@@ -1,3 +1,4 @@
+import { tr } from "./locale";
 import React, { useState } from "react";
 import { Button, Field } from "./ui";
 import { post } from "./studio";
@@ -15,12 +16,12 @@ function Questions({ questions, id, attemptId, act, busy }) {
   const change = (q, v) => setAnswers({ ...answers, [q.id]: v });
   return (
     <>
-      <h3>Ответы для этой анкеты</h3>
+      <h3>{tr("Ответы для этой анкеты")}</h3>
       {questions.map((q) => (
         <div key={q.id}>
           <Field label={q.context ? q.context + " — " + q.label : q.label}>
             {manual(q) ? (
-              <span>Заполни это поле в браузере.</span>
+              <span>{tr("Заполни это поле в браузере.")}</span>
             ) : check(q) ? (
               <input
                 type={q.group ? "radio" : "checkbox"}
@@ -40,7 +41,7 @@ function Questions({ questions, id, attemptId, act, busy }) {
                 value={answers[q.id]}
                 onChange={(e) => change(q, e.target.value)}
               >
-                <option value="">Выбери ответ</option>
+                <option value="">{tr("Выбери ответ")}</option>
                 {q.options.map((o) => (
                   <option key={o}>{o}</option>
                 ))}
@@ -54,7 +55,7 @@ function Questions({ questions, id, attemptId, act, busy }) {
             )}
           </Field>
           {q.evidence && (
-            <small className="muted">Основание: {q.evidence}</small>
+            <small className="muted">{tr("Основание:")} {q.evidence}</small>
           )}
         </div>
       ))}
@@ -64,7 +65,7 @@ function Questions({ questions, id, attemptId, act, busy }) {
           checked={remember}
           onChange={(e) => setRemember(e.target.checked)}
         />
-        Запомнить ответы для следующих анкет (кроме согласий)
+        {tr("Запомнить ответы для следующих анкет (кроме согласий)")}
       </label>
       <Button
         disabled={busy}
@@ -72,7 +73,7 @@ function Questions({ questions, id, attemptId, act, busy }) {
           act(() => post("apply/answers", { id, attempt_id: attemptId, answers, remember }))
         }
       >
-        Принять ответы и продолжить
+        {tr("Принять ответы и продолжить")}
       </Button>
     </>
   );
@@ -83,13 +84,13 @@ export default function Application({ app, owner, open, act, busy }) {
   const call = (path) => act(() => post("apply/" + path, { id: app.job_id, attempt_id: app.attempt_id }));
   return (
     <div className="panel" id="application-panel">
-      <h2>Отклик</h2>
-      <p>{app.message}</p>
-      {recover.length > 0 && <section aria-label="Прерванные отклики">
-        <h3>Требуют проверки ({app.recovery.total})</h3>
+      <h2>{tr("Отклик")}</h2>
+      <p>{tr(app.message)}</p>
+      {recover.length > 0 && <section aria-label={tr("Прерванные отклики")}>
+        <h3>{tr("Требуют проверки (")}{app.recovery.total})</h3>
         <ul>{recover.map(item => <li key={item.attempt_id}>
           <Button onClick={() => open(item.job_id)}>{item.title || item.job_id}</Button>
-          {" "}{item.message}
+          {" "}{tr(item.message)}
         </li>)}</ul>
       </section>}
       {app.waiting && app.questions?.length > 0 && (
@@ -102,7 +103,7 @@ export default function Application({ app, owner, open, act, busy }) {
       )}
       {app.url && (
         <a href={app.url} target="_blank" rel="noreferrer">
-          Открыть страницу ↗
+          {tr("Открыть страницу ↗")}
         </a>
       )}
       {(app.running || app.waiting) && <div className="actions">
@@ -111,17 +112,17 @@ export default function Application({ app, owner, open, act, busy }) {
           disabled={busy || !app.waiting}
           onClick={() => call("resume")}
         >
-          Продолжить после ручного действия
+          {tr("Продолжить после ручного действия")}
         </Button>
         <Button
           icon="check"
           disabled={busy || !app.running || !app.waiting}
           onClick={() => call("finish")}
         >
-          Закончить отклик — отправил сам
+          {tr("Закончить отклик — отправил сам")}
         </Button>
         <Button disabled={busy || !app.running} onClick={() => call("cancel")}>
-          Остановить отклик
+          {tr("Остановить отклик")}
         </Button>
       </div>}
     </div>

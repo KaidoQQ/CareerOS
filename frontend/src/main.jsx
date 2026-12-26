@@ -1,3 +1,4 @@
+import { tr, dateLocale, currentLanguage, subscribeLanguage, setLanguage } from "./locale";
 import Diagnostics, { isDesktop } from "./Desktop";
 import { CopperWave } from "./CopperWave";
 import Account, { Identity } from "./Account";
@@ -23,35 +24,35 @@ import { Schedule, Imports } from "./Automation";
 import About from "./About";
 import { Discovery, Guide, Setup } from "./CareerTools";
 
-const pages = [
-  ["overview", "Обзор", "Рабочее пространство"],
-  ["inbox", "Вакансии"],
-  ["pipeline", "Доска вакансий"],
-  ["discovery", "Подбор вакансий", "Поиск"],
-  ["schedule", "Расписание"],
-  ["imports", "Импорт компаний"],
+const getPages = () => [
+  ["overview", tr("Обзор"), tr("Рабочее пространство")],
+  ["inbox", tr("Вакансии")],
+  ["pipeline", tr("Доска вакансий")],
+  ["discovery", tr("Подбор вакансий"), tr("Поиск")],
+  ["schedule", tr("Расписание")],
+  ["imports", tr("Импорт компаний")],
   ["parseplus", "Parse plus"],
-  ["outreach", "Outreach", "Инструменты"],
-  ["assistant", "Ассистент"],
-  ["setup", "Новый профиль", "Система"],
-  ["settings", "Настройки"],
-  ["activity", "Активность"],
-  ["restore", "Восстановить вкладку"],
-  ...(isDesktop ? [["diagnostics", "Диагностика"]] : []),
-  ["about", "О CareerOS"],
+  ["outreach", "Outreach", tr("Инструменты")],
+  ["assistant", tr("Ассистент")],
+  ["setup", tr("Новый профиль"), tr("Система")],
+  ["settings", tr("Настройки")],
+  ["activity", tr("Активность")],
+  ["restore", tr("Восстановить вкладку")],
+  ...(isDesktop ? [["diagnostics", tr("Диагностика")]] : []),
+  ["about", tr("О CareerOS")],
 ].filter(([id]) => !managed || !["restore", "schedule", "parseplus", "imports"].includes(id));
 
 function Activity({ state }) {
   const events = [
     ...(state.run.events || []),
     ...state.application_events.map(
-      e => new Date(e.created * 1000).toLocaleTimeString() + " [" + e.state + "] " + e.message,
+      e => new Date(e.created * 1000).toLocaleTimeString(dateLocale()) + " [" + e.state + "] " + tr(e.message),
     ),
   ];
   return (
     <section className="section panel">
-      <h2>Журнал запуска</h2>
-      <pre id="events">{events.join("\n") || "Пока нет событий"}</pre>
+      <h2>{tr("Журнал запуска")}</h2>
+      <pre id="events">{events.join("\n") || tr("Пока нет событий")}</pre>
     </section>
   );
 }
@@ -67,6 +68,16 @@ const navIcons = {
 
 function App({ user, desktop }) {
   const view = desktop?.view;
+  const [languageError, setLanguageError] = useState(false);
+  useEffect(() => {
+    if (!isDesktop) return;
+    let saving = Promise.resolve();
+    return subscribeLanguage(() => {
+      const language = currentLanguage();
+      saving = saving.then(() => post("desktop/language", { language }))
+        .then(() => setLanguageError(false), () => setLanguageError(true));
+    });
+  }, []);
   const [saveError, setSaveError] = useState(false);
   const offline = useDisconnected();
   const [transfer,setTransfer] = useState(null);
@@ -83,6 +94,7 @@ function App({ user, desktop }) {
     return () => window.removeEventListener("hashchange", sync);
   }, []);
   const [route, sub] = hash.slice(1).split("/");
+  const pages = getPages();
   const page = pages.some(([id]) => id === route) ? route : route === "review" ? "settings" : "inbox";
   const content = React.useRef(null);
   const navigation = React.useRef(null);
@@ -210,8 +222,8 @@ function App({ user, desktop }) {
       <div className={"shell view-" + page}>
       <aside>
         <Brand />
-        <Button className="quick" icon="search" onClick={quickSearch}>Быстрый поиск<span className="shortcut">· Ctrl K</span></Button>
-        <nav ref={navigation} aria-label="Основная навигация">
+        <Button className="quick" icon="search" onClick={quickSearch}>{tr("Быстрый поиск")}<span className="shortcut">· Ctrl K</span></Button>
+        <nav ref={navigation} aria-label={tr("Основная навигация")}>
           {pages.map(([id, label, group]) => (
             <React.Fragment key={id}>
               {group && <small>{group}</small>}
@@ -230,12 +242,12 @@ function App({ user, desktop }) {
         </nav>
       </aside>
       <main ref={content}>
-        {desktop?.hold && <p role="status">Отправки на паузе после импорта. Проверьте CV и историю, затем запустите runtime.exe --review.</p>}
-        {(saveError || desktop?.error) && <p role="alert">Не удалось сохранить или загрузить состояние окна.</p>}
+        {desktop?.hold && <p role="status">{tr("Отправки на паузе после импорта. Проверьте CV и историю, затем запустите runtime.exe --review.")}</p>}
+        {(saveError || languageError || desktop?.error) && <p role="alert">{tr("Не удалось сохранить или загрузить состояние окна.")}</p>}
         <header>
           {page === "overview" && <CopperWave />}
           <h1>{pages.find(([id]) => id === page)[1]}</h1>
-          {page === "overview" && <p className="subtitle">Ваши вакансии, отклики и рекомендации.</p>}
+          {page === "overview" && <p className="subtitle">{tr("Ваши вакансии, отклики и рекомендации.")}</p>}
           {user && <Identity user={user} />}
           <div className="actions">
             <Button
@@ -244,43 +256,43 @@ function App({ user, desktop }) {
               disabled={busy || !state?.run.running}
               onClick={() => act(() => post("stop"))}
             >
-              Остановить
+              {tr("Остановить")}
             </Button>
             <Button
               className="primary"
               disabled={user?.role === "viewer" || busy || !state || state.run.running}
               onClick={() => collect(false)}
             >
-              Найти вакансии
+              {tr("Найти вакансии")}
             </Button>
           </div>
         </header>
-        {managed && page === "settings" && <p className="muted">У каждого пространства своя база. Ключи, файлы компьютера, почта и автоматическая отправка доступны только в локальном режиме.</p>}
-        {managed && offline && <div role="alert" className="panel">Связь прервана. Сохраните изменения отдельно и откройте страницу входа заново.</div>}
+        {managed && page === "settings" && <p className="muted">{tr("У каждого пространства своя база. Ключи, файлы компьютера, почта и автоматическая отправка доступны только в локальном режиме.")}</p>}
+        {managed && offline && <div role="alert" className="panel">{tr("Связь прервана. Сохраните изменения отдельно и откройте страницу входа заново.")}</div>}
         {!managed && offline && <Recovery owner={owner} selected={selected} edit={edit} filters={filters}
           tab={page==="outreach" && sub ? "outreach/"+sub : page} discovery={discovery.filters}/>}
         {recovered && page!=="restore" && <div className="panel recovery" role="status">
-          Проверьте перенесённые данные и историю отправок. Черновики не сохранены на сервере.
-          <Button onClick={()=>setTransfer(null)}>Проверено</Button>
+          {tr("Проверьте перенесённые данные и историю отправок. Черновики не сохранены на сервере.")}
+          <Button onClick={()=>setTransfer(null)}>{tr("Проверено")}</Button>
         </div>}
         <div className="progress" hidden={!!state && !error && !state.run.running && !state.application.running && !state.application.waiting}>
           <Icon name="activity" />
           <span role="status">
             {error
-              ? "Данные не обновлены: " + error
+              ? tr("Данные не обновлены:") + " " + error
               : state?.application.running
-                ? state.application.message
-                : (state?.run.message === "Ready" ? "Готово" : state?.run.message) || "Загрузка…"}
+                ? tr(state.application.message)
+                : (state?.run.message === "Ready" ? tr("Готово") : tr(state?.run.message)) || tr("Загрузка…")}
           </span>
-          {lastLoaded > 0 && <small className="muted">Последняя загрузка {new Date(lastLoaded).toLocaleTimeString("ru-RU")}</small>}
-          {error && <Button onClick={retry}>Повторить загрузку</Button>}
+          {lastLoaded > 0 && <small className="muted">{tr("Последняя загрузка")} {new Date(lastLoaded).toLocaleTimeString(dateLocale())}</small>}
+          {error && <Button onClick={retry}>{tr("Повторить загрузку")}</Button>}
         </div>
         {state?.run.filter_request && <section className="panel section" role="alert">
-          <h2>Career-Ops не смог оценить вакансии</h2>
-          <p>Продолжить без фильтра? Это может увеличить расход AI. Без ответа через 5 минут генерация остановится.</p>
+          <h2>{tr("Career-Ops не смог оценить вакансии")}</h2>
+          <p>{tr("Продолжить без фильтра? Это может увеличить расход AI. Без ответа через 5 минут генерация остановится.")}</p>
           <div className="actions">{[false,true].map(approved=><Button key={String(approved)} disabled={busy}
             onClick={()=>act(()=>post("filter-decision",{token:state.run.filter_request,approved}))}>
-            {approved?"Продолжить без фильтра":"Остановить генерацию"}
+            {approved?tr("Продолжить без фильтра"):tr("Остановить генерацию")}
           </Button>)}</div>
         </section>}
         {state && (
@@ -306,7 +318,7 @@ function App({ user, desktop }) {
             {page === "outreach" && <Outreach directory={recovered?.directory} initial={recovered?.company} view={sub || "companies"} navigate={tab=>setPage("outreach/"+tab)} key={owner} owner={owner} switchProfile={id => profileAction("state", { owner: id })} open={open} />}
             {page === "inbox" && <div className="panel search-profile">
               <ReviewSettings key={owner} data={state.search} busy={busy} action={profileAction} />
-              <Button icon="file" onClick={() => setCvJob("")}>Моё CV</Button>
+              <Button icon="file" onClick={() => setCvJob("")}>{tr("Моё CV")}</Button>
             </div>}
             {cvJob !== null && <ResumeEditor initial={recovered?.cv} owner={owner} jobId={cvJob} title={state.job?.id === cvJob ? state.job.title : ""} close={() => setCvJob(null)} />}
             {page === "inbox" && <Inbox openCv={setCvJob}
@@ -327,7 +339,7 @@ function App({ user, desktop }) {
             </div>
             <div hidden={page !== "settings"}>
               <Settings {...{ state, act, busy, collect }} />
-              <Button icon="check" onClick={() => setArchive(!archive)}>Проверка фильтра</Button>
+              <Button icon="check" onClick={() => setArchive(!archive)}>{tr("Проверка фильтра")}</Button>
               {archive && page === "settings" && <FilterReview key={owner} owner={owner} />}
             </div>
             {page === "activity" && <Activity state={state} />}
@@ -344,17 +356,25 @@ function App({ user, desktop }) {
   );
 }
 let sequence = 0;
+
+
+function LocalizedStudio({ desktop }) {
+  React.useSyncExternalStore(subscribeLanguage, currentLanguage);
+  return managed ? <Account>{user => <App user={user} />}</Account> : <App desktop={desktop} />;
+}
+
 async function start() {
   let desktop;
   if (isDesktop) {
     desktop = await readOnly("desktop/view", AbortSignal.timeout(8000)).catch(() => ({ error: true }));
+    if (desktop.language) setLanguage(desktop.language);
     const tab = desktop.view?.tab;
     if (!location.hash && tab && /^[a-z]+(\/[a-z-]+)?$/.test(tab) && tab !== "restore")
       history.replaceState(null, "", "#" + tab);
     sequence = desktop.view?.seq || 0;
   }
   createRoot(document.getElementById("root")).render(
-    managed ? <Account>{user => <App user={user} />}</Account> : <App desktop={desktop} />
+    <LocalizedStudio desktop={desktop} />
   );
 }
 start();
