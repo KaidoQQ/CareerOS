@@ -39,7 +39,7 @@ jobs:
       - run: Copy-Item desktop/target/debug/careeros-preview.exe desktop/out/CareerOS.exe
       - run: ./desktop/acceptance.ps1
       - name: Validate two isolated standard Windows accounts
-        if: github.ref == 'refs/heads/codex/e8-acceptance'
+        if: github.ref == 'refs/heads/codex/e8-acceptance' || github.event_name == 'workflow_dispatch'
         run: ./desktop/standard-users.ps1
       - uses: actions/upload-artifact@v4
         with:

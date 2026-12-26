@@ -1,3 +1,4 @@
+import { Brand } from "./ui";
 import React, { useEffect, useState } from "react";
 import { post, readOnly } from "./studio";
 
@@ -40,7 +41,7 @@ export default function Account({ children }) {
   return (
     <div className="account-entry">
       <form className="panel" onSubmit={login}>
-        <strong>CareerOS</strong>
+        <Brand />
         <h1>Вход в рабочее пространство</h1>
         <label>Имя пользователя<input name="name" required autoComplete="username" maxLength={40} /></label>
         <label>Пароль<input type="password" name="password" required autoComplete="current-password" maxLength={256} /></label>
