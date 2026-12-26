@@ -85,11 +85,13 @@ def seal(source, destination, kind):
 
 
 @contextmanager
-def unpack(folder, kind, scratch=None):
+def unpack(folder, kind, scratch=None, *, recovery_key=None):
     if folder.is_symlink():
         raise ValueError("Invalid backup folder")
     payload = folder / PAYLOAD
     if not payload.exists() and not payload.is_symlink():
+        if recovery_key is not None:
+            raise ValueError("An encrypted snapshot is required")
         yield folder  # legacy manifests still require their original checks
         return
     if payload.is_symlink() or set(folder.iterdir()) != {payload}:
@@ -103,7 +105,8 @@ def unpack(folder, kind, scratch=None):
             if remaining <= 0:
                 raise ValueError("Truncated backup")
             src.seek(-16, 2)
-            dec = Cipher(algorithms.AES(key()), modes.GCM(nonce, src.read(16))).decryptor()
+            secret = key() if recovery_key is None else recovery_key
+            dec = Cipher(algorithms.AES(secret), modes.GCM(nonce, src.read(16))).decryptor()
             dec.authenticate_additional_data(MAGIC + kind)
             src.seek(len(MAGIC) + 12)
             while remaining:

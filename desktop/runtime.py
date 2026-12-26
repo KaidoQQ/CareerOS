@@ -103,6 +103,11 @@ def main():
     actions.add_argument("--prepare-upgrade")
     actions.add_argument("--restore-upgrade", action="store_true")
     actions.add_argument("--verify-update", type=Path)
+    actions.add_argument("--rollback-package", type=Path)
+    actions.add_argument("--snapshot", action="store_true")
+    actions.add_argument("--beta-feedback", action="store_true")
+    actions.add_argument("--export-recovery-key", type=Path)
+    actions.add_argument("--recover", type=Path, nargs=2, metavar=("SNAPSHOT", "KEY_FILE"))
     args = parser.parse_args()
     data = configure()
     from job_studio import desktop_workspace as workspace
@@ -119,7 +124,30 @@ def main():
             root.destroy()
         return
     verify_bundle()
-    if args.verify_update:
+    if args.beta_feedback:
+        from job_studio import beta, core
+        config = json.loads((core.ROOT / "desktop/tauri.conf.json").read_text("utf8"))
+
+        def ask(prompt):
+            print(prompt, file=sys.stderr, end="", flush=True)
+            return input()
+
+        print(json.dumps(beta.feedback(config["version"], ask)))
+        return
+    if args.snapshot or args.export_recovery_key or args.recover:
+        from job_studio import backup, upgrade
+        if args.recover:
+            print(json.dumps(upgrade.recover_portable(data, *args.recover)))
+        else:
+            with upgrade.inactive(data):
+                if args.snapshot:
+                    print(backup.snapshot(data))
+                else:
+                    if args.export_recovery_key.resolve().is_relative_to(data.parent):
+                        raise ValueError("Keep the key outside CareerOS on protected offline storage")
+                    backup.export_key(args.export_recovery_key)
+        return
+    if args.verify_update or args.rollback_package:
         from job_studio import core, update_package
         folder = args.verify_update
         trust = core.ROOT / "desktop" / "update.pub"
@@ -127,6 +155,12 @@ def main():
             raise ValueError("Update key unavailable. Automatic updates are disabled.")
         current = json.loads((trust.parent / "tauri.conf.json").read_text("utf8"))["version"]
         public = trust.read_text("ascii").strip()
+        if args.rollback_package:
+            from job_studio import upgrade
+            if input("Verify previous installer and restore data only? Type RESTORE: ") != "RESTORE":
+                raise ValueError("Cancelled")
+            print(upgrade.rollback(data, signed_package=(args.rollback_package, public, current)))
+            return
         raw = (folder / "update.json").read_bytes()
         signature = (folder / "update.sig").read_bytes()
         info = update_package.verify(raw, signature, public, current)

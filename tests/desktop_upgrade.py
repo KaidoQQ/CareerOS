@@ -30,6 +30,14 @@ def test_runtime(exe, base):
         call("--import-from", old, ok=False)
     call("--import-from", old.parent)
     assert (workspace/backup.HOLD).exists()
+    snapshot = Path(call("--snapshot"))
+    assert (snapshot / backup.PAYLOAD).is_file()
+    key_path = base / "portable.key"
+    call("--export-recovery-key", key_path)
+    call("--export-recovery-key", key_path, ok=False)
+    call("--recover", snapshot, key_path, ok=False)
+    feedback = call("--beta-feedback", answer=b"1\n" * 8)
+    assert feedback.count('"passed"') == 8
     call("--prepare-upgrade", "0.0.1", ok=False)
     with FileLock(workspace/"server.lock"):
         call("--prepare-upgrade", "65535.0.0", ok=False)
