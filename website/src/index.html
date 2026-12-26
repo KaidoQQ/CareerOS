@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src data:; font-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:; media-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="description" content="CareerOS is an open-source Windows app for tracking jobs, preparing applications and reviewing replies.">
   <title>CareerOS — Your job search, organized</title>
@@ -23,7 +23,7 @@
 <div class="intro">
 <h1>Keep your search<br>on course.</h1>
 <p>Find jobs, draft applications and track replies in one Windows app.</p>
-<div class="actions"><a class="button" href="demo.html#match" target="_blank" rel="noopener noreferrer">Try the demo <span>↗</span></a><a href="#download">Get CareerOS ↗</a></div>
+<div class="actions"><a class="button" href="demo.html#match" target="_blank" rel="noopener noreferrer">Try the demo <span>↗</span></a><a href="#film">Watch the tour · 1:06</a><a href="#download">Get CareerOS ↗</a></div>
 </div>
 <a class="scroll" href="#tour"><i></i> Scroll to explore</a>
 </div>
@@ -32,6 +32,14 @@
   <div><small>Interactive walkthrough</small><h2>From job search to interview</h2>
   <p>Match a vacancy to a CV, edit a letter and reply to a recruiter using sample data.</p></div>
   <a class="button" href="demo.html#match" target="_blank" rel="noopener noreferrer">Open live demo ↗</a>
+  <figure id="film">
+    <video controls playsinline preload="none" poster="tour.jpg" aria-label="CareerOS product tour">
+      <source src="tour.mp4" type="video/mp4">
+      <track kind="captions" label="English" src="tour.en.vtt" srclang="en">
+      Your browser does not support HTML video.
+    </video>
+    <figcaption>1:06 · English audio and captions. This walkthrough uses sample data. Tone selection and interview scheduling are demo concepts.</figcaption>
+  </figure>
 </section>
 <section id="download"><div><h2>CareerOS for Windows</h2><p>Windows 10 or 11 · x64 · WebView2</p></div><div>@ACTION@<p>@VERSION@</p></div></section>
 <section id="privacy">

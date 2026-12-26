@@ -26,15 +26,17 @@ def wizard(data):
     from filelock import Timeout
 
     window = tk.Tk()
-    window.title("CareerOS · Первый запуск")
+    language = tk.StringVar(value="ru")
     window.resizable(False, False)
     panel = ttk.Frame(window, padding=28)
     panel.pack()
-    ttk.Label(panel, text="Рабочая область CareerOS", font=("Segoe UI", 16, "bold")).pack(anchor="w")
-    ttk.Label(panel, text="Данные хранятся на этом компьютере. Для переноса закройте старый сервис.\n"
-              "Импортируйте только собственную папку job_studio_data. Исходные данные сохранятся.\n"
-              "После импорта проверьте CV и историю. Gmail нужно подключить заново.",
-              justify="left").pack(pady=18)
+    def label(ru, en):
+        return en if language.get() == "en" else ru
+
+    heading = ttk.Label(panel, font=("Segoe UI", 16, "bold"))
+    heading.pack(anchor="w")
+    instructions = ttk.Label(panel, justify="left")
+    instructions.pack(pady=18)
 
     def start(existing=False):
         source = filedialog.askdirectory(parent=window, mustexist=True) if existing else None
@@ -42,20 +44,42 @@ def wizard(data):
             return
         try:
             missing = provision(data, source)
+            from job_studio.desktop_service import save_language
+            save_language(data, language.get())
         except Timeout:
-            messagebox.showerror("CareerOS", "Закройте сервер и повторите импорт.", parent=window)
+            messagebox.showerror("CareerOS", label("Закройте сервер и повторите импорт.", "Close the server and try importing again."), parent=window)
             return
         except Exception as exc:
-            messagebox.showerror("CareerOS", f"Не удалось подготовить базу. {exc}", parent=window)
+            messagebox.showerror("CareerOS", label(f"Не удалось подготовить базу. {exc}", f"Could not prepare database. {exc}"), parent=window)
             return
         if existing:
-            messagebox.showinfo("CareerOS", f"Копия проверена. Недоступных файлов CV: {missing}.\n"
+            messagebox.showinfo("CareerOS", label(f"Копия проверена. Недоступных файлов CV: {missing}.\n"
                                 "Отправки на паузе. Для сверки используйте runtime.exe --review.",
+                                f"Copy verified. Unavailable CV files: {missing}. Sending is paused. Run runtime.exe --review."),
                                 parent=window)
         window.destroy()
 
-    ttk.Button(panel, text="Создать пустую базу", command=start).pack(side="left")
-    ttk.Button(panel, text="Импортировать папку", command=lambda: start(True)).pack(side="right")
+    create = ttk.Button(panel, command=start)
+    migrate = ttk.Button(panel, command=lambda: start(True))
+
+    def refresh():
+        window.title(label("CareerOS · Первый запуск", "CareerOS · First launch"))
+        heading.config(text=label("Рабочая область CareerOS", "CareerOS workspace"))
+        instructions.config(text=label(
+            "Данные хранятся на этом компьютере. Для переноса закройте старый сервис.\n"
+            "Импортируйте только собственную папку job_studio_data. Исходные данные сохранятся.\n"
+            "После импорта проверьте CV и историю. Gmail нужно подключить заново.",
+            "Data stays on this computer. Close the previous service before importing.\n"
+            "Import only your own job_studio_data folder. Original data is preserved.\n"
+            "After import, check your CV and history and reconnect Gmail."))
+        create.config(text=label("Создать пустую базу", "Create empty database"))
+        migrate.config(text=label("Импортировать папку", "Import folder"))
+
+    for code, name in (("ru", "Русский"), ("en", "English")):
+        ttk.Radiobutton(panel, text=name, value=code, variable=language, command=refresh).pack(anchor="w")
+    create.pack(side="left")
+    migrate.pack(side="right")
+    refresh()
     window.mainloop()
 
 
@@ -118,10 +142,14 @@ def main():
         from tkinter import Tk, messagebox
         root = Tk()
         root.withdraw()
+        from job_studio.desktop_service import read_language
+        english = read_language(data) == "en"
         try:
             workspace.erase_local(lambda folder: messagebox.askyesno(
-                "CareerOS", f"Удалить рабочие области и резервные копии в {folder}, а также ключи Desktop?\n"
-                "Это действие необратимо. Внешние CV, общий ключ резервных копий и разрешения Google останутся.",
+                "CareerOS", (f"Delete workspaces and backups in {folder} and desktop keys?\n"
+                "This cannot be undone. External CVs, the shared backup key and Google permissions will remain."
+                if english else f"Удалить рабочие области и резервные копии в {folder}, а также ключи Desktop?\n"
+                "Это действие необратимо. Внешние CV, общий ключ резервных копий и разрешения Google останутся."),
                 default="no", icon="warning", parent=root))
         finally:
             root.destroy()

@@ -1,3 +1,4 @@
+import { tr } from "./locale";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 export const managed = document.documentElement.dataset.accounts === "true";
@@ -14,7 +15,7 @@ const READ_TIMEOUT = 8000;
 async function decode(response) {
   const data = await response.json();
   if (!response.ok) {
-    const error = Error(data.error || `HTTP ${response.status}`);
+    const error = Error(tr(data.error) || `HTTP ${response.status}`);
     error.code = data.code;
     error.status = response.status;
     throw error;
@@ -38,7 +39,7 @@ export async function readOnly(path, signal) {
   return request(path, {signal, cache: "no-store"});
 }
 async function request(path, options) {
-  if (disconnected) throw Error("Связь прервана. Запрос не отправлен.");
+  if (disconnected) throw Error(tr("Связь прервана. Запрос не отправлен."));
   try {
     return await decode(await fetch("/api/" + path, {
       ...options, redirect:"error", credentials:"omit",
@@ -92,8 +93,8 @@ function useRead(path, version, { poll = false, focus = false } = {}) {
           setSnapshot(previous => ({
             ...(previous?.path === path ? previous : {}), path,
             code: error.code, status: error.status,
-            error: controller.signal.aborted ? "Ответ сервера не получен вовремя" :
-              error.status ? error.message : "Нет соединения с CareerOS. Не закрывайте вкладку. Для восстановления заново запустите CareerOS. Перед повторной отправкой проверьте историю.",
+            error: controller.signal.aborted ? tr("Ответ сервера не получен вовремя") :
+              error.status ? error.message : tr("Нет соединения с CareerOS. Не закрывайте вкладку. Для восстановления заново запустите CareerOS. Перед повторной отправкой проверьте историю."),
           }));
         }
       } finally {
@@ -177,7 +178,7 @@ export function useStudio({ owner, page, selected, filters, offset, cursor }) {
   const staleCursor = list?.code === "stale_cursor";
   const missingProfile = resources.some(r => r.code === "missing_profile");
   const expired = resources.some(r => r.error && r.status === 403);
-  const error = expired ? "Нужна повторная авторизация" : resources.find(r => r.error)?.error;
+  const error = expired ? tr("Нужна повторная авторизация") : resources.find(r => r.error)?.error;
   const lastLoaded = Math.max(0, ...resources.map(r => r.at || 0));
   const state = legacy ? legacyRead?.data && legacyView(legacyRead.data, filters, selected, offset)
     : bootstrap?.data && workers?.data && {

@@ -1,3 +1,4 @@
+import { tr } from "./locale";
 import React, { useEffect, useState } from "react";
 import { post } from "./studio";
 import { Button } from "./ui";
@@ -31,41 +32,41 @@ export default function MailMonitor({owner, metadata, epoch}) {
     finally { setBusy(false); }
   }
   function configure(minutes, days) {
-    if (minutes && !window.confirm("Проверять метаданные отправленных цепочек Gmail в фоне, пока запущен CareerOS? Письма отправляться не будут.")) return;
+    if (minutes && !window.confirm(tr("Проверять метаданные отправленных цепочек Gmail в фоне, пока запущен CareerOS? Письма отправляться не будут."))) return;
     change("configure", {minutes, days, confirmed: !!minutes});
   }
   return <section className="draft-box">
-    <h3>Ответы и повторные контакты</h3>
+    <h3>{tr("Ответы и повторные контакты")}</h3>
     {error && <p role="alert">{error}</p>}
     {data && <>
       <div className="actions">
-        <label>Проверять Gmail
+        <label>{tr("Проверять Gmail")}
           <select disabled={busy || !metadata} value={data.minutes}
             onChange={e => configure(Number(e.target.value), data.days)}>
-            <option value="0">Вручную</option>
-            <option value="15">Каждые 15 минут</option>
-            <option value="60">Каждый час</option>
-            <option value="360">Каждые 6 часов</option>
-            <option value="1440">Каждые сутки</option>
+            <option value="0">{tr("Вручную")}</option>
+            <option value="15">{tr("Каждые 15 минут")}</option>
+            <option value="60">{tr("Каждый час")}</option>
+            <option value="360">{tr("Каждые 6 часов")}</option>
+            <option value="1440">{tr("Каждые сутки")}</option>
           </select>
         </label>
-        <label>Напомнить через
+        <label>{tr("Напомнить через")}
           <select disabled={busy} value={data.days} onChange={e => configure(data.minutes, Number(e.target.value))}>
-            {[...new Set([3,5,7,10,14,30,data.days])].map(n => <option key={n} value={n}>{n} дн.</option>)}
+            {[...new Set([3,5,7,10,14,30,data.days])].map(n => <option key={n} value={n}>{n} {tr("дн.")}</option>)}
           </select>
         </label>
       </div>
-      {data.minutes > 0 && <p className="muted">До 10 цепочек за цикл. {data.last_run && "Последний цикл " + date(data.last_run)}
-        {data.failed > 0 && " · Ошибок проверки " + data.failed}
-        {" · Следующий цикл " + date(data.next_run)}</p>}
-      <p className="muted">Показано до 50 писем без зарегистрированного ответа. Перед повторным контактом проверьте переписку в Gmail.</p>
-      {!data.items.length && <p>Напоминаний пока нет.</p>}
+      {data.minutes > 0 && <p className="muted">{tr("До 10 цепочек за цикл.")} {data.last_run && tr("Последний цикл") + " " + date(data.last_run)}
+        {data.failed > 0 && " " + tr("· Ошибок проверки") + " " + data.failed}
+        {" " + tr("· Следующий цикл") + " " + date(data.next_run)}</p>}
+      <p className="muted">{tr("Показано до 50 писем без зарегистрированного ответа. Перед повторным контактом проверьте переписку в Gmail.")}</p>
+      {!data.items.length && <p>{tr("Напоминаний пока нет.")}</p>}
       {data.items.map(item => <article key={item.id}>
         <strong>{item.subject}</strong>
-        <p>{item.recipient} · отправлено {date(item.attempted)}</p>
+        <p>{item.recipient} {tr("· отправлено")} {date(item.attempted)}</p>
         <div className="actions">
-          <Button disabled={busy} onClick={() => change("snooze", {id:item.id})}>Отложить на 3 дня</Button>
-          <Button disabled={busy} onClick={() => change("dismiss", {id:item.id})}>Закрыть напоминание</Button>
+          <Button disabled={busy} onClick={() => change("snooze", {id:item.id})}>{tr("Отложить на 3 дня")}</Button>
+          <Button disabled={busy} onClick={() => change("dismiss", {id:item.id})}>{tr("Закрыть напоминание")}</Button>
         </div>
       </article>)}
     </>}

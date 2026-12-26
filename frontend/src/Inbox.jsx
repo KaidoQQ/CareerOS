@@ -1,3 +1,4 @@
+import { tr, dateLocale } from "./locale";
 import React from "react";
 import { Button, Icon, published, statuses, workplace } from "./ui";
 import { managed, post } from "./studio";
@@ -23,16 +24,16 @@ export default function Inbox({
   });
   const job = state.job;
   function importJob() {
-    const url = window.prompt("Ссылка на вакансию");
+    const url = window.prompt(tr("Ссылка на вакансию"));
     if (url?.trim()) act(() => post("import", { url: url.trim() }));
   }
   return (
     <section id="inbox" className="section">
       <div className="stats">
         {[
-          ["briefcase", "Все вакансии", list?.stats.total ?? "…"],
-          ["file", "Черновики", list?.stats.draft ?? "…"],
-          ["check", "Проверено", list?.stats.reviewed ?? "…"],
+          ["briefcase", tr("Все вакансии"), list?.stats.total ?? "…"],
+          ["file", tr("Черновики"), list?.stats.draft ?? "…"],
+          ["check", tr("Проверено"), list?.stats.reviewed ?? "…"],
         ].map(([icon, label, value]) => (
           <div className="stat" key={label}>
             <Icon name={icon} />
@@ -43,30 +44,30 @@ export default function Inbox({
       </div>
       {state.search?.owner && <Recommendations key={state.search.owner} owner={state.search.owner} choose={choose} />}
       <div className="toolbar">
-        <select aria-label="Область поиска" {...selectFilter("scope")}>
-          <option value="matches">По профилю ({list?.matched_total ?? "…"})</option>
-          <option value="all">Все сохранённые</option>
+        <select aria-label={tr("Область поиска")} {...selectFilter("scope")}>
+          <option value="matches">{tr("По профилю (")}{list?.matched_total ?? "…"})</option>
+          <option value="all">{tr("Все сохранённые")}</option>
         </select>
         <input
-          aria-label="Поиск"
-          placeholder="Компания, должность, источник…"
+          aria-label={tr("Поиск")}
+          placeholder={tr("Компания, должность, источник…")}
           {...selectFilter("query")}
         />
-        <select aria-label="Статус" {...selectFilter("status")}>
-          <option value="">Все статусы</option>
+        <select aria-label={tr("Статус")} {...selectFilter("status")}>
+          <option value="">{tr("Все статусы")}</option>
           {Object.entries(statuses).map(([s, label]) => (
             <option key={s} value={s}>
               {label}
             </option>
           ))}
         </select>
-        <select aria-label="Свежесть" {...selectFilter("days")}>
-          <option value="">Сначала свежие</option>
-          <option value="1">За 24 часа</option>
-          <option value="7">За 7 дней</option>
+        <select aria-label={tr("Свежесть")} {...selectFilter("days")}>
+          <option value="">{tr("Сначала свежие")}</option>
+          <option value="1">{tr("За 24 часа")}</option>
+          <option value="7">{tr("За 7 дней")}</option>
         </select>
         {!managed && <Button icon="plus" onClick={importJob} disabled={busy}>
-          Добавить ссылку
+          {tr("Добавить ссылку")}
         </Button>}
       </div>
       <div className="workspace">
@@ -74,13 +75,13 @@ export default function Inbox({
           {job && list && !visible.some(j => j.id === selected) && (
             <div className="panel" role="status">
               <strong>{job.title}</strong> · {statuses[job.status] || job.status}
-              <div className="muted">Выбрана вне текущей страницы</div>
+              <div className="muted">{tr("Выбрана вне текущей страницы")}</div>
             </div>
           )}
-          {list && (offset > 0 || list.next_offset !== null) && <nav aria-label="Страницы вакансий" className="actions">
-            <Button disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 20))}>Назад</Button>
-            <span>{Math.min(offset + 1, list.total)}–{Math.min(offset + visible.length, list.total)} из {list.total}</span>
-            <Button disabled={list.next_offset === null} onClick={() => setOffset(list.next_offset, list.next_cursor, list.page_cursor)}>Дальше</Button>
+          {list && (offset > 0 || list.next_offset !== null) && <nav aria-label={tr("Страницы вакансий")} className="actions">
+            <Button disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 20))}>{tr("Назад")}</Button>
+            <span>{Math.min(offset + 1, list.total)}–{Math.min(offset + visible.length, list.total)} {tr("из")} {list.total}</span>
+            <Button disabled={list.next_offset === null} onClick={() => setOffset(list.next_offset, list.next_cursor, list.page_cursor)}>{tr("Дальше")}</Button>
           </nav>}
           {visible.map((j) => (
             <button
@@ -100,9 +101,9 @@ export default function Inbox({
           ))}
           {!visible.length && (
             <div className="panel empty">
-              {!list ? "Загрузка списка…" : list.stats.total
-                ? "Нет вакансий по этим фильтрам"
-                : "Запусти сбор или добавь ссылку на вакансию."}
+              {!list ? tr("Загрузка списка…") : list.stats.total
+                ? tr("Нет вакансий по этим фильтрам")
+                : tr("Запусти сбор или добавь ссылку на вакансию.")}
             </div>
           )}
         </div>
@@ -114,7 +115,7 @@ export default function Inbox({
               <div className="empty-visual">
                 <Icon name="briefcase" />
               </div>
-              Выбери вакансию, чтобы открыть письмо.
+              {tr("Выбери вакансию, чтобы открыть письмо.")}
             </div>
           )}
         </div>
@@ -135,7 +136,7 @@ function Detail({ job, state, edit, setEdit, act, busy, openCv }) {
       await post("job/generate", {id:job.id, revision:job.revision, owner:state.search.owner});
       setEdit(null);
     } catch (e) {
-      setFailure(e.status===404 ? "Обнови сервер CareerOS через батник." : e.message);
+      setFailure(e.status===404 ? tr("Обнови сервер CareerOS через батник.") : e.message);
       throw e;
     } finally { setGenerating(false); }
   }
@@ -149,36 +150,36 @@ function Detail({ job, state, edit, setEdit, act, busy, openCv }) {
       <span className="job-source">{job.source}</span>
       <h2>{job.title}</h2>
       <p className="muted">
-        {published(job)} · Найдено{" "}
-        {new Date(job.created).toLocaleDateString("ru-RU")}
+        {published(job)} {tr("· Найдено")}{" "}
+        {new Date(job.created).toLocaleDateString(dateLocale())}
       </p>
       <a href={job.url} target="_blank" rel="noreferrer">
-        Открыть вакансию ↗
+        {tr("Открыть вакансию ↗")}
       </a>
       <p className="muted">
         {[job.company, workplace(job)].filter(Boolean).join(" · ")}
       </p>
-      <Button icon="file" onClick={() => openCv(job.id)}>CV под вакансию</Button>
+      <Button icon="file" onClick={() => openCv(job.id)}>{tr("CV под вакансию")}</Button>
       {!edit?.recovered && <Prescore key={state.search.owner + job.id} jobId={job.id} owner={state.search.owner} />}
       {state.search.owner === 1 && <>
       {job.error && <p>{job.error}</p>}
-      {edit?.recovered && <p role="status">Черновик перенесён. Сверьте историю и сохраните письмо вручную перед откликом.</p>}
+      {edit?.recovered && <p role="status">{tr("Черновик перенесён. Сверьте историю и сохраните письмо вручную перед откликом.")}</p>}
       {edit && edit.revision !== job.revision && <div role="alert">
-        Версия на сервере изменилась. Скопируй черновик, если хочешь сохранить свой текст.
-        <Button onClick={() => setEdit(null)}>Загрузить сохранённое письмо</Button>
+        {tr("Версия на сервере изменилась. Скопируй черновик, если хочешь сохранить свой текст.")}
+        <Button onClick={() => setEdit(null)}>{tr("Загрузить сохранённое письмо")}</Button>
       </div>}
       <div className="actions" style={{margin:"18px 0 10px"}}>
-        <strong>Сопроводительное письмо</strong>
+        <strong>{tr("Сопроводительное письмо")}</strong>
         {!managed && !job.draft && job.status==="new" && !draft.trim() && status===job.status && (!edit || edit.revision===job.revision) &&
           <Button icon="file" className="primary" disabled={busy}
-            onClick={()=>act(generateLetter,"Черновик сохранён. Проверь письмо перед откликом.")}>
-            {generating ? "Генерирую…" : "Сгенерировать письмо"}
+            onClick={()=>act(generateLetter,tr("Черновик сохранён. Проверь письмо перед откликом."))}>
+            {generating ? tr("Генерирую…") : tr("Сгенерировать письмо")}
           </Button>}
       </div>
       {failure && <p role="alert">{failure}</p>}
       <textarea
-        placeholder={managed ? "Введите письмо" : "Введите письмо вручную или создайте его с AI"}
-        aria-label="Черновик письма"
+        placeholder={managed ? tr("Введите письмо") : tr("Введите письмо вручную или создайте его с AI")}
+        aria-label={tr("Черновик письма")}
         value={draft}
         disabled={busy}
         onChange={(e) => { setFailure(""); change({ draft: e.target.value }); }}
@@ -199,28 +200,28 @@ function Detail({ job, state, edit, setEdit, act, busy, openCv }) {
               await save(true);
               await post("apply", { id: job.id });
               setEdit(null);
-            }, "Открываю форму отклика")
+            }, tr("Открываю форму отклика"))
           }
         >
-          Откликнуться
+          {tr("Откликнуться")}
         </Button>}
         <Button
           icon="save"
           disabled={busy}
-          onClick={() => act(save, "Сохранено")}
+          onClick={() => act(save, tr("Сохранено"))}
         >
-          Сохранить
+          {tr("Сохранить")}
         </Button>
         <Button
           icon="copy"
           onClick={() =>
-            act(() => navigator.clipboard.writeText(draft), "Скопировано")
+            act(() => navigator.clipboard.writeText(draft), tr("Скопировано"))
           }
         >
-          Копировать
+          {tr("Копировать")}
         </Button>
         <select
-          aria-label="Статус вакансии"
+          aria-label={tr("Статус вакансии")}
           disabled={busy}
           value={status}
           onChange={(e) => change({ status: e.target.value })}
@@ -246,7 +247,7 @@ function Detail({ job, state, edit, setEdit, act, busy, openCv }) {
                   act(() => post("apply/resolve", { id: job.id, attempt_id: attempt.attempt_id, result }))
                 }
               >
-                {i ? "Проверил — не отправлено" : "Проверил — отправлено"}
+                {i ? tr("Проверил — не отправлено") : tr("Проверил — отправлено")}
               </Button>
             ))}
         </>
@@ -254,14 +255,14 @@ function Detail({ job, state, edit, setEdit, act, busy, openCv }) {
       </>}
       {job.salary_history?.length > 0 && (
         <details>
-          <summary>Зарплата · {job.salary_history[0].amount}</summary>
+          <summary>{tr("Зарплата ·")} {job.salary_history[0].amount}</summary>
           {job.salary_history.map(({ amount, observed_at }, i) => (
             <p key={i}>{observed_at} UTC · {amount}</p>
           ))}
         </details>
       )}
       <details>
-        <summary>Описание вакансии</summary>
+        <summary>{tr("Описание вакансии")}</summary>
         <pre>{job.description}</pre>
       </details>
     </>

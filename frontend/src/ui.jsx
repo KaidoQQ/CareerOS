@@ -1,3 +1,4 @@
+import { tr, dateLocale } from "./locale";
 import compass from "../../desktop/icons/icon.png";
 import React from "react";
 export function Icon({ name }) {
@@ -23,7 +24,7 @@ export function Field({ label, children }) {
   );
 }
 export function workplace(job) {
-  const modes = { office: "В офисе", hybrid: "Гибрид", remote: "Удалённо", office_remote: "Офис или удалённо" };
+  const modes = { office: tr("В офисе"), hybrid: tr("Гибрид"), remote: tr("Удалённо"), office_remote: tr("Офис или удалённо") };
   let city = job.location;
   if (city?.startsWith("{") || city?.startsWith("[")) {
     try {
@@ -31,27 +32,30 @@ export function workplace(job) {
       city = places.map(p => [p?.address?.addressLocality, p?.address?.addressCountry].filter(x => typeof x === "string").join(", ")).filter(Boolean).join(" / ");
     } catch { city = ""; }
   }
-  return [city && city !== "See posting" ? city : "Город не указан", modes[job.work_mode] || "Формат не указан"].join(" · ");
+  return [city && city !== "See posting" ? city : tr("Город не указан"), modes[job.work_mode] || tr("Формат не указан")].join(" · ");
 }
 
 export const statuses = {
-  new: "Новое",
-  draft: "Черновик",
-  reviewed: "Проверено",
-  applied: "Отправлено",
-  archived: "Архив",
+  get new() { return tr("Новое"); },
+  get draft() { return tr("Черновик"); },
+  get reviewed() { return tr("Проверено"); },
+  get applied() { return tr("Отправлено"); },
+  get archived() { return tr("Архив"); },
 };
 export function published(job) {
-  if (!job.published_at) return "Дата публикации неизвестна";
+  if (!job.published_at) return tr("Дата публикации неизвестна");
   const d = new Date(job.published_at),
     age = Date.now() - d;
   return (
-    (age >= 0 && age < 86400000 ? "Новое · " : "Опубликовано · ") +
-    d.toLocaleDateString("ru-RU")
+    (age >= 0 && age < 86400000 ? tr("Новое ·") + " " : tr("Опубликовано ·") + " ") +
+    d.toLocaleDateString(dateLocale())
   );
 }
 
+import { currentLanguage, setLanguage } from "./locale";
+
 export function Brand() {
+  const english = currentLanguage() === "en";
   const icon = React.useRef(null);
   const spin = React.useRef(null);
 
@@ -65,9 +69,17 @@ export function Brand() {
   }
 
   return (
+    <div className="brand-row">
     <b className="brand" onMouseEnter={turnCompass}>
       <img ref={icon} src={compass} width="37" height="37" alt="" />
       Career<span>OS</span>
     </b>
+    <button className="locale-toggle" type="button" lang={english ? "ru" : "en"}
+      aria-label={english ? "Переключить на русский" : "Switch to English"}
+      title={english ? "Русский" : "English"}
+      onClick={() => setLanguage(english ? "ru" : "en")}>
+      {english ? "RU" : "EN"}
+    </button>
+    </div>
   );
 }

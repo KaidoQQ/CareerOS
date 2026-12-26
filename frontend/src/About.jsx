@@ -1,24 +1,24 @@
+import { tr } from "./locale";
 import React from "react";
 
 export default function About() {
   return (
-    <article className="showcase" lang="en">
+    <article className="showcase">
       <div className="panel hero" style={{ textAlign: "center" }}>
-        <div className="eyebrow">OPEN-SOURCE CAREER INTELLIGENCE</div>
+        <div className="eyebrow">{tr("ПОИСК РАБОТЫ С ОТКРЫТЫМ КОДОМ")}</div>
         <h1>
-          The operating system
+          {tr("Операционная система")}
           <br />
-          for your career.
+          {tr("для вашей карьеры.")}
         </h1>
         <p>
-          One intelligent workspace for job discovery, market insights, resume
-          optimization and application management.
+          {tr("Поиск вакансий, анализ рынка, подготовка резюме и отслеживание откликов в одном месте.")}
         </p>
         <a
           className="btn"
           href="https://github.com/KaidoQQ/CareerOS/archive/refs/heads/main.zip"
         >
-          Download CareerOS
+          {tr("Скачать CareerOS")}
         </a>{" "}
         <a
           className="btn secondary"
@@ -29,22 +29,22 @@ export default function About() {
           GitHub
         </a>
         <div
-          aria-label="Sample data"
+          aria-label={tr("Примеры данных")}
           className="panel"
           style={{ margin: "30px auto", maxWidth: "680px", textAlign: "left" }}
         >
-          <h3>Career Overview</h3>
+          <h3>{tr("Обзор карьеры")}</h3>
           <div className="show-grid">
             <div className="panel">
-              Opportunities
+              {tr("Вакансии")}
               <div className="num">128</div>
             </div>
             <div className="panel">
-              Applications
+              {tr("Отклики")}
               <div className="num">47</div>
             </div>
             <div className="panel">
-              Match
+              {tr("Совпадение")}
               <div className="num green">92%</div>
             </div>
           </div>
@@ -57,35 +57,35 @@ export default function About() {
             <div style={{ height: "95%" }}></div>
           </div>
         </div>
-        <small>Open Source · Local-first · Your data, your control</small>
-        <h2 style={{ marginTop: "30px" }}>Everything your career needs.</h2>
+        <small>{tr("Открытый код · Локальное хранение · Контроль над данными")}</small>
+        <h2 style={{ marginTop: "30px" }}>{tr("Инструменты для поиска работы")}</h2>
         <div className="show-grid">
           <div className="panel">
-            <h3>Discover smarter</h3>
-            <p>Find relevant opportunities.</p>
+            <h3>{tr("Поиск")}</h3>
+            <p>{tr("Найдите подходящие вакансии.")}</p>
           </div>
           <div className="panel">
-            <h3>Learn your market</h3>
-            <p>Understand demand and skills.</p>
+            <h3>{tr("Анализ рынка")}</h3>
+            <p>{tr("Узнайте, какие навыки востребованы.")}</p>
           </div>
           <div className="panel">
-            <h3>Improve your resume</h3>
-            <p>Evaluate your candidacy.</p>
+            <h3>{tr("Работа с резюме")}</h3>
+            <p>{tr("Оцените соответствие вакансии.")}</p>
           </div>
           <div className="panel">
-            <h3>Manage applications</h3>
-            <p>Track your entire journey.</p>
+            <h3>{tr("Управление откликами")}</h3>
+            <p>{tr("Следите за каждым этапом отбора.")}</p>
           </div>
         </div>
       </div>
 
-      <h2 className="samples">Marketing cards · Demo</h2>
+      <h2 className="samples">{tr("Примеры карточек")}</h2>
 
       <div className="show-grid">
         <div className="panel poster">
-          <div className="eyebrow">CareerOS / MARKET REPORT</div>
-          <h2>The Python Job Market</h2>
-          <small>Poland · Monthly Insights</small>
+          <div className="eyebrow">{tr("CareerOS / ОБЗОР РЫНКА")}</div>
+          <h2>{tr("Вакансии Python")}</h2>
+          <small>{tr("Польша · Обзор за месяц")}</small>
           <div className="show-bars">
             <div style={{ height: "30%" }}></div>
             <div style={{ height: "50%" }}></div>
@@ -96,8 +96,8 @@ export default function About() {
           <small>CAREER INTELLIGENCE</small>
         </div>
         <div className="panel poster" style={{ background: "#292219" }}>
-          <div className="eyebrow">CareerOS / SKILL REPORT</div>
-          <h2>What skills do employers want?</h2>
+          <div className="eyebrow">{tr("CareerOS / НАВЫКИ")}</div>
+          <h2>{tr("Какие навыки ищут работодатели?")}</h2>
           <div style={{ display: "grid", gap: "10px" }}>
             <div className="meter">
               <i style={{ width: "95%", background: "#fcd34d" }}></i>
@@ -112,11 +112,11 @@ export default function About() {
               <i style={{ width: "43%", background: "#fcd34d" }}></i>
             </div>
           </div>
-          <small>TECHNOLOGY INSIGHTS</small>
+          <small>{tr("ОБЗОР ТЕХНОЛОГИЙ")}</small>
         </div>
         <div className="panel poster" style={{ background: "#202020" }}>
-          <div className="eyebrow">CareerOS / SALARY REPORT</div>
-          <h2>Developer Salary Trends</h2>
+          <div className="eyebrow">{tr("CareerOS / ЗАРПЛАТЫ")}</div>
+          <h2>{tr("Динамика зарплат разработчиков")}</h2>
           <svg viewBox="0 0 160 80" width="100%">
             <path
               d="M5 70 L30 50 L55 58 L80 30 L110 35 L155 8"
@@ -130,11 +130,11 @@ export default function About() {
               opacity=".12"
             />
           </svg>
-          <small>MARKET INTELLIGENCE</small>
+          <small>{tr("АНАЛИЗ РЫНКА")}</small>
         </div>
         <div className="panel poster">
-          <div className="eyebrow">CareerOS / PRODUCT UPDATE</div>
-          <h2>Meet Adaptive Scoring.</h2>
+          <div className="eyebrow">{tr("CareerOS / ОБНОВЛЕНИЯ")}</div>
+          <h2>{tr("Адаптивная оценка вакансий")}</h2>
           <svg
             viewBox="0 0 100 100"
             width="100%"
@@ -162,11 +162,11 @@ export default function About() {
               AI
             </text>
           </svg>
-          <small>BUILT FOR YOUR CAREER</small>
+          <small>{tr("ДЛЯ ВАШЕЙ КАРЬЕРЫ")}</small>
         </div>
       </div>
       <details className="samples">
-        <summary>Design system · Graphite Orange</summary>
+        <summary>{tr("Дизайн-система · Graphite Orange")}</summary>
         <DesignSystem />
       </details>
     </article>
@@ -208,15 +208,14 @@ function DesignSystem() {
         ))}
       </div>
       <div className="panel typography">
-        <div className="eyebrow">TYPOGRAPHY / SPACE GROTESK</div>
-        <h1>Your career. One operating system.</h1>
-        <h2>Career Overview</h2>
-        <p>Discover opportunities and understand your market.</p>
+        <div className="eyebrow">{tr("ТИПОГРАФИКА / SPACE GROTESK")}</div>
+        <h1>{tr("Ваша карьера в одной системе.")}</h1>
+        <h2>{tr("Обзор карьеры")}</h2>
+        <p>{tr("Ищите вакансии и изучайте рынок.")}</p>
         <div className="num">128 · 96% · 47</div>
         <p>400 Regular · 500 Medium · 600 Semibold · 700 Bold</p>
-        <small lang="ru">
-          Кириллица: системный запасной шрифт, если символы отсутствуют в Space
-          Grotesk.
+        <small>
+          {tr("Кириллица: системный запасной шрифт, если символы отсутствуют в Space Grotesk.")}
         </small>
       </div>
     </section>

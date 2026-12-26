@@ -207,3 +207,7 @@ footer{flex-wrap:wrap;gap:20px;color:var(--muted)}
   #sample h3{font-size:21px}
   .demo #guide h3{font-size:16px}
 }
+
+#film{width:100%;margin:12px 0 0;scroll-margin-top:20px}
+#film video{display:block;width:100%;max-height:78svh;aspect-ratio:16/9;background:#101012;border:1px solid var(--line);border-radius:18px}
+#film figcaption{font-size:15px;line-height:1.55;color:var(--muted);margin-top:12px}

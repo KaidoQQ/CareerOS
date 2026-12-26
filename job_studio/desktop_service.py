@@ -9,6 +9,20 @@ from filelock import FileLock, Timeout
 from . import core, desktop_tools, desktop_workspace, endpoint, recovery, server
 
 
+def read_language(directory):
+    try:
+        lang = json.loads((directory / "language.json").read_text("utf8"))
+        return lang if lang in ("ru", "en") else None
+    except (OSError, ValueError):
+        return None
+
+
+def save_language(directory, lang):
+    if lang not in ("ru", "en"):
+        raise ValueError("Invalid language")
+    core.write_config(directory / "language.json", lang)
+
+
 class DesktopHandler(server.Handler):
     desktop = True
     guard = threading.Lock()
@@ -35,12 +49,12 @@ class DesktopHandler(server.Handler):
                 view = json.loads((core.DATA / "desktop-view.json").read_text("utf8"))
             except (OSError, ValueError):
                 view = {}
-            self.reply({"view": view, "hold": (core.DATA / "review-before-submit").exists()})
+            self.reply({"view": view, "language": read_language(core.DATA), "hold": (core.DATA / "review-before-submit").exists()})
 
     def do_POST(self):
         from .http_rejection import discard_rejected_body
 
-        if self.path not in ("/api/desktop/view", "/api/desktop/pdf"):
+        if self.path not in ("/api/desktop/view", "/api/desktop/pdf", "/api/desktop/language"):
             return super().do_POST()
         origin = self.server.recovery.origin
         if (self.headers.get_all("Host") != [origin[7:]] or self.headers.get_all("Origin") != [origin]
@@ -52,9 +66,16 @@ class DesktopHandler(server.Handler):
             if not 0 < length <= 200000:
                 raise ValueError()
             value = json.loads(self.rfile.read(length))
+            if self.path == "/api/desktop/language":
+                with self.guard:
+                    try:
+                        save_language(core.DATA, value["language"])
+                    except OSError:
+                        return self.reply({"error": "Could not save language"}, 500)
+                return self.reply({"ok": True})
             if self.path == "/api/desktop/pdf":
                 try:
-                    return self.reply({"path": desktop_tools.pick_pdf()})
+                    return self.reply({"path": desktop_tools.pick_pdf(read_language(core.DATA))})
                 except Exception:
                     return self.reply({"error": "Не удалось открыть PDF. Проверьте формат и доступ."}, 400)
             if not isinstance(value, dict) or type(value.get("seq")) is not int:

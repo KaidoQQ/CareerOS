@@ -1,3 +1,4 @@
+import { tr } from "./locale";
 import React, { useEffect, useState } from "react";
 import { managed, post, readOnly } from "./studio";
 
@@ -20,7 +21,7 @@ export function PdfPicker({ onChoose }) {
     }
   }
   return <>
-    <button type="button" disabled={busy} onClick={browse}>{busy ? "Выберите файл…" : "Выбрать PDF…"}</button>
+    <button type="button" disabled={busy} onClick={browse}>{busy ? tr("Выберите файл…") : tr("Выбрать PDF…")}</button>
     {error && <span role="alert">{error}</span>}
   </>;
 }
@@ -35,17 +36,17 @@ export default function Diagnostics() {
     return () => controller.abort();
   }, [revision]);
   return <section className="section panel desktop-checks">
-    <h2>Компоненты приложения</h2>
-    {!result && <p role="status">Проверяю компоненты…</p>}
+    <h2>{tr("Компоненты приложения")}</h2>
+    {!result && <p role="status">{tr("Проверяю компоненты…")}</p>}
     {result?.error && <p role="alert">{result.error}</p>}
     {result?.checks && <dl aria-live="polite">
       {result.checks.map(([name, ok, message]) => <div key={name}>
-        <dt>{name}</dt><dd className={ok ? "ready" : "warning"}>{message}</dd>
+        <dt>{tr(name)}</dt><dd className={ok ? "ready" : "warning"}>{tr(message)}</dd>
       </div>)}
     </dl>}
-    <button disabled={!result} onClick={() => { setResult(null); retry(n => n + 1); }}>Проверить снова</button>
-    <h2>Управление</h2>
-    <p>Alt + ← / → — история · Ctrl + K — поиск · Ctrl + плюс / минус — масштаб · Ctrl + 0 — сброс</p>
-    <p>При закрытии выберите «Нет», чтобы оставить приложение в трее. Для выхода откройте меню значка CareerOS.</p>
+    <button disabled={!result} onClick={() => { setResult(null); retry(n => n + 1); }}>{tr("Проверить снова")}</button>
+    <h2>{tr("Управление")}</h2>
+    <p>{tr("Alt + ← / → — история · Ctrl + K — поиск · Ctrl + плюс / минус — масштаб · Ctrl + 0 — сброс")}</p>
+    <p>{tr("При закрытии выберите «Нет», чтобы оставить приложение в трее. Для выхода откройте меню значка CareerOS.")}</p>
   </section>;
 }

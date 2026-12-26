@@ -1,3 +1,4 @@
+import { tr } from "./locale";
 import { useTransferField } from "./Recovery";
 import React, { useEffect, useState } from "react";
 import {Analytics, ImportCSV} from "./OutreachTools";
@@ -7,8 +8,8 @@ import MailQueue, { Stage } from "./MailQueue";
 import { post } from "./studio";
 import { Button, Field } from "./ui";
 
-const labels = { new: "Без статуса", saved: "В планах", contacted: "Написал", replied: "Ответили", interview:"Собеседование", offer:"Оффер", rejected:"Отказ", skip: "Пропустить" };
-const options = Object.entries(labels).map(([key, text]) => <option key={key} value={key}>{text}</option>);
+const labels = { get new() { return tr("Без статуса"); }, get saved() { return tr("В планах"); }, get contacted() { return tr("Написал"); }, get replied() { return tr("Ответили"); }, get interview() { return tr("Собеседование"); }, get offer() { return tr("Оффер"); }, get rejected() { return tr("Отказ"); }, get skip() { return tr("Пропустить"); } };
+const options = () => Object.entries(labels).map(([key, text]) => <option key={key} value={key}>{text}</option>);
 const size = 15;
 
 function Draft({ data, owner, internships, update, initial }) {
@@ -18,7 +19,7 @@ function Draft({ data, owner, internships, update, initial }) {
   const [busy, setBusy] = useState(false);
   const [error,setError] = useState("");
   async function prepare(mode) {
-    if (mode === "ai" && !window.confirm("Передать текст опыта из этого профиля, название компании и должность настроенному AI-провайдеру?")) return;
+    if (mode === "ai" && !window.confirm(tr("Передать текст опыта из этого профиля, название компании и должность настроенному AI-провайдеру?"))) return;
     setBusy(true); setError("");
     try {
       await post("outreach/draft",{owner, id:data.id, internships, mode, revision:draft?.revision || 0, text:mode === "edit" ? text : ""});
@@ -28,19 +29,19 @@ function Draft({ data, owner, internships, update, initial }) {
   }
   const dirty = draft && text !== draft.body;
   return <section className="draft-box">
-    <h3>Черновик письма</h3>
-    <p className="muted">Проверь факты и добавь подпись. Письма не отправляются.</p>
+    <h3>{tr("Черновик письма")}</h3>
+    <p className="muted">{tr("Проверь факты и добавь подпись. Письма не отправляются.")}</p>
     {draft && <>
-      <small>Версия {draft.revision} · {draft.mode} · {draft.evidence.title}</small>
-      {draft.stale && <p role="alert">Изменились исходные данные. Подготовь новую версию.</p>}
-      <textarea aria-label="Текст черновика" value={text} readOnly={draft.stale || busy} maxLength={8000} onChange={e=>setText(e.target.value)} />
+      <small>{tr("Версия")} {draft.revision} · {draft.mode} · {draft.evidence.title}</small>
+      {draft.stale && <p role="alert">{tr("Изменились исходные данные. Подготовь новую версию.")}</p>}
+      <textarea aria-label={tr("Текст черновика")} value={text} readOnly={draft.stale || busy} maxLength={8000} onChange={e=>setText(e.target.value)} />
     </>}
     <div className="actions">
-      {dirty && <Button disabled={busy || !text.trim()} icon="save" onClick={()=>prepare("edit")}>Сохранить версию</Button>}
-      <Button disabled={busy || dirty} onClick={()=>prepare("local")}>Локальный черновик</Button>
-      <Button disabled={busy || dirty} onClick={()=>prepare("ai")}>Написать с AI</Button>
+      {dirty && <Button disabled={busy || !text.trim()} icon="save" onClick={()=>prepare("edit")}>{tr("Сохранить версию")}</Button>}
+      <Button disabled={busy || dirty} onClick={()=>prepare("local")}>{tr("Локальный черновик")}</Button>
+      <Button disabled={busy || dirty} onClick={()=>prepare("ai")}>{tr("Написать с AI")}</Button>
     </div>
-    {busy && <p role="status">Готовлю черновик…</p>}
+    {busy && <p role="status">{tr("Готовлю черновик…")}</p>}
     {error && <p role="alert">{error}</p>}
   </section>;
 }
@@ -75,57 +76,57 @@ function Company({ initial, data, owner, update, open, internships, sender, refr
   return <section className="panel section company-detail">
     <h2>{data.name}</h2>
     <div className="studio-tabs">
-      {Object.entries({overview:"Обзор",contacts:"Контакты",draft:"Письмо",history:"История"}).map(([key,title])=>
+      {Object.entries({overview:tr("Обзор"),contacts:tr("Контакты"),draft:tr("Письмо"),history:tr("История")}).map(([key,title])=>
         <Button key={key} aria-pressed={panel===key} onClick={()=>setPanel(key)}>{title}</Button>)}
     </div>
     {error && <p role="alert">{error}</p>}
     <div className="company-pane" hidden={panel!=="overview"}>
     <div className="company-score"><strong>{data.rating.score} / 100</strong>
       {data.rating.title && <Button icon="arrow" onClick={()=>open(data.rating.job_id)}>{data.rating.title}</Button>}
-      <div>{data.rating.reasons.join(" · ")}</div>
+      <div>{data.rating.reasons.map(tr).join(" · ")}</div>
       <small>{data.rating.missing.join(" · ")}</small>
       <Button disabled={busy || !data.rating.job_id} onClick={()=>{
-        if (window.confirm("Передать опыт из профиля и текст вакансии AI-провайдеру для анализа?")) save("analysis", {});
-      }}>Разобрать с AI</Button>
+        if (window.confirm(tr("Передать опыт из профиля и текст вакансии AI-провайдеру для анализа?"))) save("analysis", {});
+      }}>{tr("Разобрать с AI")}</Button>
       {advice && <p>{advice}</p>}
     </div>
-    <details><summary>Связанные вакансии · последние {data.jobs.length}</summary><div className="actions">{data.jobs.map(j => <Button key={j.id} onClick={() => open(j.id)} icon="arrow">{j.title}</Button>)}</div></details>
+    <details><summary>{tr("Связанные вакансии · последние")} {data.jobs.length}</summary><div className="actions">{data.jobs.map(j => <Button key={j.id} onClick={() => open(j.id)} icon="arrow">{j.title}</Button>)}</div></details>
     <CompanyIdentity {...{owner,data,update}} />
     </div>
     <div className="company-pane" hidden={panel!=="contacts"}>
-    {data.imported?.map(url=><Button key={url} onClick={()=>setSite(url)}>Из CSV · {url}</Button>)}
-    <a target="_blank" rel="noreferrer" href={"https://www.google.com/search?q=" + encodeURIComponent(data.name + " official careers")}>Найти официальный сайт ↗</a>
-    {data.candidates.length > 0 && <><p className="muted">Ссылки из вакансий. Проверь принадлежность компании.</p>
+    {data.imported?.map(url=><Button key={url} onClick={()=>setSite(url)}>{tr("Из CSV ·")} {url}</Button>)}
+    <a target="_blank" rel="noreferrer" href={"https://www.google.com/search?q=" + encodeURIComponent(data.name + " official careers")}>{tr("Найти официальный сайт ↗")}</a>
+    {data.candidates.length > 0 && <><p className="muted">{tr("Ссылки из вакансий. Проверь принадлежность компании.")}</p>
       {data.domains.map(d => <div key={d.url} className="domain-option">
         <Button onClick={() => setSite(d.url)}>{d.url}</Button>
-        <small>{d.brand ? "Совпадение названия" : "Название не подтверждено"}{d.shared && " · У нескольких компаний"}</small>
+        <small>{d.brand ? tr("Совпадение названия") : tr("Название не подтверждено")}{d.shared && " " + tr("· У нескольких компаний")}</small>
         {d.evidence.map(e => <Button key={e.job_id+e.kind} onClick={()=>open(e.job_id)} icon="arrow">
-          {{careers:"Карьерный сайт",mailbox:"Почта",link:"Ссылка"}[e.kind]} · {e.job_id.slice(0,8)}{e.expired && " · Истекла"}
+          {{careers:tr("Карьерный сайт"),mailbox:tr("Почта"),link:tr("Ссылка")}[e.kind]} · {e.job_id.slice(0,8)}{e.expired && " " + tr("· Истекла")}
         </Button>)}
       </div>)}</>}
-    <Button disabled={busy} onClick={()=>save("search-domains",{provider:"bing"})}>Искать по названию через Bing · без ключа</Button>
-    <Button disabled={busy} onClick={()=>window.confirm("Найти сайты через Brave Search по названию «"+data.name+"»? Запрос расходует квоту API.") && save("search-domains",{})}>Искать сайты через Brave</Button>
+    <Button disabled={busy} onClick={()=>save("search-domains",{provider:"bing"})}>{tr("Искать по названию через Bing · без ключа")}</Button>
+    <Button disabled={busy} onClick={()=>window.confirm(tr("Найти сайты через Brave Search по названию «")+data.name+tr("»? Запрос расходует квоту API.")) && save("search-domains",{})}>{tr("Искать сайты через Brave")}</Button>
     {results !== null && <div>
-      <p className="muted">Найдено {results.length}. Ссылки видны только в этой карточке. Проверь сайт самостоятельно перед вводом адреса.</p>
-      {results.map(item=><p key={item.website}><a target="_blank" rel="noreferrer" href={item.source}>{item.website} ↗</a> · {item.match ? "Есть совпадение с названием или источниками" : "Проверь принадлежность сайта"}</p>)}
-      <Button onClick={()=>setResults(null)}>Закрыть результаты</Button>
+      <p className="muted">{tr("Найдено")} {results.length}{tr(". Ссылки видны только в этой карточке. Проверь сайт самостоятельно перед вводом адреса.")}</p>
+      {results.map(item=><p key={item.website}><a target="_blank" rel="noreferrer" href={item.source}>{item.website} ↗</a> · {item.match ? tr("Есть совпадение с названием или источниками") : tr("Проверь принадлежность сайта")}</p>)}
+      <Button onClick={()=>setResults(null)}>{tr("Закрыть результаты")}</Button>
     </div>}
-    <p className="muted">Обновление заменит адреса во всех профилях.</p>
-    <Field label="Сайт работодателя"><input placeholder="https://example.com" value={site} onChange={e => setSite(e.target.value)} /></Field>
-    <p className="muted">Можно вставить прямую HTTPS-ссылку на вакансию на сайте компании. Проверим её первой.</p>
-    <Button disabled={busy || !site.trim()} icon="globe" onClick={() => save("scan", {website:site})}>Обновить контакты</Button>
-    {data.checked && <p className="muted">{data.website} · {new Date(data.checked*1000).toLocaleDateString()} · Адресов найдено {data.contacts.length}</p>}
-    {data.contacts.map(c => <p key={c.email}>{c.email} · <a href={c.source} target="_blank" rel="noreferrer">Источник ↗</a></p>)}
+    <p className="muted">{tr("Обновление заменит адреса во всех профилях.")}</p>
+    <Field label={tr("Сайт работодателя")}><input placeholder="https://example.com" value={site} onChange={e => setSite(e.target.value)} /></Field>
+    <p className="muted">{tr("Можно вставить прямую HTTPS-ссылку на вакансию на сайте компании. Проверим её первой.")}</p>
+    <Button disabled={busy || !site.trim()} icon="globe" onClick={() => save("scan", {website:site})}>{tr("Обновить контакты")}</Button>
+    {data.checked && <p className="muted">{data.website} · {new Date(data.checked*1000).toLocaleDateString()} {tr("· Адресов найдено")} {data.contacts.length}</p>}
+    {data.contacts.map(c => <p key={c.email}>{c.email} · <a href={c.source} target="_blank" rel="noreferrer">{tr("Источник ↗")}</a></p>)}
     </div>
     <div className="company-pane" hidden={panel!=="draft"}>
-    {initial && initial.revision!==data.draft?.revision && <p role="alert">Версия письма изменилась. Проверьте прежнюю вкладку.</p>}
+    {initial && initial.revision!==data.draft?.revision && <p role="alert">{tr("Версия письма изменилась. Проверьте прежнюю вкладку.")}</p>}
     <Draft initial={initial} key={data.draft?.revision || 0} {...{data,owner,internships,update}} />
     <Stage {...{data,owner,sender,refresh}} />
     </div>
     <div className="company-pane" hidden={panel!=="history"}>
-    <Field label="Статус"><select value={status} onChange={e=>setStatus(e.target.value)}>{options}</select></Field>
-    <Field label="Заметка"><textarea rows={3} maxLength={2000} value={note} onChange={e=>setNote(e.target.value)} /></Field>
-    <Button disabled={busy} icon="save" onClick={() => save("record", { state:status, note, revision:data.events[0]?.id || 0 })}>Записать в историю</Button>
+    <Field label={tr("Статус")}><select value={status} onChange={e=>setStatus(e.target.value)}>{options()}</select></Field>
+    <Field label={tr("Заметка")}><textarea rows={3} maxLength={2000} value={note} onChange={e=>setNote(e.target.value)} /></Field>
+    <Button disabled={busy} icon="save" onClick={() => save("record", { state:status, note, revision:data.events[0]?.id || 0 })}>{tr("Записать в историю")}</Button>
     {data.events.map(e => <article key={e.id}><strong>{labels[e.state]}</strong> · {new Date(e.created*1000).toLocaleString()}<p>{e.note}</p></article>)}
     </div>
   </section>;
@@ -180,7 +181,7 @@ export default function Outreach({ directory, initial, owner, switchProfile, ope
     setBusy(true); setError("");
     try {
       const r = await post("outreach/discover",{owner});
-      setMessage("Добавлено компаний " + r.added + " · Связано вакансий " + r.linked);
+      setMessage(tr("Добавлено компаний") + " " + r.added + " " + tr("· Связано вакансий") + " " + r.linked);
       reset(); setState(""); setQuery(""); update();
     } catch(e) {setError(e.message);}
     finally {setBusy(false);}
@@ -188,27 +189,27 @@ export default function Outreach({ directory, initial, owner, switchProfile, ope
   return <div className="outreach">
     <div className="outreach-bar">
       <div className="studio-tabs">
-        {Object.entries({companies:"Компании",review:"На проверке",sent:"Отправленные",stats:"Аналитика",csv:"Импорт CSV",gmail:"Gmail"}).filter(([id])=>!managed || ["companies","stats","csv"].includes(id)).map(([key,title])=>
+        {Object.entries({companies:tr("Компании"),review:tr("На проверке"),sent:tr("Отправленные"),stats:tr("Аналитика"),csv:tr("Импорт CSV"),gmail:"Gmail"}).filter(([id])=>!managed || ["companies","stats","csv"].includes(id)).map(([key,title])=>
           <Button key={key} onClick={()=>navigate(key)} aria-pressed={tab===key}>{title}
             {key==="review" && mail.items.some(r=>r.state==="review") && <b>{mail.items.filter(r=>r.state==="review").length}</b>}
           </Button>)}
       </div>
-        <select aria-label="Профиль Outreach" value={owner} onChange={e=>switchProfile(Number(e.target.value))}>{list?.profiles.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>
+        <select aria-label={tr("Профиль Outreach")} value={owner} onChange={e=>switchProfile(Number(e.target.value))}>{list?.profiles.map(p=><option key={p.id} value={p.id}>{p.id === 1 && p.name === "Основной" ? tr("Основной") : p.name}</option>)}</select>
     </div>
     <section hidden={tab!=="companies"} className="panel section">
-      <div className="actions"><h2>Компании · {list?.total ?? "…"}</h2>
-        <Button className="primary" icon="plus" onClick={discover} disabled={busy}>Собрать из вакансий</Button></div>
+      <div className="actions"><h2>{tr("Компании ·")} {list?.total ?? "…"}</h2>
+        <Button className="primary" icon="plus" onClick={discover} disabled={busy}>{tr("Собрать из вакансий")}</Button></div>
 
       <div className="directory-tools">
-        <input aria-label="Поиск компании" placeholder="Поиск компании" value={query} onChange={e=>{reset();setQuery(e.target.value);}} />
-        <select aria-label="Фильтр статуса" value={state} onChange={e=>{reset();setState(e.target.value);}}><option value="">Все статусы</option>{options}</select>
+        <input aria-label={tr("Поиск компании")} placeholder={tr("Поиск компании")} value={query} onChange={e=>{reset();setQuery(e.target.value);}} />
+        <select aria-label={tr("Фильтр статуса")} value={state} onChange={e=>{reset();setState(e.target.value);}}><option value="">{tr("Все статусы")}</option>{options()}</select>
 
-      <select aria-label="Порядок компаний" value={order} onChange={e=>{reset();setDetail(null);setOrder(e.target.value);}}>
-        <option value="name">По названию</option><option value="score">По соответствию профилю</option>
-        <option value="intern">Приоритет стажировкам</option>
+      <select aria-label={tr("Порядок компаний")} value={order} onChange={e=>{reset();setDetail(null);setOrder(e.target.value);}}>
+        <option value="name">{tr("По названию")}</option><option value="score">{tr("По соответствию профилю")}</option>
+        <option value="intern">{tr("Приоритет стажировкам")}</option>
       </select></div>
       {message && <p role="status">{message}</p>}
-      {error && <p role="alert">{error} <Button onClick={update}>Повторить загрузку</Button></p>}
+      {error && <p role="alert">{error} <Button onClick={update}>{tr("Повторить загрузку")}</Button></p>}
     </section>
     {tab==="stats" && <Analytics owner={owner} openLetters={openLetters}/>}
     {tab==="csv" && <ImportCSV owner={owner} update={update}/>}
@@ -216,14 +217,14 @@ export default function Outreach({ directory, initial, owner, switchProfile, ope
     <div hidden={tab!=="companies"} className="directory-grid">
       <section>
         {list?.items.map(c => <Button className="company-row" aria-pressed={id===c.id} key={c.id} onClick={()=>{setId(c.id);update();}}>
-          <span><strong>{c.name}</strong><small>Вакансий {c.jobs} · Контактов {c.contacts}{c.applied ? " · Уже откликались" : ""}{c.contacted ? " · Был контакт" : ""}</small></span>
+          <span><strong>{c.name}</strong><small>{tr("Вакансий")} {c.jobs} {tr("· Контактов")} {c.contacts}{c.applied ? " " + tr("· Уже откликались") : ""}{c.contacted ? " " + tr("· Был контакт") : ""}</small></span>
           <span>{c.rating && <strong>{c.rating.score}/100 · </strong>}{labels[c.state]}</span></Button>)}
-        {list?.total === 0 && <p>{query || state ? "Нет совпадений" : "Собери компании из сохранённых вакансий."}</p>}
-        {list?.total > size && <div className="actions"><Button disabled={!offset} onClick={()=>setOffset(offset-size)}>Назад</Button>
-          {offset+1}–{offset+list.items.length} <Button disabled={offset+size>=list.total} onClick={()=>setOffset(offset+size)}>Далее</Button></div>}
+        {list?.total === 0 && <p>{query || state ? tr("Нет совпадений") : tr("Собери компании из сохранённых вакансий.")}</p>}
+        {list?.total > size && <div className="actions"><Button disabled={!offset} onClick={()=>setOffset(offset-size)}>{tr("Назад")}</Button>
+          {offset+1}–{offset+list.items.length} <Button disabled={offset+size>=list.total} onClick={()=>setOffset(offset+size)}>{tr("Далее")}</Button></div>}
       </section>
       {id && id===detail?.id ? <Company initial={initial?.id===id ? initial : null} key={id} data={detail} sender={mail.address} {...{owner,open,update,internships,refresh}} /> :
-        <section className="panel section"><h2>Карточка компании</h2><p className="muted">Выбери компанию, чтобы проверить контакты и историю обращений.</p></section>}
+        <section className="panel section"><h2>{tr("Карточка компании")}</h2><p className="muted">{tr("Выбери компанию, чтобы проверить контакты и историю обращений.")}</p></section>}
     </div>
   </div>;
 }

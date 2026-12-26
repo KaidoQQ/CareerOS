@@ -57,7 +57,7 @@ def latest(key):
 
 
 PUBLIC = {
-    "index.html", "style.css", "compass.js", "site.js", "demo.html", "demo.js",
+    "index.html", "style.css", "compass.js", "site.js", "demo.html", "demo.js", "tour.mp4", "tour.jpg", "tour.en.vtt",
     "bricolage-grotesque.woff2", "bricolage-grotesque-OFL.txt",
     "manrope.woff2", "manrope-OFL.txt",
     "unbounded.woff2", "unbounded-OFL.txt",

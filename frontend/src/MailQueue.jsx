@@ -1,15 +1,16 @@
+import { tr } from "./locale";
 import { useTransferField } from "./Recovery";
 import MailMonitor from "./MailMonitor";
 import React, { useEffect, useState } from "react";
 import { post } from "./studio";
 import { Button, Field } from "./ui";
 
-const names = { review:"Проверка", queued:"В очереди", sending:"Отправляется", sent:"Отправлено",
-  unknown:"Проверить в Gmail → Отправленные", blocked:"Заблокировано", cancelled:"Отменено" };
+const names = { get review() { return tr("Проверка"); }, get queued() { return tr("В очереди"); }, get sending() { return tr("Отправляется"); }, get sent() { return tr("Отправлено"); },
+  get unknown() { return tr("Проверить в Gmail → Отправленные"); }, get blocked() { return tr("Заблокировано"); }, get cancelled() { return tr("Отменено"); } };
 
-const outcomes = {reply:"Ответ",auto:"Автоответ",bounce:"Ошибка доставки",uncertain:"Нужно уточнить",ignored:"Исключено"};
+const outcomes = {get reply() { return tr("Ответ"); },get auto() { return tr("Автоответ"); },get bounce() { return tr("Ошибка доставки"); },get uncertain() { return tr("Нужно уточнить"); },get ignored() { return tr("Исключено"); }};
 
-const reasons = {reference:"Ссылка на исходное письмо", address:"Совпадает адрес", domain:"Совпадает только домен"};
+const reasons = {get reference() { return tr("Ссылка на исходное письмо"); }, get address() { return tr("Совпадает адрес"); }, get domain() { return tr("Совпадает только домен"); }};
 
 function ReplyReview({owner, row, refresh, update}) {
   const [page, setPage] = useState(null);
@@ -19,8 +20,8 @@ function ReplyReview({owner, row, refresh, update}) {
   const [notice, notify] = useState("");
   async function review(operation, fields={}) {
     const selection = fields.mid;
-    if (selection && !window.confirm("Письмо Gmail " + selection + " · " + row.name +
-        "\nЗаписать результат «" + outcomes[fields.kind] + "»?")) return;
+    if (selection && !window.confirm(tr("Письмо Gmail") + " " + selection + " · " + row.name +
+        tr("Записать результат «") + outcomes[fields.kind] + "»?")) return;
     setBusy(true); fail(""); notify("");
     try {
       const result = await post("mail/reply-review",{owner,id:row.id,operation,confirmed:true,...fields});
@@ -29,7 +30,7 @@ function ReplyReview({owner, row, refresh, update}) {
       else {
         setPage(old=>old && {...old, items:old.items.filter(i=>i.mid!==selection)});
         setPending(old=>old.filter(i=>i.mid!==selection));
-        notify("Результат сохранён");
+        notify(tr("Результат сохранён"));
         refresh(); update();
       }
     } catch(e) {fail(e.message)} finally {setBusy(false)}
@@ -37,43 +38,42 @@ function ReplyReview({owner, row, refresh, update}) {
   function choices(mid, operation) {
     return <div className="actions">{["reply","auto","bounce","ignored"].map(kind=>
       <Button key={kind} disabled={busy} onClick={()=>review(operation,{mid,kind})}>
-        {kind==="ignored"?"Исключить":outcomes[kind]}
+        {kind==="ignored"?tr("Исключить"):outcomes[kind]}
       </Button>)}</div>;
   }
   return <details>
-    <summary>Другие цепочки и спорные ответы</summary>
-    <p>Проверка читает только заголовки до 15 входящих писем за раз. Сверьте отправителя и дату в Gmail.
-      Совпадение домена само по себе не подтверждает ответ.</p>
+    <summary>{tr("Другие цепочки и спорные ответы")}</summary>
+    <p>{tr("Проверка читает только заголовки до 15 входящих писем за раз. Сверьте отправителя и дату в Gmail. Совпадение домена само по себе не подтверждает ответ.")}</p>
     <div className="actions">
-      <Button disabled={busy} onClick={()=>review("scan")}>Проверить другие цепочки</Button>
+      <Button disabled={busy} onClick={()=>review("scan")}>{tr("Проверить другие цепочки")}</Button>
       {row.outcomes?.split(",").includes("uncertain") &&
-        <Button disabled={busy} onClick={()=>review("pending")}>Уточнить тип ответа</Button>}
+        <Button disabled={busy} onClick={()=>review("pending")}>{tr("Уточнить тип ответа")}</Button>}
     </div>
-    {busy && <p role="status">Проверяем…</p>}
+    {busy && <p role="status">{tr("Проверяем…")}</p>}
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
     {pending.map(({mid,address,date})=><div key={mid}>
-      <p>Исходная цепочка · {address} {date ? new Date(date).toLocaleString("ru") : ""} · ID {mid}</p>{choices(mid,"resolve")}
+      <p>{tr("Исходная цепочка ·")} {address} {date ? new Date(date).toLocaleString("ru") : ""} · ID {mid}</p>{choices(mid,"resolve")}
     </div>)}
     {page && <>
-      {!page.items.length && <p>На этой странице новых совпадений нет.</p>}
+      {!page.items.length && <p>{tr("На этой странице новых совпадений нет.")}</p>}
       {page.items.map(i=><div key={i.mid}>
         <strong>{i.address}</strong> · {new Date(i.date).toLocaleString("ru")}
-        <p>{reasons[i.reason]} · Предварительно — {outcomes[i.kind]} · ID {i.mid}</p>
+        <p>{reasons[i.reason]} {tr("· Предварительно —")} {outcomes[i.kind]} · ID {i.mid}</p>
         {choices(i.mid,"link")}
       </div>)}
-      {page.cursor && <Button disabled={busy} onClick={()=>review("scan",{cursor:page.cursor})}>Следующие входящие</Button>}
+      {page.cursor && <Button disabled={busy} onClick={()=>review("scan",{cursor:page.cursor})}>{tr("Следующие входящие")}</Button>}
     </>}
   </details>;
 }
 
 async function encodeCV(file) {
   if (!file) return null;
-  if (file.size > 2*1024*1024) throw Error("Максимальный размер PDF — 2 МиБ");
+  if (file.size > 2*1024*1024) throw Error(tr("Максимальный размер PDF — 2 МиБ"));
   const reader = new FileReader();
   const data = await new Promise((resolve,reject)=>{
     reader.onload = () => resolve(reader.result.split(",")[1]);
-    reader.onerror = () => reject(Error("Не удалось прочитать PDF"));
+    reader.onerror = () => reject(Error(tr("Не удалось прочитать PDF")));
     reader.readAsDataURL(file);
   });
   return {name:file.name,data};
@@ -90,21 +90,21 @@ export function Stage({owner, data, sender, refresh}) {
     setBusy(true);
     try {
       await post("mail/stage", {owner,id:data.id,revision:data.draft.revision,recipient:email,sender,subject,cv:await encodeCV(file)});
-      setMessage("Сохранённая версия добавлена на проверку. Открой вкладку «На проверке».");
+      setMessage(tr("Сохранённая версия добавлена на проверку. Открой вкладку «На проверке»."));
       refresh();
     } catch (e) {setMessage(e.message);}
     finally {setBusy(false);}
   }
   return <section className="draft-box">
-    <h3>На проверку · версия {data.draft.revision}</h3>
-    <Field label="Получатель"><select value={email} onChange={e=>setEmail(e.target.value)}>
-      <option value="">Выбери опубликованный адрес</option>
+    <h3>{tr("На проверку · версия")} {data.draft.revision}</h3>
+    <Field label={tr("Получатель")}><select value={email} onChange={e=>setEmail(e.target.value)}>
+      <option value="">{tr("Выбери опубликованный адрес")}</option>
       {data.contacts.map(c=><option key={c.email} value={c.email}>{c.email}</option>)}
     </select></Field>
-    <Field label="Тема письма"><input value={subject} maxLength={160} onChange={e=>setSubject(e.target.value)} /></Field>
-    <Field label="CV · необязательный PDF до 2 МиБ"><input type="file" accept=".pdf" disabled={busy}
+    <Field label={tr("Тема письма")}><input value={subject} maxLength={160} onChange={e=>setSubject(e.target.value)} /></Field>
+    <Field label={tr("CV · необязательный PDF до 2 МиБ")}><input type="file" accept=".pdf" disabled={busy}
       onChange={e=>setFile(e.target.files[0] || null)} /></Field>
-    <Button disabled={busy || !subject.trim() || !data.contacts.some(c=>c.email===email)} onClick={stage}>Добавить на проверку</Button>
+    <Button disabled={busy || !subject.trim() || !data.contacts.some(c=>c.email===email)} onClick={stage}>{tr("Добавить на проверку")}</Button>
     <p role="status">{message}</p>
   </section>;
 }
@@ -136,7 +136,7 @@ export default function MailQueue({tab,navigate,owner,mail,setMail,epoch,refresh
     const ctl = new AbortController();
     const timeout = setTimeout(()=>{
       ctl.abort();
-      setOffline("Сервер долго не отвечает. Повторяем загрузку почты…");
+      setOffline(tr("Сервер долго не отвечает. Повторяем загрузку почты…"));
     },12000);
     const history = tab==="sent" ? {query:search,state:filter,start,end,before,timezone} : undefined;
     const load = setTimeout(()=>post("mail/status",{owner,history},ctl.signal).then(result=>{
@@ -147,7 +147,7 @@ export default function MailQueue({tab,navigate,owner,mail,setMail,epoch,refresh
     }).catch(e=>{
       if (ctl.signal.aborted) return;
       if (e.status===400) {setError(e.message); return;}
-      setOffline(e.status===403 ? "Сессия истекла. Открой CareerOS через батник." : "Не удалось обновить почту. Проверь подключение к CareerOS."); }).finally(()=>clearTimeout(timeout)),history ? 180 : 0);
+      setOffline(e.status===403 ? tr("Сессия истекла. Открой CareerOS через батник.") : tr("Не удалось обновить почту. Проверь подключение к CareerOS.")); }).finally(()=>clearTimeout(timeout)),history ? 180 : 0);
     const timer = (active || offline) && setTimeout(refresh,offline ? 10000 : 3000);
     window.addEventListener("online",refresh);
     return ()=>{ctl.abort(); clearTimeout(load); clearTimeout(timeout); clearTimeout(timer); window.removeEventListener("online",refresh);};
@@ -161,7 +161,7 @@ export default function MailQueue({tab,navigate,owner,mail,setMail,epoch,refresh
       const result = await post("mail/"+action,{...payload,owner});
       if (check) {
         const time = new Date().toLocaleTimeString("ru",{hour:"2-digit",minute:"2-digit"});
-        feedback((result.added ? "Новых сообщений "+result.added : "Новых ответов нет")+" · "+time);
+        feedback((result.added ? tr("Новых сообщений") + " "+result.added : tr("Новых ответов нет"))+" · "+time);
         refresh(); update(); return;
       }
       if (action==="preview") {
@@ -172,109 +172,109 @@ export default function MailQueue({tab,navigate,owner,mail,setMail,epoch,refresh
       }
       if (action==="connect" || action==="enable-replies") window.open(result.url,"_blank","noopener,noreferrer");
       setPreview(null); setSelected([]); refresh(); update();
-    } catch(e) {if(check) feedback("Ошибка проверки · "+e.message); else setError(e.message); refresh();}
+    } catch(e) {if(check) feedback(tr("Ошибка проверки ·") + " "+e.message); else setError(e.message); refresh();}
     finally {setChecking(null);setBusy(false);}
   }
   function approve() {
-    if (window.confirm("Отправить выбранные письма (" + checked.length + ") через " + mail.address + "?\n" + checked.map(r=>r.recipient+" — "+r.subject+" · "+(r.filename || "без CV")).join("\n")))
+    if (window.confirm(tr("Отправить выбранные письма (") + checked.length + tr(") через") + " " + mail.address + "?\n" + checked.map(r=>r.recipient+" — "+r.subject+" · "+(r.filename || tr("без CV"))).join("\n")))
       act("approve",{ids:checked.map(r=>r.id),attachments:Object.fromEntries(
         checked.filter(r=>r.digest).map(r=>[r.id,r.digest])),confirmed:true,sender:mail.address});
   }
   if(!["review","sent","gmail"].includes(tab)) return offline ? <p role="alert">{offline}</p> : null;
   return <section key={tab} className="panel section mail-queue">
-    {offline && <div role="alert">{offline} <Button onClick={refresh}>Повторить</Button></div>}
-    {mail.loading && !offline && <p role="status">Загружаем почту…</p>}
+    {offline && <div role="alert">{offline} <Button onClick={refresh}>{tr("Повторить")}</Button></div>}
+    {mail.loading && !offline && <p role="status">{tr("Загружаем почту…")}</p>}
     {error && <p role="alert">{error}</p>}
     {!mail.loading && tab==="gmail" && <>
-    <h2>Gmail · {mail.address || "Не подключён"}</h2>
+    <h2>Gmail · {mail.address || tr("Не подключён")}</h2>
     <div className="actions">
-      {!mail.address ? <><Button disabled={busy} onClick={()=>act("connect")}>Подключить Gmail</Button>
-        <Button disabled={busy} onClick={()=>act("connect",{metadata:true})}>Подключить с проверкой ответов</Button></> :
-        <><Button disabled={busy||active} onClick={()=>window.confirm("Удалить подключение в CareerOS?") && act("disconnect")}>Отключить</Button>
-        <Button disabled={busy||active} onClick={()=>window.confirm("Отозвать доступ приложения в Google?") && act("revoke")}>Отозвать доступ</Button></>}
+      {!mail.address ? <><Button disabled={busy} onClick={()=>act("connect")}>{tr("Подключить Gmail")}</Button>
+        <Button disabled={busy} onClick={()=>act("connect",{metadata:true})}>{tr("Подключить с проверкой ответов")}</Button></> :
+        <><Button disabled={busy||active} onClick={()=>window.confirm(tr("Удалить подключение в CareerOS?")) && act("disconnect")}>{tr("Отключить")}</Button>
+        <Button disabled={busy||active} onClick={()=>window.confirm(tr("Отозвать доступ приложения в Google?")) && act("revoke")}>{tr("Отозвать доступ")}</Button></>}
       {mail.address && !mail.metadata && <Button disabled={busy||active}
-        onClick={()=>window.confirm("Google предоставит доступ к метаданным всего ящика. CareerOS запросит заголовки выбранных цепочек без текста писем и вложений. Продолжить?")
-          && act("enable-replies",{confirmed:true})}>Включить проверку ответов</Button>}
-      <Button disabled={busy} onClick={()=>{setError(""); refresh();update();}}>Обновить Gmail</Button>
+        onClick={()=>window.confirm(tr("Google предоставит доступ к метаданным всего ящика. CareerOS запросит заголовки выбранных цепочек без текста писем и вложений. Продолжить?"))
+          && act("enable-replies",{confirmed:true})}>{tr("Включить проверку ответов")}</Button>}
+      <Button disabled={busy} onClick={()=>{setError(""); refresh();update();}}>{tr("Обновить Gmail")}</Button>
     </div>
     <MailMonitor key={owner} owner={owner} metadata={mail.metadata} epoch={epoch}/>
-    {!mail.address && <p className="muted">После входа в Google вернись сюда и нажми «Обновить Gmail».</p>}
+    {!mail.address && <p className="muted">{tr("После входа в Google вернись сюда и нажми «Обновить Gmail».")}</p>}
 
-    {!mail.metadata && <p className="muted">Для проверки ответов подключи Gmail с доступом к метаданным. После подтверждения в Google нажми «Обновить Gmail». Действующее подключение сохраняется.</p>}
+    {!mail.metadata && <p className="muted">{tr("Для проверки ответов подключи Gmail с доступом к метаданным. После подтверждения в Google нажми «Обновить Gmail». Действующее подключение сохраняется.")}</p>}
     </>}
     {!mail.loading && tab==="review" && <>
-      <h2>На проверке · {pending.length}</h2>
-      {!pending.length && <p className="muted">Здесь появятся письма, добавленные из карточек компаний.</p>}
-      {pending.length>0 && <p>Проверь текст и CV. Отправятся только выбранные письма.</p>}
+      <h2>{tr("На проверке ·")} {pending.length}</h2>
+      {!pending.length && <p className="muted">{tr("Здесь появятся письма, добавленные из карточек компаний.")}</p>}
+      {pending.length>0 && <p>{tr("Проверь текст и CV. Отправятся только выбранные письма.")}</p>}
       {pending.map(r=><article key={r.id}>
         <strong>{r.sender} → {r.recipient}</strong><p>{r.name} · {r.subject}</p>
         <pre>{r.body}</pre>
         {r.filename ? <div>
-          <Button disabled={busy} onClick={()=>act("preview",{id:r.id,digest:r.digest,filename:r.filename})}>Проверить CV · {r.filename}</Button>
-          <small> {r.size} байт · SHA-256 {r.digest.slice(0,12)} · письмо #{r.id}</small>
+          <Button disabled={busy} onClick={()=>act("preview",{id:r.id,digest:r.digest,filename:r.filename})}>{tr("Проверить CV ·")} {r.filename}</Button>
+          <small> {r.size} {tr("байт · SHA-256")} {r.digest.slice(0,12)} {tr("· письмо #")}{r.id}</small>
           {preview?.id===r.id && <div>
-            <iframe title="Просмотр CV" src={preview.url} width="100%" height="480" />
-            <a href={preview.url} download={r.filename}>Скачать PDF</a>
-            <Button onClick={()=>setPreview(null)}>Закрыть просмотр</Button>
+            <iframe title={tr("Просмотр CV")} src={preview.url} width="100%" height="480" />
+            <a href={preview.url} download={r.filename}>{tr("Скачать PDF")}</a>
+            <Button onClick={()=>setPreview(null)}>{tr("Закрыть просмотр")}</Button>
           </div>}
-        </div> : <p>Без вложения</p>}
+        </div> : <p>{tr("Без вложения")}</p>}
         <label><input type="checkbox" disabled={busy || mail.address!==r.sender} checked={selected.includes(r.id)}
-          onChange={e=>setSelected(e.target.checked?[...selected,r.id]:selected.filter(i=>i!==r.id))} /> Одобряю письмо для {r.recipient}</label>
-        <div className="actions"><Button disabled={busy} onClick={()=>act("cancel",{id:r.id})}>Отменить</Button>
-        <Button disabled={busy} onClick={()=>window.confirm("Исключить "+r.recipient+" для всех профилей?") && act("suppress",{recipient:r.recipient})}>Исключить адрес</Button></div>
+          onChange={e=>setSelected(e.target.checked?[...selected,r.id]:selected.filter(i=>i!==r.id))} /> {tr("Одобряю письмо для")} {r.recipient}</label>
+        <div className="actions"><Button disabled={busy} onClick={()=>act("cancel",{id:r.id})}>{tr("Отменить")}</Button>
+        <Button disabled={busy} onClick={()=>window.confirm(tr("Исключить") + " "+r.recipient+" " + tr("для всех профилей?")) && act("suppress",{recipient:r.recipient})}>{tr("Исключить адрес")}</Button></div>
       </article>)}
-      <Button hidden={!pending.length} className="primary" icon="send" disabled={busy || !checked.length || !!offline} onClick={approve}>Отправить выбранные · {checked.length}</Button>
+      <Button hidden={!pending.length} className="primary" icon="send" disabled={busy || !checked.length || !!offline} onClick={approve}>{tr("Отправить выбранные ·")} {checked.length}</Button>
     </>}
     {!mail.loading && tab==="sent" && <>
-      <div className="actions"><h2>История отправки</h2><Button onClick={refresh} disabled={busy}>Обновить</Button></div>
+      <div className="actions"><h2>{tr("История отправки")}</h2><Button onClick={refresh} disabled={busy}>{tr("Обновить")}</Button></div>
       {mail.items.some(r=>r.state==="unknown") && <p role="status">
-        Есть отправки без подтверждения. Сверьте их с отправленными в Gmail.{" "}
-        <Button onClick={()=>{setSearch("");from("");to("");change(setFilter,"unknown");}}>Показать неподтверждённые</Button>
+        {tr("Есть отправки без подтверждения. Сверьте их с отправленными в Gmail.")}{" "}
+        <Button onClick={()=>{setSearch("");from("");to("");change(setFilter,"unknown");}}>{tr("Показать неподтверждённые")}</Button>
       </p>}
       <div className="mail-filters">
-        <input aria-label="Поиск писем" placeholder="Компания, адрес или тема" maxLength={200} value={search} onChange={e=>change(setSearch,e.target.value)}/>
-        <select aria-label="Статус отправки" value={filter} onChange={e=>change(setFilter,e.target.value)}>
-          <option value="all">Все статусы</option><option value="reply">С ответом человека</option>
-          <option value="without">Без ответа человека</option>
+        <input aria-label={tr("Поиск писем")} placeholder={tr("Компания, адрес или тема")} maxLength={200} value={search} onChange={e=>change(setSearch,e.target.value)}/>
+        <select aria-label={tr("Статус отправки")} value={filter} onChange={e=>change(setFilter,e.target.value)}>
+          <option value="all">{tr("Все статусы")}</option><option value="reply">{tr("С ответом человека")}</option>
+          <option value="without">{tr("Без ответа человека")}</option>
           {Object.entries(outcomes).filter(([k])=>k!=="reply").map(([k,label])=><option key={k} value={k}>{label}</option>)}
           {Object.entries(names).filter(([k])=>k!=="review").map(([k,label])=><option key={k} value={k}>{label}</option>)}
         </select>
       </div>
       <div className="actions">
-        <Field label="С даты"><input type="date" value={start} onChange={e=>change(from,e.target.value)}/></Field>
-        <Field label="До даты включительно"><input type="date" value={end} onChange={e=>change(to,e.target.value)}/></Field>
-        <Button onClick={()=>{setSearch("");setFilter("all");from("");change(to,"");}}>Сбросить фильтры</Button>
+        <Field label={tr("С даты")}><input type="date" value={start} onChange={e=>change(from,e.target.value)}/></Field>
+        <Field label={tr("До даты включительно")}><input type="date" value={end} onChange={e=>change(to,e.target.value)}/></Field>
+        <Button onClick={()=>{setSearch("");setFilter("all");from("");change(to,"");}}>{tr("Сбросить фильтры")}</Button>
       </div>
       {(pages.length>1 || mail.history?.next_before) && <div className="actions">
-        <Button disabled={pages.length===1 || busy} onClick={()=>setPages(old=>old.slice(0,-1))}>Предыдущие письма</Button>
-        <span>Страница {pages.length}</span>
-        <Button disabled={!ready || !mail.history?.next_before || busy} onClick={()=>setPages([...pages,mail.history.next_before])}>Следующие письма</Button>
+        <Button disabled={pages.length===1 || busy} onClick={()=>setPages(old=>old.slice(0,-1))}>{tr("Предыдущие письма")}</Button>
+        <span>{tr("Страница")} {pages.length}</span>
+        <Button disabled={!ready || !mail.history?.next_before || busy} onClick={()=>setPages([...pages,mail.history.next_before])}>{tr("Следующие письма")}</Button>
       </div>}
-      {!mail.metadata && <Button onClick={()=>navigate("gmail")}>Настроить проверку ответов в Gmail</Button>}
-      {!ready && !error && !offline && <p role="status">Загружаем историю…</p>}
-      {ready && !visible.length && <p className="muted">{search || start || end || filter!=="all" || before ? "Нет совпадений" : "Пока нет отправленных писем"}</p>}
+      {!mail.metadata && <Button onClick={()=>navigate("gmail")}>{tr("Настроить проверку ответов в Gmail")}</Button>}
+      {!ready && !error && !offline && <p role="status">{tr("Загружаем историю…")}</p>}
+      {ready && !visible.length && <p className="muted">{search || start || end || filter!=="all" || before ? tr("Нет совпадений") : tr("Пока нет отправленных писем")}</p>}
       {visible.map(r=><article key={r.id} className="mail-entry">
         <div><h3>{r.name}</h3><span className="muted">{r.subject}</span>
           <div className="mail-tags"><span data-state={r.state}>{names[r.state]}</span>
             {r.outcomes && r.outcomes.split(",").map(k=><span key={k}>{outcomes[k]}</span>)}
-            {r.has_reply && !r.outcomes?.split(",").includes("reply") ? <span>Ответ отмечен вручную</span> : null}
+            {r.has_reply && !r.outcomes?.split(",").includes("reply") ? <span>{tr("Ответ отмечен вручную")}</span> : null}
             {r.filename && <span>PDF</span>}
             {(r.attempted || r.created) && <time>{new Date((r.attempted || r.created)*1000).toLocaleString("ru",{dateStyle:"medium",timeStyle:"short"})}</time>}
           </div>
         </div>
         <div className="reply-control">
           {r.state==="sent" && r.has_thread && mail.metadata && mail.address===r.sender &&
-            <Button disabled={busy} onClick={()=>act("replies",{id:r.id})}>{checking===r.id?"Проверяем…":"Проверить ответы"}</Button>}
-          {r.state==="queued" && <Button disabled={busy} onClick={()=>act("cancel",{id:r.id})}>Отменить</Button>}
+            <Button disabled={busy} onClick={()=>act("replies",{id:r.id})}>{checking===r.id?tr("Проверяем…"):tr("Проверить ответы")}</Button>}
+          {r.state==="queued" && <Button disabled={busy} onClick={()=>act("cancel",{id:r.id})}>{tr("Отменить")}</Button>}
           <span role="status">{checking!==r.id && checks[r.id]}</span>
         </div>
         {r.state==="sent" && r.has_thread && mail.metadata && mail.address===r.sender &&
           <ReplyReview key={owner+"-"+r.id} owner={owner} row={r} refresh={refresh} update={update}/>}
-        <details><summary>Подробности</summary>
+        <details><summary>{tr("Подробности")}</summary>
           <p>{r.sender} → {r.recipient}</p>
           {r.filename && <p>{r.filename}</p>}
-          {r.result && <p>{r.state==="sent"?"ID Gmail":"Результат"} · {r.result}</p>}
-          {r.state==="sent" && <Button disabled={busy} onClick={()=>window.confirm("Исключить адрес для всех профилей?") && act("suppress",{recipient:r.recipient})}>Исключить адрес</Button>}
+          {r.result && <p>{r.state==="sent"?"ID Gmail":tr("Результат")} · {r.result}</p>}
+          {r.state==="sent" && <Button disabled={busy} onClick={()=>window.confirm(tr("Исключить адрес для всех профилей?")) && act("suppress",{recipient:r.recipient})}>{tr("Исключить адрес")}</Button>}
         </details>
       </article>)}
 
