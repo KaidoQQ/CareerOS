@@ -70,13 +70,13 @@ def recover_portable(data, folder, key_file):
                 missing_cv=missing, hold=True)
 
 
-def rollback(data, *, signed_package=None):
+def rollback(data, *, signed_package=None, publisher_check=None):
     """Keep the entire newer workspace aside and put the verified copy on hold."""
     with FileLock(data.parent / "provision.lock", timeout=0), tempfile.TemporaryDirectory(dir=data.parent) as tmp:
         with inactive(data):
             checkpoint = json.loads((data / "upgrade.json").read_text("utf8"))
             if signed_package is not None:
-                update_package.verify_rollback(*signed_package, checkpoint)
+                update_package.verify_rollback(*signed_package, checkpoint, publisher_check=publisher_check)
             root = data / "backups"
             folder = root / checkpoint["snapshot"]
             if folder.resolve().parent != root or not folder.name.startswith("snapshot-migration-"):

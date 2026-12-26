@@ -12,6 +12,11 @@ try {
         "integrations/career-ops/score.mjs","integrations/career-ops/prescore.generated.mjs")) {
         $manifest[$path]=(Get-FileHash $path -Algorithm SHA256).Hash.ToLowerInvariant()
     }
+    foreach ($path in @("desktop/update.pub","desktop/tauri.conf.json","desktop/publisher.sha256")) {
+        if (Test-Path -LiteralPath $path) {
+            $manifest[$path]=(Get-FileHash $path -Algorithm SHA256).Hash.ToLowerInvariant()
+        }
+    }
     $manifest | ConvertTo-Json | Set-Content desktop/target/resources.json -Encoding utf8
     $argsBuild=@(
         "--add-data","$PWD/desktop/tauri.conf.json;desktop",
@@ -29,6 +34,9 @@ try {
     )
     if (Test-Path desktop/update.pub) {
         $argsBuild = @("--add-data","$PWD/desktop/update.pub;desktop") + $argsBuild
+    }
+    if (Test-Path desktop/publisher.sha256) {
+        $argsBuild = @("--add-data","$PWD/desktop/publisher.sha256;desktop") + $argsBuild
     }
     & $Python -m PyInstaller @argsBuild
     if ($LASTEXITCODE) {throw "Packaging failed"}

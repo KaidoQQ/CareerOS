@@ -41,6 +41,29 @@ Before enabling signing, restrict the desktop-signing environment to approved re
 
 Automatic downloads and execution are disabled. Once the public key ships, `runtime/runtime.exe --verify-update PATH` checks a release directory containing the signed manifest, signature and installer. Verify Windows publisher identity separately. Close all windows and MCP clients before running the installer. Existing installations with upgrade support create a verified encrypted checkpoint before changing files. If recovery is needed, close all clients and run `runtime/runtime.exe --restore-upgrade` from a compatible build. Confirm explicitly. The current workspace is archived and the restored copy starts on hold. Review external CV paths and reconcile sends before releasing the hold. Keep the previous signed installer separately. This recovery command restores data only.
 
+## Checking for a Windows update
+
+Run `runtime.exe --check-update` from the installed runtime directory to read
+the latest public GitHub release metadata. The CLI verifies the Ed25519
+signature using the bundled public key. An unpublished release or missing
+metadata is reported as unavailable. No background polling is enabled.
+
+Run `runtime.exe --download-update` to stage a newer installer under
+`%LOCALAPPDATA%\CareerOS\updates\<version>`. This requires a build with
+a trusted Windows publisher. CareerOS checks the size, SHA-256, Windows
+signature, timestamp and certificate fingerprint before the directory becomes
+available. Use `runtime.exe --verify-update <folder>` for an offline recheck.
+Close the app and MCP clients before manually running the verified installer.
+Never run files from a temporary directory.
+
+For production, commit the SHA-256 fingerprint of the publisher certificate
+as a single 64-character hexadecimal line in `desktop/publisher.sha256`.
+Set the matching environment variable WINDOWS_CERT_SHA256 in desktop-signing.
+Keep the certificate private key outside the repository. The protected tag
+must point to the current main commit. Review the workflow and release commit
+before approving the environment. The workflow prepares a draft only.
+Changes of publisher or update key require a separately trusted upgrade path.
+
 ## Recovery on a replacement computer
 
 Close CareerOS and all MCP clients first. Use the installed runtime directory.
