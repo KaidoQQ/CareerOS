@@ -56,8 +56,12 @@ class LocalGoogle(unittest.TestCase):
                 patch.object(gmail.keyring,"set_password",side_effect=lambda s,k,v: vault.update({(s,k):v})), \
                 patch.object(gmail.httpx,"post",side_effect=exchange), patch.object(gmail.httpx,"get",side_effect=identity), \
                 httpx.Client(trust_env=False) as browser:
+            minimal = gmail.begin(1, server.server_port)["url"]
+            scopes = parse_qs(urlsplit(minimal).query)["scope"][0].split()
+            self.assertCountEqual(scopes, ["openid", "email", gmail.SEND])
             url = gmail.begin(1, server.server_port, metadata=True)["url"]
             query = parse_qs(urlsplit(url).query)
+            self.assertCountEqual(query["scope"][0].split(), ["openid", "email", gmail.SEND, gmail.METADATA])
             self.assertEqual(query["client_id"], ["local-id"])
             callback = query["redirect_uri"][0] + "?" + urlencode(dict(code="test", state=query["state"][0]))
             self.assertEqual(browser.get(callback).status_code, 200)
@@ -68,3 +72,17 @@ class LocalGoogle(unittest.TestCase):
             self.assertEqual(gmail.access(account), "local-access")
             self.assertEqual(seen, ["authorization_code", "refresh_token"])
             self.assertNotIn(b"fake-refresh", (core.DATA / "jobs.sqlite3").read_bytes())
+            with patch.object(gmail.httpx, "post", return_value=httpx.Response(503)), \
+                    self.assertRaises(ValueError):
+                gmail.disconnect(1, revoke=True)
+            self.assertEqual(gmail.access(account), "local-access")
+            with patch.object(gmail.httpx, "post", return_value=httpx.Response(200)) as revoke, \
+                    patch.object(gmail.keyring, "delete_password", side_effect=lambda s,k: vault.pop((s,k))):
+                gmail.disconnect(1, revoke=True)
+                revoke.assert_called_once_with("https://oauth2.googleapis.com/revoke",
+                                               data={"token": "fake-refresh"}, timeout=10)
+            with self.assertRaisesRegex(ValueError, "Reconnect Gmail"):
+                gmail.access(account)
+            with core.connect() as db:
+                self.assertIsNone(db.execute("SELECT 1 FROM gmail_accounts").fetchone())
+                self.assertIsNone(db.execute("SELECT 1 FROM gmail_metadata_access").fetchone())

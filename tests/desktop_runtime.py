@@ -46,8 +46,15 @@ async def check_mcp(env):
     params = StdioServerParameters(command=COMMAND[0], args=COMMAND[1:]+["--mcp"], env=env)
     async with stdio_client(params) as streams, ClientSession(*streams) as client:
         await client.initialize()
+        names = {tool.name for tool in (await client.list_tools()).tools}
+        assert {"studio_status", "list_vacancies", "recent_events"} <= names
         result = await client.call_tool("studio_status", {})
         assert not result.isError and result.content
+        listing = await client.call_tool("list_vacancies", {"query": "Python Engineer", "limit": 1})
+        assert not listing.isError and "Python Engineer" in listing.content[0].text
+        invalid = await client.call_tool("list_vacancies", {"limit": 0})
+        assert invalid.isError
+        assert not (await client.call_tool("studio_status", {})).isError
 
 
 def run(base):
