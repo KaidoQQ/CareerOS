@@ -78,11 +78,12 @@ def verify_bundle():
         return
     import hashlib
     manifest = json.loads((core.ROOT / "resources.json").read_text("utf-8-sig"))
-    for name in ("node.exe", "integrations/career-ops/score.mjs",
+    for name in ("desktop/update.pub", "desktop/tauri.conf.json", "node.exe", "integrations/career-ops/score.mjs",
                  "integrations/career-ops/prescore.generated.mjs", "job_studio/mcp_server.py",
                  "playwright/driver/node.exe", "playwright/driver/package/cli.js",
                  "job_studio/static/index.html", "job_studio/static/studio.js",
-                 "job_studio/static/studio.css", "job_studio/static/launch.js", "job_studio/static/recovery.js"):
+                 "job_studio/static/studio.css", "job_studio/static/launch.js", "job_studio/static/recovery.js",
+                 *(["desktop/publisher.sha256"] if "desktop/publisher.sha256" in manifest else [])):
         resource = core.ROOT / name
         if not resource.is_file() or not resource.stat().st_size or (
                 name in manifest and hashlib.sha256(resource.read_bytes()).hexdigest() != manifest[name]):
@@ -103,6 +104,8 @@ def main():
     actions.add_argument("--prepare-upgrade")
     actions.add_argument("--restore-upgrade", action="store_true")
     actions.add_argument("--verify-update", type=Path)
+    actions.add_argument("--check-update", action="store_true")
+    actions.add_argument("--download-update", action="store_true")
     actions.add_argument("--rollback-package", type=Path)
     actions.add_argument("--snapshot", action="store_true")
     actions.add_argument("--beta-feedback", action="store_true")
@@ -147,19 +150,30 @@ def main():
                         raise ValueError("Keep the key outside CareerOS on protected offline storage")
                     backup.export_key(args.export_recovery_key)
         return
-    if args.verify_update or args.rollback_package:
-        from job_studio import core, update_package
+    if args.verify_update or args.rollback_package or args.check_update or args.download_update:
+        from job_studio import core, update_package, desktop_updates
         folder = args.verify_update
         trust = core.ROOT / "desktop" / "update.pub"
         if not trust.is_file():
             raise ValueError("Update key unavailable. Automatic updates are disabled.")
         current = json.loads((trust.parent / "tauri.conf.json").read_text("utf8"))["version"]
         public = trust.read_text("ascii").strip()
+        identity = trust.parent / "publisher.sha256"
+        pin = identity.read_text("ascii").strip() if identity.is_file() else ""
+        if args.check_update or args.download_update:
+            import httpx
+            destination = data.parent / "updates" if args.download_update else None
+            with httpx.Client(timeout=20, trust_env=False, follow_redirects=False) as client:
+                print(json.dumps(desktop_updates.fetch(client, public, current, destination, pin)))
+            return
+        if not pin:
+            raise ValueError("This build has no trusted Windows publisher")
         if args.rollback_package:
             from job_studio import upgrade
             if input("Verify previous installer and restore data only? Type RESTORE: ") != "RESTORE":
                 raise ValueError("Cancelled")
-            print(upgrade.rollback(data, signed_package=(args.rollback_package, public, current)))
+            print(upgrade.rollback(data, signed_package=(args.rollback_package, public, current),
+                                   publisher_check=lambda path: desktop_updates.check_publisher(path, pin)))
             return
         raw = (folder / "update.json").read_bytes()
         signature = (folder / "update.sig").read_bytes()
@@ -167,6 +181,7 @@ def main():
         path = folder / info["file"]
         if path.is_symlink() or path.stat().st_size != info["size"] or update_package.digest(path) != info["sha256"]:
             raise ValueError("Installer content mismatch")
+        desktop_updates.check_publisher(path, pin)
         print("Verified package", info["version"])
         return
     if args.prepare_upgrade or args.restore_upgrade:
