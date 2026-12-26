@@ -1,3 +1,5 @@
+import JobHistory from "./JobHistory";
+import { previewLetter } from "./studio";
 import LetterStyle from "./LetterStyle";
 import { tr, dateLocale } from "./locale";
 import React from "react";
@@ -131,17 +133,42 @@ function Detail({ job, state, edit, setEdit, act, busy, openCv }) {
   const [generating, setGenerating] = React.useState(false);
   const [failure, setFailure] = React.useState("");
   const attempt = state.attempt;
+  const controller = React.useRef(null);
+  const [preview, setPreview] = React.useState(null);
+  React.useEffect(() => () => controller.current?.abort(), []);
+  function discard() {
+    controller.current?.abort();
+    controller.current = null;
+    setPreview(null);
+    setGenerating(false);
+  }
   async function generateLetter() {
+    const run = new AbortController();
+    controller.current = run;
+    const original = {draft, status, revision:job.revision};
+    const display = text => {
+      if (!run.signal.aborted) setPreview({...original, text});
+    };
     setGenerating(true);
     setFailure("");
+    display("");
     try {
-      await post("job/generate", {id:job.id, revision:job.revision, owner:state.search.owner, ...style});
-      setEdit(null);
+      const text = await previewLetter({id:job.id, revision:job.revision, owner:state.search.owner, ...style},
+        run.signal, display);
+      display(text);
     } catch (e) {
-      setFailure(e.status===404 ? tr("Обнови сервер CareerOS через батник.") : e.message);
-      throw e;
-    } finally { setGenerating(false); }
+      if (!run.signal.aborted) {
+        setPreview(null);
+        setFailure(e.status ? e.message : tr("Поток прерван. Исходный текст сохранён."));
+      }
+    } finally {
+      if (!run.signal.aborted) {
+        controller.current = null;
+        setGenerating(false);
+      }
+    }
   }
+  const changed = preview && (preview.draft !== draft || preview.revision !== job.revision || preview.status !== status);
   const change = (values) => setEdit({ draft, status, recovered:edit?.recovered, revision: edit?.revision ?? job.revision, ...values });
   const save = async (keepDraft = false) => {
     const saved = await post("job", { id: job.id, draft, status, revision: edit?.revision ?? job.revision });
@@ -162,6 +189,7 @@ function Detail({ job, state, edit, setEdit, act, busy, openCv }) {
         {[job.company, workplace(job)].filter(Boolean).join(" · ")}
       </p>
       <Button icon="file" onClick={() => openCv(job.id)}>{tr("CV под вакансию")}</Button>
+      {!managed && <JobHistory owner={state.search.owner} job={job} attempt={attempt} />}
       {!edit?.recovered && <Prescore key={state.search.owner + job.id} jobId={job.id} owner={state.search.owner} />}
       {state.search.owner === 1 && <>
       {job.error && <p>{job.error}</p>}
@@ -172,13 +200,25 @@ function Detail({ job, state, edit, setEdit, act, busy, openCv }) {
       </div>}
       <div className="actions" style={{margin:"18px 0 10px"}}>
         <strong>{tr("Сопроводительное письмо")}</strong>
-        {!managed && !job.draft && job.status==="new" && !draft.trim() && status===job.status && (!edit || edit.revision===job.revision) &&
+        {!managed && !preview && !attempt && ["new","draft"].includes(job.status) && status===job.status && (!edit || edit.revision===job.revision) &&
           <><LetterStyle value={style} onChange={setStyle} profile={state.settings?.letter_style || "concise"} disabled={busy} />
           <Button icon="file" className="primary" disabled={busy || (style.letter_style === "custom" && !style.letter_custom?.trim())}
-            onClick={()=>act(generateLetter,tr("Черновик сохранён. Проверь письмо перед откликом."))}>
+            onClick={generateLetter}>
             {generating ? tr("Генерирую…") : tr("Сгенерировать письмо")}
           </Button></>}
       </div>
+      {preview && <section className="draft-preview" aria-busy={generating}>
+        <strong>{generating ? tr("Генерирую…") : tr("Предпросмотр письма")}</strong>
+        <p>{preview.text}</p>
+        {changed && <p role="status">{tr("Текст изменился. Скопируйте нужные фрагменты вручную.")}</p>}
+        <div className="actions">
+          {!generating && <Button disabled={busy || changed} onClick={() => {
+            change({draft:preview.text, status:"draft"});
+            discard();
+          }}>{tr("Использовать текст")}</Button>}
+          <Button onClick={discard}>{generating ? tr("Остановить генерацию") : tr("Оставить исходный текст")}</Button>
+        </div>
+      </section>}
       {failure && <p role="alert">{failure}</p>}
       <textarea
         placeholder={managed ? tr("Введите письмо") : tr("Введите письмо вручную или создайте его с AI")}
@@ -192,7 +232,7 @@ function Detail({ job, state, edit, setEdit, act, busy, openCv }) {
           icon="send"
           className="primary"
           disabled={
-            busy || edit?.recovered || !draft.trim() ||
+            busy || !!preview || edit?.recovered || !draft.trim() ||
             (attempt && !["failed","cancelled"].includes(attempt.state)) ||
             state.application.running ||
             job.status === "applied" ||

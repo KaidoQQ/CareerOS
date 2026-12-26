@@ -38,10 +38,10 @@ function freeze() {
 export async function readOnly(path, signal) {
   return request(path, {signal, cache: "no-store"});
 }
-async function request(path, options) {
+async function request(path, options, consume = decode) {
   if (disconnected) throw Error(tr("Связь прервана. Запрос не отправлен."));
   try {
-    return await decode(await fetch("/api/" + path, {
+    return await consume(await fetch("/api/" + path, {
       ...options, redirect:"error", credentials:"omit",
       headers:{...headers(), ...options.headers},
     }));
@@ -211,4 +211,38 @@ export function useStudio({ owner, page, selected, filters, offset, cursor }) {
     }
   }
   return { state, error, expired, staleCursor, missingProfile, lastLoaded, notice, act, busy, retry: () => setEpoch(value => value + 1) };
+}
+
+export function previewLetter(data, signal, onText) {
+  return request("job/preview", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(data), signal,
+  }, async response => {
+    if (!response.ok) return decode(response);
+    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+    let pending = "", text = "";
+    try {
+      while (true) {
+        const part = await reader.read();
+        if (part.done) break;
+        pending += part.value;
+        let end;
+        while ((end = pending.indexOf("\n")) !== -1) {
+          const event = JSON.parse(pending.slice(0, end));
+          pending = pending.slice(end + 1);
+          if (event.error) throw Object.assign(Error(tr("Черновик не создан. Проверьте профиль и настройки AI.")), {status: 422});
+          if (event.done?.draft?.trim() && event.done.revision === data.revision) return event.done.draft;
+          if (typeof event.delta !== "string") throw Error(tr("Поток прерван. Исходный текст сохранён."));
+          text += event.delta;
+          onText(text);
+        }
+      }
+      throw Error(tr("Поток прерван. Исходный текст сохранён."));
+    } catch (error) {
+      // A truncated provider response is local to this preview. The server
+      // accepted the request, so don't freeze unrelated workspace controls.
+      if (error.status || signal.aborted) throw error;
+      throw Object.assign(Error(tr("Поток прерван. Исходный текст сохранён.")), {status: 502});
+    } finally { await reader.cancel().catch(() => {}); }
+  });
 }

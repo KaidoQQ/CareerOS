@@ -378,6 +378,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply({"ok": True})
             elif self.path == "/api/stop":
                 RUNNER.stop.set()
+            elif self.path == "/api/job/card":
+                from .job_card import card
+                return self.reply(card(value.get("owner", 1), value.get("id")))
+            elif self.path == "/api/job/preview":
+                return self.preview_letter(value)
             elif self.path == "/api/job/generate":
                 return self.reply(generate_one(value.get("id"), value.get("revision"), value.get("owner"),
                     letter_style=value.get("letter_style"), letter_custom=value.get("letter_custom", "")))
@@ -406,6 +411,33 @@ class Handler(BaseHTTPRequestHandler):
             self.reply({"error": str(exc)}, 400)
         except Exception as exc:
             self.reply({"error": type(exc).__name__ + ": operation failed"}, 500)
+
+
+    def preview_letter(self, value):
+        self.close_connection = True
+        self.send_response(200)
+        self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Connection", "close")
+        self.end_headers()
+
+        def send(**event):
+            self.wfile.write((json.dumps(event) + "\n").encode())
+            self.wfile.flush()
+
+        try:
+            try:
+                result = generate_one(value.get("id"), value.get("revision"), value.get("owner"),
+                                      letter_style=value.get("letter_style"),
+                                      letter_custom=value.get("letter_custom", ""),
+                                      on_delta=lambda piece: send(delta=piece))
+            except Exception:
+                send(error=True)
+                return
+            send(done=result)
+        except OSError:
+            # Browser closed the preview. No draft or submission to replay.
+            return
 
 
 class StudioServer(ThreadingHTTPServer):
