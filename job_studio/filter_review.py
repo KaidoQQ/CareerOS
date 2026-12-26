@@ -11,7 +11,7 @@ from .read_api import table_exists
 
 START_LOCK = threading.RLock()
 _SCORING = WeakValueDictionary()
-SHARED_FIELDS = ("profile", "prescore_roles", "prescore_annual_pln")
+SHARED_FIELDS = ("letter_style", "letter_custom", "profile", "prescore_roles", "prescore_annual_pln")
 
 
 class MissingProfile(ValueError):
@@ -20,7 +20,7 @@ class MissingProfile(ValueError):
 
 
 CHOICES = ("want", "skip", "unsure")
-DEFAULT = dict(size=30, days=14, office=True, hybrid=True, remote=True, unknown=True,
+DEFAULT = dict(letter_style="concise", letter_custom="", size=30, days=14, office=True, hybrid=True, remote=True, unknown=True,
                office_cities="", hybrid_cities="", keywords="", prescore_roles="",
                profile="", prescore_annual_pln="", cv_path="")
 
@@ -70,6 +70,7 @@ def save_profile(owner, value, *, create=False):
         if type(field) is not type(default):
             raise ValueError("Проверьте значение поля " + key)
         clean[key] = field.strip() if isinstance(field, str) else field
+    core.validate_style(clean)
     if not 1 <= clean["size"] <= 100 or not 1 <= clean["days"] <= 90:
         raise ValueError("Размер подборки: 1–100. Свежесть: 1–90 дней.")
     floor = clean["prescore_annual_pln"]

@@ -130,10 +130,16 @@ def list_vacancies(
 
 
 @mcp.tool()
-def prescore_vacancy(job_id: str, owner: int = 1) -> dict:
+def prescore_vacancy(job_id: str, owner: int = 1, include_skills: StrictBool = False) -> dict:
     """Local heuristic (0-5) and four short reasons. Advisory only. No AI or submission."""
     payload = {"id": job_id, "owner": owner}
-    return request("/api/prescore", payload, timeout=20)
+    if include_skills:
+        payload["include_skills"] = True
+    result = request("/api/prescore", payload, timeout=20)
+    if "skills" in result:
+        result["skills"] = [{k: row[k] for k in ("name", "status", "kind", "source")}
+                            for row in result["skills"]]
+    return result
 
 
 @mcp.tool()
@@ -198,6 +204,18 @@ def collect_vacancies(generate_letters: bool = True, owner: int = 1) -> dict:
 def parse_vacancy(url: str, title: str = "") -> dict:
     """Parse one supported vacancy URL and prepare its letter asynchronously. Does not submit."""
     return request("/api/parse-plus", {"url": url, "title": title, "apply": False})
+
+
+@mcp.tool()
+def generate_letter(job_id: str, revision: StrictInt,
+                    letter_style: Literal["profile", "concise", "professional", "conversational", "custom"] = "profile",
+                    letter_custom: str = "") -> dict:
+    """Generate and save a new main-profile draft, never submit. Uses provider quota.
+    Pass the current revision. Custom style is a writing preference, not applicant facts."""
+    body = {"id": job_id, "revision": revision, "owner": 1}
+    if letter_style != "profile":
+        body.update(letter_style=letter_style, letter_custom=letter_custom)
+    return request("/api/job/generate", body, timeout=120)
 
 
 @mcp.tool()

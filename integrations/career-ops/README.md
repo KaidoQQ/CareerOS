@@ -4,6 +4,8 @@ Job Studio runs `score.mjs` with Node.js 24. It reads one JSON object from stand
 
 ## Rebuild after an upstream review
 
+The bundle footer also exposes the pinned parser's in-memory skill helpers. The adapter uses them for the optional, single-job evidence view. If the upstream helper names change, update the footer and run the skill comparison fixtures before replacing the bundle.
+
 From the Job Studio root, with a fresh clone in a sibling directory:
 
 ```sh

@@ -146,7 +146,15 @@ The server must be running. It catches up within one hour of the planned time. I
 
 Review all pages before confirming. A preview token is scoped to one profile and valid for up to ten minutes, until server restart or eviction from the last 32 previews. Commit uses the frozen preview and makes no network call. The same source and normalized records reuse the existing batch. Use the [operation reference](docs/OUTREACH_TASKS.md#schedule-and-company-imports) for paging, confirmation, history and undo.
 
+## Writing styles
+
+Set **Writing style** in your profile to Concise (default), Professional, Conversational or Custom. Custom accepts up to 400 characters about tone and formatting. Keep personal details out of it. Your configured AI provider receives the preference when drafting a letter.
+
+On a new main-profile job, choose a one-time override before generating. This does not change the stored preference. Existing letters stay intact. The MCP tool `generate_letter(job_id, revision, letter_style="profile", letter_custom="")` uses provider quota and saves a draft without submitting. Use the current revision from `get_vacancy`.
+
 ## Career-Ops scoring
+
+Expand a skill in **CV comparison** to inspect the posting and evidence from the selected profile or base CV. Up to 40 recognized skills are shown. Mentions are heuristic and may need verification, especially for alternative requirements, negation and learning goals. The comparison does not edit your CV or change automatic filtering. MCP callers can request `prescore_vacancy(job_id, owner, include_skills=True)` for names and classifications without CV excerpts.
 
 Enter target roles and verified experience in Settings. You can attach a PDF with selectable text and specify a minimum annual salary in PLN. Enter the annual amount directly. CareerOS does not convert hourly or monthly figures.
 

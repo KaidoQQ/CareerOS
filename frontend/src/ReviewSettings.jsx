@@ -1,3 +1,4 @@
+import LetterStyle from "./LetterStyle";
 import { tr } from "./locale";
 import React, { useState } from "react";
 import { Button, Field } from "./ui";
@@ -37,6 +38,7 @@ export default function ReviewSettings({ data, busy, action }) {
     }}>
       <h3>{creating ? tr("Новый профиль поиска") : tr("Настройки поиска вакансий")}</h3>
       <p className="muted">{tr("Города, формат и ключевые слова применяются к выдаче этого профиля. Источники вакансий общие для этой установки и доступны во вкладке «Настройки».")}</p>
+      <LetterStyle value={form} onChange={v => setForm(prev => ({ ...prev, ...v }))} />
       <div className="row">
         {Object.entries(textFields).map(([key, label]) => <Field key={key} label={label}>
           {key === "profile"

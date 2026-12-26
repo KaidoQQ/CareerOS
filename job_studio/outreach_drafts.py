@@ -22,6 +22,11 @@ def inputs(db, owner, company, internships):
     data = dict(template=1, owner=owner, company=company["name"], id=company["id"],
                 profile=cfg["profile"].strip(), roles=cfg["prescore_roles"], internships=internships,
                 score=score)
+    # Preserve existing draft versions for the original default.
+    if cfg.get("letter_style", "concise") != "concise":
+        data["letter_style"] = cfg["letter_style"]
+        if cfg["letter_style"] == "custom":
+            data["letter_custom"] = cfg["letter_custom"]
     version = hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
     return data, version
 
@@ -58,7 +63,7 @@ def generate(data, mode):
     name, title = data["company"], " ".join(score["title"].split())[:160]
     if mode == "ai":
         prompt = (
-            "Write a short first-person inquiry to the named company in English. Use only applicant facts "
+            core.style_instruction(data) + "Write a short first-person inquiry to the named company in English. Use only applicant facts "
             "from profile. If title is empty, do not imply any vacancy or posting exists. "
             "Otherwise mention the linked role as context, never claim it is open. Ask about internships "
             "if internships is true. Do not invent a name, experience, availability, attachments or links. "

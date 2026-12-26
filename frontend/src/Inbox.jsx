@@ -1,3 +1,4 @@
+import LetterStyle from "./LetterStyle";
 import { tr, dateLocale } from "./locale";
 import React from "react";
 import { Button, Icon, published, statuses, workplace } from "./ui";
@@ -109,7 +110,7 @@ export default function Inbox({
         </div>
         <div className="panel detail">
           {job ? (
-            <Detail key={job.id} job={job} {...{ state, edit, setEdit, act, busy, openCv }} />
+            <Detail key={state.search.owner + ":" + job.id} job={job} {...{ state, edit, setEdit, act, busy, openCv }} />
           ) : (
             <div className="empty">
               <div className="empty-visual">
@@ -126,6 +127,7 @@ export default function Inbox({
 function Detail({ job, state, edit, setEdit, act, busy, openCv }) {
   const draft = edit?.draft ?? job.draft ?? "",
     status = edit?.status ?? job.status;
+  const [style, setStyle] = React.useState({});
   const [generating, setGenerating] = React.useState(false);
   const [failure, setFailure] = React.useState("");
   const attempt = state.attempt;
@@ -133,7 +135,7 @@ function Detail({ job, state, edit, setEdit, act, busy, openCv }) {
     setGenerating(true);
     setFailure("");
     try {
-      await post("job/generate", {id:job.id, revision:job.revision, owner:state.search.owner});
+      await post("job/generate", {id:job.id, revision:job.revision, owner:state.search.owner, ...style});
       setEdit(null);
     } catch (e) {
       setFailure(e.status===404 ? tr("Обнови сервер CareerOS через батник.") : e.message);
@@ -171,10 +173,11 @@ function Detail({ job, state, edit, setEdit, act, busy, openCv }) {
       <div className="actions" style={{margin:"18px 0 10px"}}>
         <strong>{tr("Сопроводительное письмо")}</strong>
         {!managed && !job.draft && job.status==="new" && !draft.trim() && status===job.status && (!edit || edit.revision===job.revision) &&
-          <Button icon="file" className="primary" disabled={busy}
+          <><LetterStyle value={style} onChange={setStyle} profile={state.settings?.letter_style || "concise"} disabled={busy} />
+          <Button icon="file" className="primary" disabled={busy || (style.letter_style === "custom" && !style.letter_custom?.trim())}
             onClick={()=>act(generateLetter,tr("Черновик сохранён. Проверь письмо перед откликом."))}>
             {generating ? tr("Генерирую…") : tr("Сгенерировать письмо")}
-          </Button>}
+          </Button></>}
       </div>
       {failure && <p role="alert">{failure}</p>}
       <textarea
