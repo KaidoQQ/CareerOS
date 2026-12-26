@@ -54,11 +54,18 @@ function Invoke-QuietInstaller([string]$Path) {
     if ([IO.Path]::GetFileName($Path) -eq 'setup.exe') {
         $info.Arguments += ' /DIR="' + $app + '"'
     }
-    $info.Arguments += ' /LOG="' + $env:TEMP + '\probe.log"'
+    $log = Join-Path $env:TEMP ("probe-" + [guid]::NewGuid().ToString('N') + ".log")
+    $info.Arguments += ' /LOG="' + $log + '"'
     $info.UseShellExecute = $false
     $info.CreateNoWindow = $true
     $process = [Diagnostics.Process]::Start($info)
     if (!$process.WaitForExit(180000)) { throw 'Installer timed out' }
+    if ($process.ExitCode -and [IO.File]::Exists($log)) {
+        $details = [IO.File]::ReadAllLines($log) |
+            Where-Object { $_ -match 'error|failed|cannot|denied|exception|aborted|exit code' } |
+            Select-Object -Last 8
+        [Console]::Error.WriteLine(($details -join ' '))
+    }
     return $process
 }
 $setup = Invoke-QuietInstaller "$PSScriptRoot\setup.exe"
@@ -92,13 +99,18 @@ $upgrade = Invoke-QuietInstaller "$PSScriptRoot\setup.exe"
 if ($upgrade.ExitCode -or (Get-TestDatabaseDigest) -ne $hash) {throw 'Upgrade failed or changed data'}
 $uninstall = Invoke-QuietInstaller "$app\unins000.exe"
 if ($uninstall.ExitCode -or [IO.File]::Exists($runtime)) {
-    if ([IO.File]::Exists("$env:TEMP\probe.log")) {
-        [Console]::Error.WriteLine(([IO.File]::ReadAllText("$env:TEMP\probe.log") -split "\n" | Select-Object -Last 5) -join " ")
-    }
     throw "Uninstall returned $($uninstall.ExitCode), runtime remains: $([IO.File]::Exists($runtime))"
 }
 if ((Get-TestDatabaseDigest) -ne $hash) {throw 'Retained database changed'}
+# Inno's temporary child may still be removing the original uninstaller.
+$deadline = [DateTime]::UtcNow.AddSeconds(30)
+while ([IO.File]::Exists("$app\unins000.exe")) {
+    if ([DateTime]::UtcNow -gt $deadline) { throw 'Uninstaller cleanup timed out' }
+    [Threading.Thread]::Sleep(250)
+}
 $again = Invoke-QuietInstaller "$PSScriptRoot\setup.exe"
-if ($again.ExitCode -or !(Test-Path $runtime) -or (Get-TestDatabaseDigest) -ne $hash) {throw 'Reinstall failed'}
+if ($again.ExitCode) {throw "Reinstall exited with $($again.ExitCode)"}
+if (![IO.File]::Exists($runtime)) {throw 'Runtime missing after reinstall'}
+if ((Get-TestDatabaseDigest) -ne $hash) {throw 'Database changed after reinstall'}
 Write-Host 'Standard account passed install, doctor, workspace, upgrade, uninstall and reinstall.'
 exit 0
