@@ -68,12 +68,39 @@ def check(page, url, token):
         preview.click()
         expect(page.get_by_text("Acme", exact=True)).to_be_visible()
         page.get_by_text("Отменить", exact=True).click()
+    page.emulate_media(reduced_motion="no-preference")
+    page.locator('[data-page="overview"]').click()
+    logo = page.locator(".brand img").first
+    expect(logo).to_be_visible()
+    logo.evaluate("img => img.decode()")
+    animation = page.locator(".copper-wave animate")
+    expect(animation.first).to_be_attached()
+    page.emulate_media(reduced_motion="reduce")
+    expect(animation).to_have_count(0)
+    expect(page.locator(".copper-wave").first).to_be_visible()
+    page.emulate_media(reduced_motion="no-preference")
+    expect(animation.first).to_be_attached()
     for width in (320, 390, 1024, 1440):
         page.set_viewport_size({"width":width, "height":800})
-        for tab in ("schedule","imports","restore"):
+        for tab in ("overview","schedule","imports","restore"):
             page.locator(f'[data-page="{tab}"]').click()
             expect(page.locator("main > header h1")).to_be_visible()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (tab,width)
+
+
+def check_desktop_navigation(page, url, token):
+    def desktop_html(route):
+        response = route.fetch()
+        route.fulfill(response=response, body=response.text().replace(
+            "<html ", '<html data-desktop="true" ', 1))
+
+    page.route(url + "/", desktop_html)
+    page.route("**/api/desktop/view", lambda route: route.fulfill(json={"view": {}}))
+    page.goto(url + "/#studio=" + token)
+    tab = page.locator('[data-page="diagnostics"]')
+    tab.click()
+    expect(page.locator("main > header h1")).to_contain_text("Диагностика")
+    expect(tab.locator("svg")).to_be_visible()
 
 
 def run():
@@ -91,6 +118,7 @@ def run():
             with sync_playwright() as pw:
                 browser = launch_browser(pw)
                 check(browser.new_context().new_page(), url, token)
+                check_desktop_navigation(browser.new_context().new_page(), url, token)
                 browser.close()
         finally:
             server.terminate()

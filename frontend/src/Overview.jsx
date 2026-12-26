@@ -1,6 +1,6 @@
 import React from "react";
 import { PAGE_SIZE } from "./studio";
-import { Button, statuses } from "./ui";
+import { Button, Icon, statuses } from "./ui";
 
 export function Overview({ state, open }) {
   const { list, application_events = [] } = state;
@@ -25,9 +25,11 @@ export function Overview({ state, open }) {
           ["По профилю", list?.matched_total, "Подходящие вакансии"],
           ["Черновики", list?.stats.draft, "Письма для проверки"],
           ["Проверено", list?.stats.reviewed, "После просмотра"],
-        ].map(([label, count, hint]) => (
+        ].map(([label, count, hint], index) => (
           <div className="panel" key={label}>
-            {label}
+            <span className="metric-label">
+              <Icon name={["briefcase", "user", "file", "check"][index]} />{label}
+            </span>
             <strong>{count ?? "…"}</strong>
             <small>{hint}</small>
           </div>
@@ -36,6 +38,7 @@ export function Overview({ state, open }) {
       <div className="panel">
         <h3>Последние события по откликам</h3>
         <div className="bars">
+          {!days.some(day => day.count) && <p>За последние 7 дней событий не было</p>}
           {days.map(({ label, count }) => (
             <div
               key={label}

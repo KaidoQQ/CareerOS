@@ -16,7 +16,7 @@ try {
     $argsBuild=@(
         "--add-data","$PWD/desktop/tauri.conf.json;desktop",
         "--add-data","$PWD/desktop/target/resources.json;.",
-        "--noconfirm","--onedir","--name","runtime","--paths",".","--distpath","desktop/out",
+        "--icon","$PWD/desktop/icons/icon.ico","--noconfirm","--onedir","--name","runtime","--paths",".","--distpath","desktop/out",
         "--workpath","desktop/target/full","--specpath","desktop/target",
         "--add-data","$PWD/job_studio/static;job_studio/static",
         "--add-data","$PWD/job_studio/mcp_server.py;job_studio",
