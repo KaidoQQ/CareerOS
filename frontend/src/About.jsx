@@ -36,7 +36,7 @@ export default function About() {
           <h3>{tr("Обзор карьеры")}</h3>
           <div className="show-grid">
             <div className="panel">
-              {tr("Вакансии")}
+              {tr("Доступные позиции")}
               <div className="num">128</div>
             </div>
             <div className="panel">
