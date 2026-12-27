@@ -1,0 +1,88 @@
+import hashlib
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from desktop import inventory as inv
+
+
+class DistributionTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.notice = self.root / "LICENSE"
+        self.notice.write_bytes(b"fixture license")
+        self.inventory = inv.Inventory()
+        self.key = self.inventory.add("Example", "1.0", "unknown", "https://example.org", [self.notice])
+        self.inventory.files["runtime/example.dll"] = self.key
+        self.report, self.text = self.inventory.bundle({"runtime/example.dll": "a" * 64})
+
+    def test_notice_content_and_privacy(self):
+        self.assertIn(b"fixture license", self.text)
+        self.assertNotIn(str(self.root), json.dumps(self.report))
+        self.assertEqual(self.report["notices_sha256"], hashlib.sha256(self.text).hexdigest())
+        self.assertEqual(inv.encode(self.report), inv.encode(self.inventory.bundle(self.report["files"])[0]))
+
+    def test_unattributed_files_fail(self):
+        with self.assertRaises(ValueError):
+            self.inventory.bundle({"runtime/new.dll": "abc"})
+        with self.assertRaises(ValueError):
+            self.inventory.bundle({})
+
+    def test_review_bound_to_component_and_actual_file(self):
+        with self.assertRaises(ValueError):
+            inv.audit(self.report, True)
+        decision = {self.key: dict(fingerprint=inv.fingerprint(self.report, self.key), basis="open-source",
+                                   no_commercial_dual_license=True, evidence="https://example.org/license")}
+        inv.audit(self.report, True, decision)
+        self.report["files"]["runtime/example.dll"] = "b" * 64
+        with self.assertRaises(ValueError):
+            inv.audit(self.report, True, decision)
+
+    def test_no_implicit_system_exemption(self):
+        key = self.inventory.add("Windows", "10", "LicenseRef-Microsoft", "",
+                                 review="system-exception-unconfirmed")
+        self.assertIn("system-exception-unconfirmed", self.inventory.parts[key]["review"])
+        self.assertIn("notice", self.inventory.parts[key]["review"])
+
+    def test_payload_filters_unrelated_build_outputs(self):
+        for name in ("CareerOS.exe", "runtime/runtime.exe", "runtime/_internal/node.exe",
+                     "runtime/_internal/job_studio/static/studio.js", "runtime/_internal/resources.json",
+                     "old-installer.exe"):
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"test")
+        files = inv.payload(self.root)
+        self.assertNotIn("old-installer.exe", files)
+        self.assertEqual(len(files), 5)
+        (self.root / "runtime/.env").write_bytes(b"fixture")
+        with self.assertRaises(ValueError):
+            inv.payload(self.root)
+
+    def test_tampering_with_inventory_or_notices_is_rejected(self):
+        with patch.object(inv, "OUT", self.root), patch.object(inv, "ROOT", self.root), \
+                patch.object(inv, "generate", return_value=(self.report, self.text)):
+            for name in ("components.json", "THIRD_PARTY_NOTICES.txt"):
+                with patch("sys.argv", ["inventory", "build"]):
+                    inv.main()
+                with patch("sys.argv", ["inventory", "verify"]):
+                    inv.main()
+                    (self.root / "compliance" / name).write_bytes(b"changed")
+                    with self.assertRaises(ValueError):
+                        inv.main()
+
+    def test_incomplete_cargo_evidence(self):
+        with patch.object(inv, "TARGET", self.root):
+            (self.root / "components.jsonl").write_text('{"reason":"build-finished","success":false}')
+            with self.assertRaises(ValueError):
+                inv.rust(self.inventory)
+
+    def test_signing_requires_exact_name_and_package_digest(self):
+        script = (inv.ROOT / "desktop/sign.ps1").read_text("utf8")
+        self.assertIn('Name -cne "CareerOS-$version-windows-x64.exe"', script)
+        self.assertIn("-ne $env:INSTALLER_SHA256", script)
+        self.assertEqual(script.count("Set-AuthenticodeSignature"), 1)
+        workflow = (inv.ROOT / ".github/workflows/release.yml").read_text("utf8")
+        self.assertIn("desktop.inventory verify --strict", workflow)
+        self.assertIn("needs.package.outputs.installer_sha256", workflow)

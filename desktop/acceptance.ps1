@@ -19,6 +19,10 @@ foreach ($version in '0.0.9',$TargetVersion) {
         Rename-Item -LiteralPath "$app\runtime\_internal\desktop\tauri.conf.json" -NewName "legacy.config"
     }
     Invoke-SetupCheck $setup
+    if ($version -eq '0.0.9' -and (Test-Path "$PSScriptRoot/out/compliance/components.json")) {
+        python -m desktop.inventory verify --installed $app
+        if ($LASTEXITCODE) {throw 'Installed payload differs from the inventory'}
+    }
     if (!(Test-Path "$app\CareerOS.exe")) { throw 'Missing executable' }
     if ($version -eq '0.0.9') {
         & "$app\runtime\runtime.exe" --new

@@ -3,7 +3,13 @@ if (!$env:PFX -or !$env:PFX_PASSWORD -or $env:CERT_SHA256 -notmatch '^[a-fA-F0-9
     throw 'Windows signing identity is not configured'
 }
 $installer = @(Get-ChildItem dist -Filter '*.exe' -File)
-if ($installer.Count -ne 1) {throw 'Expected one installer'}
+$version = (Get-Content -LiteralPath "$PSScriptRoot/tauri.conf.json" -Raw | ConvertFrom-Json).version
+if ($version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$' -or $installer.Count -ne 1 -or
+    $installer[0].Name -cne "CareerOS-$version-windows-x64.exe" -or
+    ($installer[0].Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+    (Get-FileHash -LiteralPath $installer[0].FullName -Algorithm SHA256).Hash -ne $env:INSTALLER_SHA256) {
+    throw 'Only the reviewed CareerOS installer from the package job can be signed'
+}
 $pin = (Get-Content -LiteralPath "$PSScriptRoot/publisher.sha256" -Raw).Trim()
 if ($pin -ne $env:CERT_SHA256) {throw 'Publisher pin differs from the release environment'}
 $cert = [Security.Cryptography.X509Certificates.X509Certificate2]::new(

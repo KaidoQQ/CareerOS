@@ -47,6 +47,8 @@ Source: "icons\icon.ico"; DestName: "acceptance-probe.ico"; Flags: dontcopy
 #else
 Source: "out\CareerOS.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "out\runtime\*"; DestDir: "{app}\runtime"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "out\compliance\components.json"; DestDir: "{app}\compliance"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "out\compliance\THIRD_PARTY_NOTICES.txt"; DestDir: "{app}\compliance"; Flags: ignoreversion skipifsourcedoesntexist
 #endif
 #endif
 [Icons]

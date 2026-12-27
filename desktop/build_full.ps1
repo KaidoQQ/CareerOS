@@ -2,10 +2,10 @@ param([string]$Python="python", [switch]$BackendOnly)
 $ErrorActionPreference="Stop"
 Push-Location "$PSScriptRoot/.."
 try {
-    npm run build --prefix frontend
+    New-Item -ItemType Directory -Force desktop/target | Out-Null
+    npm run build --prefix frontend -- --metafile=../desktop/target/frontend-inputs.json
     if ($LASTEXITCODE) {throw "Frontend build failed"}
     $node=(Get-Command node.exe).Source
-    New-Item -ItemType Directory -Force desktop/target | Out-Null
     $manifest=@{}
     foreach ($path in @("job_studio/static/index.html","job_studio/static/studio.js","job_studio/static/studio.css",
         "job_studio/static/launch.js","job_studio/static/recovery.js","job_studio/mcp_server.py",
@@ -44,8 +44,11 @@ try {
     if ($LASTEXITCODE) {throw "Doctor failed"}
     if (!$BackendOnly) {
         $env:TAURI_CONFIG='{"productName":"CareerOS","identifier":"app.careeros.desktop"}'
-        cargo build --manifest-path desktop/Cargo.toml --release --locked --features desktop
+        cargo build --manifest-path desktop/Cargo.toml --release --locked --features desktop --message-format=json-render-diagnostics |
+            Set-Content -Encoding utf8 desktop/target/components.jsonl
         if ($LASTEXITCODE) {throw "Shell build failed"}
         Copy-Item desktop/target/release/careeros-preview.exe desktop/out/CareerOS.exe
+        & $Python -m desktop.inventory build
+        if ($LASTEXITCODE) {throw "Distribution inventory failed"}
     }
 } finally {Pop-Location}
