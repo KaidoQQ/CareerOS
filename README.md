@@ -428,6 +428,8 @@ The checkpoint contains the reason, window boundaries, and the job ID and status
 
 Read the [CareerOS privacy notice](PRIVACY.md) for provider access, background checks, retention and deletion instructions.
 
+See the [code signing policy](CODE_SIGNING.md) for release roles, approval checks and incident reporting.
+
 By default, CareerOS stores jobs, letters, and history in `job_studio_data/jobs.sqlite3`. The data directory also holds settings, applicant details, server connection information, submission evidence, and browser profiles. The application CV is selected by its local file path.
 
 To reuse an existing workspace, set `JOB_STUDIO_DATA` to its absolute directory path before starting both the web server and MCP. Only one web server can manage a data directory at a time. Each contributor should use their own profile, credentials, and database.
