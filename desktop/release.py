@@ -12,7 +12,7 @@ from job_studio import update_package as package
 
 
 def inspect(root):
-    required = ("CareerOS.exe", "runtime/runtime.exe", "runtime/_internal/node.exe",
+    required = ("CareerOS.exe", "WebView2Loader.dll", "runtime/runtime.exe", "runtime/_internal/node.exe",
                 "runtime/_internal/job_studio/static/studio.js", "runtime/_internal/resources.json")
     for item in required:
         if not (root / item).is_file() or not (root / item).stat().st_size:

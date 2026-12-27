@@ -9,6 +9,7 @@ from ..applications import ApplicationRunner
 from .containment import WindowsJob, guarded_entry
 
 STALL_SECONDS = 210  # Covers two sequential 75-second provider calls.
+BOOT_SECONDS = 30
 PAUSE_STALL_SECONDS = 15
 CANCEL_GRACE = 2
 
@@ -102,18 +103,41 @@ def _monitor(pipe, runner, job):
         pipe.send("ack")
 
 
+def _boot(pipe, target, data, setup):
+    # Keep vacancy text and letters out of Windows' synchronous spawn pipe.
+    # The child must be contained and ready before it can receive any job.
+    pipe.send(("ready",))
+    job = pipe.recv()
+    target(pipe, job, data, setup)
+
+
+def _start_session(pipe, runner, job):
+    deadline = time.monotonic() + BOOT_SECONDS
+    while not pipe.poll(.1):
+        if runner.cancel.is_set():
+            raise InterruptedError()
+        if time.monotonic() >= deadline:
+            raise TimeoutError("Browser process did not initialise")
+    if pipe.recv() != ("ready",):
+        raise ValueError("Invalid browser handshake")
+    if runner.cancel.is_set():
+        raise InterruptedError()
+    pipe.send(job)
+    pipe.send("start")
+
+
 def _run(runner, job, target):
     ctx = multiprocessing.get_context("spawn")
     parent, child = ctx.Pipe()
     proc = ctx.Process(target=guarded_entry,
-                       args=(target, child, (job, core.DATA, runner.browser_setup), os.getpid()))
+                       args=(_boot, child, (target, core.DATA, runner.browser_setup), os.getpid()))
     group = None
     try:
         proc.start()
         child.close()
         if os.name == "nt":
             group = WindowsJob(proc)
-        parent.send("start")
+        _start_session(parent, runner, job)
         _monitor(parent, runner, job)
     finally:
         parent.close()
@@ -136,8 +160,13 @@ def supervise(runner, job, target=_session):
         _run(runner, job, target)
     except Exception as exc:
         reason = "Browser worker stopped: " + type(exc).__name__
+        if runner.cancel.is_set():
+            reason = "Browser worker cancelled"
+        elif isinstance(exc, TimeoutError) and exc.args:
+            reason = "Browser process did not initialise in time"
         try:
-            state = attempts.interrupt_attempt(job["id"], job["attempt_id"], reason)
+            state = attempts.interrupt_attempt(job["id"], job["attempt_id"], reason,
+                                               cancelled=runner.cancel.is_set())
             runner.state["message"] = f"{reason} ({state})"
         except Exception:
             logging.exception("Could not reconcile browser attempt")

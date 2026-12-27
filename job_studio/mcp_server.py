@@ -385,6 +385,15 @@ def manual_stop_ranking() -> dict:
 
 
 @mcp.tool()
+def link_sent_gmail(job_id: str, message_id: str, recipient: str, confirmed: StrictBool) -> dict:
+    """After an authorized direct Gmail application, link the exact Sent message ID and To
+    address to the selected primary vacancy. Only confirm a known match. Never link a
+    bounce, draft or uncertain send. Reads From/To metadata, sends nothing."""
+    return request("/api/apply/gmail", dict(owner=1, job_id=job_id, message_id=message_id,
+                   recipient=recipient, confirmed=confirmed), timeout=30)
+
+
+@mcp.tool()
 def start_application(job_id: str) -> dict:
     """Start browser filling and submission for an authorized vacancy. May send CV and personal data to the employer. Poll studio_status; pauses for missing facts or manual steps. Never automatically retry uncertain submissions."""
     return request("/api/apply", {"id": job_id})

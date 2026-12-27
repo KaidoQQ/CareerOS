@@ -47,7 +47,7 @@ class DistributionTests(unittest.TestCase):
         self.assertIn("notice", self.inventory.parts[key]["review"])
 
     def test_payload_filters_unrelated_build_outputs(self):
-        for name in ("CareerOS.exe", "runtime/runtime.exe", "runtime/_internal/node.exe",
+        for name in ("CareerOS.exe", "WebView2Loader.dll", "runtime/runtime.exe", "runtime/_internal/node.exe",
                      "runtime/_internal/job_studio/static/studio.js", "runtime/_internal/resources.json",
                      "old-installer.exe"):
             path = self.root / name
@@ -55,7 +55,12 @@ class DistributionTests(unittest.TestCase):
             path.write_bytes(b"test")
         files = inv.payload(self.root)
         self.assertNotIn("old-installer.exe", files)
-        self.assertEqual(len(files), 5)
+        self.assertEqual(len(files), 6)
+        loader = self.root / "WebView2Loader.dll"
+        loader.unlink()
+        with self.assertRaisesRegex(ValueError, "WebView2Loader"):
+            inv.payload(self.root)
+        loader.write_bytes(b"test")
         (self.root / "runtime/.env").write_bytes(b"fixture")
         with self.assertRaises(ValueError):
             inv.payload(self.root)

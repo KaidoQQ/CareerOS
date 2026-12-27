@@ -74,11 +74,11 @@ export function Brand() {
       <img ref={icon} src={compass} width="37" height="37" alt="" />
       Career<span>OS</span>
     </b>
-    <button className="locale-toggle" type="button" lang={english ? "ru" : "en"}
-      aria-label={english ? "Переключить на русский" : "Switch to English"}
-      title={english ? "Русский" : "English"}
+    <button className="locale-toggle" type="button" lang={english ? "en" : "ru"}
+      aria-label={english ? "Current language: English. Switch to Russian" : "Текущий язык — русский. Переключить на английский"}
+      title={english ? "Switch to Russian" : "Переключить на английский"}
       onClick={() => setLanguage(english ? "ru" : "en")}>
-      {english ? "RU" : "EN"}
+      {english ? "EN" : "RU"}
     </button>
     </div>
   );

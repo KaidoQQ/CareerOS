@@ -126,6 +126,22 @@ export default function Inbox({
     </section>
   );
 }
+function SentGmail({job, act, busy}) {
+  const [message, setMessage] = React.useState("");
+  const [recipient, setRecipient] = React.useState("");
+  return <details>
+    <summary>{tr("Уже отправили через Gmail?")}</summary>
+    <p>{tr("Укажите ID отдельного отправленного сообщения из Gmail API или MCP. ID цепочки и заголовок Message-ID не подходят.")}</p>
+    <label>{tr("ID сообщения Gmail")}<input value={message} onChange={e => setMessage(e.target.value)} /></label>
+    <label>{tr("Email получателя")}<input type="email" value={recipient} onChange={e => setRecipient(e.target.value)} /></label>
+    <Button disabled={busy || !message.trim() || !recipient.trim()} onClick={() => {
+      if (!window.confirm([job.company, job.title, recipient, tr("Привязать отправленное письмо? Новое письмо не отправится.")].join("\n"))) return;
+      act(() => post("apply/gmail", {owner: 1, job_id: job.id, message_id: message.trim(),
+        recipient: recipient.trim(), confirmed: true}), tr("Отправка через Gmail проверена"));
+    }}>{tr("Проверить и привязать")}</Button>
+  </details>;
+}
+
 function Detail({ job, state, edit, setEdit, act, busy, openCv }) {
   const draft = edit?.draft ?? job.draft ?? "",
     status = edit?.status ?? job.status;
@@ -276,6 +292,9 @@ function Detail({ job, state, edit, setEdit, act, busy, openCv }) {
           ))}
         </select>
       </div>
+      {!managed && state.search.owner === 1 && !edit && job.status !== "applied" &&
+        (!attempt || ["failed", "cancelled"].includes(attempt.state)) &&
+        <SentGmail job={job} act={act} busy={busy} />}
       {attempt && (
         <>
           <p className="muted">

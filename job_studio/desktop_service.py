@@ -99,6 +99,25 @@ def announce(url):
     print(json.dumps({"protocol": 1, "pid": os.getpid(), "launch": url}), flush=True)
 
 
+def wait_for_shell():
+    """Keep stdin idle while frozen Windows workers initialise inherited handles."""
+    import sys
+    if os.name == "nt":
+        import ctypes
+        import msvcrt
+        from ctypes import wintypes
+        handle = wintypes.HANDLE(msvcrt.get_osfhandle(sys.stdin.fileno()))
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        if kernel.GetFileType(handle) == 3:  # FILE_TYPE_PIPE
+            available = wintypes.DWORD()
+            while kernel.PeekNamedPipe(handle, None, 0, None, ctypes.byref(available), None):
+                if available.value:
+                    return
+                time.sleep(.2)
+            return  # shell closed its write end
+    sys.stdin.buffer.readline(16)
+
+
 def run(*, headless=False, stop=None, online=None):
     data = core.DATA
     # Coordinate with offline import and rollback before taking the shared BAT lock.
@@ -120,8 +139,7 @@ def run(*, headless=False, stop=None, online=None):
                     online.set()
                 else:
                     announce(recovery.launch_url(current["url"], current["token"]))
-                    import sys
-                    sys.stdin.buffer.readline(16)
+                    wait_for_shell()
                 return
             time.sleep(.1)
         raise TimeoutError("Workspace busy without a verified endpoint")
@@ -131,8 +149,7 @@ def run(*, headless=False, stop=None, online=None):
             if headless:
                 stop.wait()
             else:
-                import sys
-                sys.stdin.buffer.readline(16)
+                wait_for_shell()
             http.shutdown()
         threading.Thread(target=watch, daemon=True).start()
         if headless:

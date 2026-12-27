@@ -9,10 +9,12 @@ import socket
 import subprocess
 import sys
 import tempfile
+import time
 from unittest.mock import patch
 from urllib.parse import urlsplit
 
 from mcp import ClientSession, StdioServerParameters
+from filelock import FileLock
 from mcp.client.stdio import stdio_client
 from playwright.sync_api import sync_playwright, expect
 from job_studio import core
@@ -60,6 +62,41 @@ async def check_mcp(env, read_only=False):
         invalid = await client.call_tool("list_vacancies", {"limit": 0})
         assert invalid.isError
         assert not (await client.call_tool("studio_status", {})).isError
+
+
+def check_worker(data, page, post):
+    """Reproduce a frozen spawn while the desktop shell still holds stdin open."""
+    pdf = data / "fixture.pdf"
+    pdf.write_bytes(b"%PDF")
+    (data / "applicant.json").write_text(json.dumps(dict(
+        first_name="Offline", last_name="Test", email="test@example.org", cv_path=str(pdf))))
+    with patch.object(core, "DATA", data):
+        core.put(dict(title="Worker", company="Fixture", location="", url="http://127.0.0.1:1/test",
+                      source="Fixture", description="x" * 64000))
+        with core.connect() as db:
+            db.execute("UPDATE jobs SET draft='Test' WHERE title='Worker'")
+            key = db.execute("SELECT id FROM jobs WHERE title='Worker'").fetchone()[0]
+    locks = data / "chrome_profiles"
+    locks.mkdir(exist_ok=True)
+    # Prevent any real navigation, even if cancellation is delayed.
+    with FileLock(locks / "job_studio_applications.lock", timeout=1):
+        post("apply", {"id": key})
+        with closing(sqlite3.connect(data / "jobs.sqlite3")) as db:
+            end = time.monotonic() + 35
+            while not db.execute("SELECT 1 FROM application_events WHERE job_id=? AND state='starting'",
+                                 (key,)).fetchone():
+                assert time.monotonic() < end, "Worker never reached driver initialisation"
+                time.sleep(.1)
+            post("apply/cancel", {"id": key})
+            end = time.monotonic() + 12
+            while page.evaluate("""async () => {
+                const state = await (await fetch('/api/state',{headers:{'X-Studio-Token':sessionStorage.studioToken}})).json();
+                return state.application.running;
+            }"""):
+                assert time.monotonic() < end, "Cancelled worker still running"
+                time.sleep(.15)
+            outcome = db.execute("SELECT state,message FROM applications WHERE job_id=?", (key,)).fetchone()
+            assert outcome[0] == "cancelled", outcome
 
 
 def run(base):
@@ -152,6 +189,8 @@ def run(base):
                     page.goto(fresh)
                     expect(page.locator("#inbox .toolbar input")).to_have_value("Python")
                     expect(page.get_by_label("Черновик письма")).to_have_value("Offline draft")
+                    if os.name == "nt":
+                        check_worker(data, page, post)
             browser.close()
     assert not (base/"decoy").exists()
     print("Desktop recovery and MCP passed")

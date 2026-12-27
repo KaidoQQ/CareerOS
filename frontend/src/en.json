@@ -1,4 +1,11 @@
 {
+  "Уже отправили через Gmail?": "Already applied via Gmail?",
+  "Укажите ID отдельного отправленного сообщения из Gmail API или MCP. ID цепочки и заголовок Message-ID не подходят.": "Use the individual sent message ID from Gmail API or MCP. A thread ID or Message-ID header will not work.",
+  "ID сообщения Gmail": "Gmail message ID",
+  "Email получателя": "Recipient email",
+  "Привязать отправленное письмо? Новое письмо не отправится.": "Link this sent email? No new email will be sent.",
+  "Отправка через Gmail проверена": "Verified in Gmail Sent",
+  "Проверить и привязать": "Verify and link",
   "Кириллица: системный запасной шрифт, если символы отсутствуют в Space Grotesk.": "Cyrillic uses the system fallback font for characters missing from Space Grotesk.",
   "Сессия истекла или сервер недоступен.": "Your session expired or the server is unavailable.",
   "Вход в рабочее пространство": "Sign in to your workspace",

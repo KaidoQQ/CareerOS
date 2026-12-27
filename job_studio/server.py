@@ -354,6 +354,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(batches.platforms())
             elif self.path.startswith("/api/submissions/"):
                 return self.reply(BATCHES.request(self.path.removeprefix("/api/submissions/"), value))
+            elif self.path == "/api/apply/gmail":
+                from . import sent_mail
+                return self.reply(sent_mail.link(value))
             elif self.path == "/api/apply":
                 APPLICATIONS.start(value["id"])
             elif self.path in ("/api/apply/resume", "/api/apply/cancel"):

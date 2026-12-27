@@ -40,7 +40,8 @@ def safe_file(path):
 
 def payload(root):
     inspect(root)
-    paths = [root / "CareerOS.exe", *(p for p in (root / "runtime").rglob("*") if not p.is_dir())]
+    paths = [root / "CareerOS.exe", root / "WebView2Loader.dll",
+             *(p for p in (root / "runtime").rglob("*") if not p.is_dir())]
     return {p.relative_to(root).as_posix(): digest(safe_file(p)) for p in sorted(paths)}
 
 
@@ -203,6 +204,12 @@ def collect(inv, hashes):
         raise ValueError("Frontend was changed after packaging")
     own = inv.add("CareerOS", version, "MIT", REPO, [ROOT / "LICENSE"], changes="project build")
     inv.files["CareerOS.exe"] = own
+    loader = "WebView2Loader.dll"
+    if digest(TARGET / "release" / loader) != hashes[loader]:
+        raise ValueError("WebView2 loader differs from the Rust build")
+    inv.files[loader] = inv.add("Microsoft.Web.WebView2", pe_version(OUT / loader),
+                                "LicenseRef-Microsoft-WebView2", "https://www.nuget.org/packages/Microsoft.Web.WebView2",
+                                review="verify-redistribution")
     career = inv.add("Career-Ops", digest(ROOT / "integrations/career-ops/prescore.generated.mjs"),
                      "MIT", "https://github.com/career-ops-hq/career-ops",
                      [ROOT / "integrations/career-ops/LICENSE"], changes="adapted scorer and local adapter")
