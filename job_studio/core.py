@@ -196,12 +196,18 @@ def style_instruction(cfg):
     return text + "\n"
 
 
-def generate_one(job_id, revision, owner, *, letter_style=None, letter_custom=""):
+def generate_one(job_id, revision, owner, *, letter_style=None, letter_custom="", on_delta=None):
     """Prepare a single draft without starting collection or applying."""
     if type(owner) is not int or owner != 1 or type(revision) is not int or not isinstance(job_id, str):
         raise ValueError("Выбери вакансию основного профиля.")
     with connect() as db:
         row = vacancy_store.draft_candidate(db, job_id)
+        if not row and on_delta:
+            row = db.execute(f"""SELECT * FROM jobs WHERE id=? AND status IN ('new','draft')
+                AND draft<>'' AND {vacancy_store.OPEN_DEADLINE}""", (job_id,)).fetchone()
+            if row and db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='applications'").fetchone():
+                if db.execute("SELECT 1 FROM applications WHERE job_id=?", (job_id,)).fetchone():
+                    row = None
         if not row or row["revision"] != revision:
             raise ValueError("Обнови вакансию. Для генерации нужна новая активная позиция без письма и без паузы после ошибки.")
         job = dict(row)
@@ -212,11 +218,19 @@ def generate_one(job_id, revision, owner, *, letter_style=None, letter_custom=""
     if not cfg["profile"].strip():
         raise ValueError("Добавь подтверждённый опыт в настройках профиля.")
     try:
+        if on_delta:
+            cfg["_on_delta"] = on_delta
         draft = generate(job, cfg).strip()
     except Exception as exc:
         raise ValueError("Не удалось создать письмо. Проверь описание вакансии и настройки AI или введи текст вручную.") from exc
     if not draft:
         raise ValueError("AI вернул пустое письмо. Попробуй ещё раз.")
+    if on_delta:
+        with connect() as db:
+            if job["revision"] != revision or not db.execute(
+                    "SELECT 1 FROM jobs WHERE id=? AND revision=?", (job_id, revision)).fetchone():
+                raise ValueError("Vacancy changed")
+        return {"draft": draft, "revision": revision}
     with connect() as db:
         if not vacancy_store.save_generated_draft(db, job_id, draft, job["revision"]):
             raise ValueError("Вакансия изменилась во время генерации. Обнови карточку.")
@@ -270,7 +284,8 @@ def letter_prompt(job, cfg):
 
 
 def complete_prompt(prompt, cfg):
-    return providers.complete_prompt(prompt, cfg, get_key=get_key, model_name=model_name)
+    return providers.complete_prompt(prompt, cfg, get_key=get_key, model_name=model_name,
+                                     on_delta=cfg.get("_on_delta"))
 
 
 def title_filter(keywords, exclude):

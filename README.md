@@ -148,6 +148,10 @@ Review all pages before confirming. A preview token is scoped to one profile and
 
 ## Writing styles
 
+In the local app, generate a preview beside your draft. Infercom and Gemini can show partial text as it arrives. Providers without streaming can return a complete preview instead. Stop or discard to keep your original. **Use this text** moves the completed preview into the editor. Save separately. If the editor or vacancy changes during generation, generate a fresh preview.
+
+Open the vacancy history or call the read-only MCP tool `job_card(job_id, owner)` for the selected profile's current CV revision, up to 20 recent application attempts and 20 mail records with receipt and reply metadata. Mail requires an exact vacancy ID on the original outreach draft. Company-only messages are omitted. The current CV may differ from the actual attachment identified by its file name and digest. Verify unknown outcomes manually before taking further action.
+
 Set **Writing style** in your profile to Concise (default), Professional, Conversational or Custom. Custom accepts up to 400 characters about tone and formatting. Keep personal details out of it. Your configured AI provider receives the preference when drafting a letter.
 
 On a new main-profile job, choose a one-time override before generating. This does not change the stored preference. Existing letters stay intact. The MCP tool `generate_letter(job_id, revision, letter_style="profile", letter_custom="")` uses provider quota and saves a draft without submitting. Use the current revision from `get_vacancy`.

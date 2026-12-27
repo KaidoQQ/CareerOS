@@ -1180,3 +1180,12 @@ input:focus,textarea:focus,select:focus { box-shadow: 0 0 0 3px #ff84381c,0 0 20
 .skill-comparison summary { cursor:pointer; padding:10px 0; font-size:15px; }
 .skill-comparison summary span { float:right; margin-left:6px; }
 .skill-comparison p { margin:7px 0 12px; font-size:14px; line-height:1.55; }
+
+.job-history, .draft-preview { margin:16px 0; padding:14px; border:1px solid var(--line); border-radius:14px; background:#ffffff04; overflow-wrap:anywhere; }
+.job-history summary { cursor:pointer; font-weight:650; }
+.job-history summary span { display:inline-block; margin-left:12px; color:var(--primary); font-weight:500; }
+.job-history article { padding:12px 0; border-top:1px solid #ffffff20; line-height:1.6; font-size:14px; }
+.job-history details button { margin-top:12px; }
+.job-history [role=alert] { color:#ffc177; }
+.draft-preview p { white-space:pre-wrap; line-height:1.6; }
+.draft-preview[aria-busy=true] p::after { content:""; display:inline-block; height:1em; width:2px; background:var(--primary); }
