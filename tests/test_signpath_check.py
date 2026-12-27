@@ -39,6 +39,29 @@ class SignPathEvidenceTests(unittest.TestCase):
             self.assertFalse(result["code_signing_policy_mentions"]["website/src/index.html"])
             self.assertEqual(result["browser_review_files"], ["job_studio/browser/example.py"])
 
+    def test_challenges_require_manual_action(self):
+        self.assertEqual(list(check.review_files(check.ROOT)), [])
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "job_studio"
+            src.mkdir()
+            (src / "example.py").write_text("# x.solve_captcha()\ncallback = client.solve_captcha")
+            self.assertEqual(list(check.review_files(Path(tmp))), ["job_studio/example.py"])
+
+    def test_public_signals_do_not_count_drafts_or_unrelated_assets(self):
+        repo = dict(private=False, full_name=check.REPO, stargazers_count=3, forks_count=1)
+        asset = dict(state="uploaded", size=123, name="CareerOS-0.1.0-windows-x64.exe", download_count=2)
+        item = dict(draft=False, published_at="2026-01-01", html_url="https://example.invalid/release",
+                    prerelease=True, assets=[asset])
+        report = check.public_evidence(repo, [
+            item, dict(item, draft=True), dict(item, assets=[dict(asset, name="other.exe")]),
+            dict(item, assets=[dict(asset, size=0)]), dict(item, assets=[dict(asset, state="new")])])
+        self.assertEqual(len(report["windows_releases"]), 1)
+        self.assertEqual(report["windows_releases"][0]["downloads"], 2)
+        self.assertTrue(report["review_required"])
+        self.assertFalse(check.public_evidence(repo, [])["windows_releases"])
+        with self.assertRaises(ValueError):
+            check.public_evidence(dict(repo, private=True), [])
+
     def test_windows_version_resources_are_trimmed(self):
         with patch.dict("os.environ", SystemRoot="Windows"), patch.object(
             check.subprocess, "check_output", return_value=b'["CareerOS   ","0.1.0  "," "]'
