@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { post } from "./studio";
 import { Button } from "./ui";
 import { dateLocale, tr } from "./locale";
+import Interview from "./Interview";
 
 const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 const time = iso => new Date(iso).toLocaleString(dateLocale(), {timeZone:browserZone, timeZoneName:"short"});
@@ -66,6 +67,7 @@ export default function Calendar({owner}) {
     {notice && <p role="status">{notice}</p>}
     {data.setupUnknown && <p role="alert">{tr("Создание календаря не подтверждено. Проверьте Google Calendar.")}</p>}
     {data.address && <>
+      <Interview key={data.address} owner={owner} zone={browserZone} time={time} refresh={refresh}/>
       <h3>{tr("Время собеседования")}</h3>
       <fieldset disabled={busy || data.setupUnknown} className="calendar-fields">
         <label>{tr("Дата и время")}<input type="datetime-local" value={form.local} onChange={e=>change({local:e.target.value})}/></label>
