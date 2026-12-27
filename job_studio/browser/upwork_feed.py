@@ -47,7 +47,7 @@ class BestMatchesParserPW(BaseParserPW):
     """Parses https://www.upwork.com/nx/find-work/best-matches
     and returns a list of vacancies (title + link) visible on the page.
 
-    Uses SeleniumBase sb_cdp for stealth Chrome + captcha solving,
+    Uses SeleniumBase sb_cdp for browser startup with manual CAPTCHA handling,
     and Playwright for DOM parsing via CDP.
     """
 

@@ -42,7 +42,7 @@ MODAL_CLOSE_SELECTORS = [
 class UpWorkPW(BaseParserPW):
     """Parses a single UpWork job page and extracts the job description.
 
-    Uses SeleniumBase sb_cdp for stealth Chrome + captcha solving,
+    Uses SeleniumBase sb_cdp for browser startup with manual CAPTCHA handling,
     and Playwright for DOM parsing via CDP.
     """
 
@@ -127,7 +127,7 @@ class UpWorkPW(BaseParserPW):
                     self.human_delay(1.0, 2.0)
                     break
 
-            # We process the captcha (automatically via sb_cdp)
+            # Stop if the page requires manual verification.
             self._require_clear_page()
 
             # ── 3. Authorization check and login (if needed) ─

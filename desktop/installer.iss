@@ -10,6 +10,7 @@ AppPublisher=CareerOS
 AppPublisherURL=https://github.com/KaidoQQ/CareerOS
 DefaultDirName={localappdata}\Programs\CareerOS
 DisableDirPage=yes
+InfoBeforeFile=..\PRIVACY.md
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible

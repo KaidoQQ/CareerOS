@@ -1,4 +1,4 @@
-"""Observe challenge state; a solver returning is not proof of success."""
+"""Observe challenge state without interacting with the challenge."""
 
 
 def captcha_pending(page):
