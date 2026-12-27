@@ -17,7 +17,7 @@
 <div id="scene">
 <div class="hero">
 <header><a class="brand" href="#main"><img id="brand" src="@LOGO@" alt="">CareerOS</a>
-<nav><a href="demo.html" target="_blank" rel="noopener noreferrer">Live demo ↗</a><a href="#privacy">Privacy</a><a href="#faq">FAQ</a></nav>
+<nav><a href="#workflow">Features</a><a href="demo.html" target="_blank" rel="noopener noreferrer">Live demo ↗</a><a href="#privacy">Privacy</a><a href="#faq">FAQ</a></nav>
 <a class="github" href="https://github.com/KaidoQQ/CareerOS">GitHub ↗</a></header>
 <div class="instrument" aria-hidden="true"><canvas id="dial"></canvas><div class="fallback"><img src="@LOGO@" alt=""></div></div>
 <div class="intro">
@@ -41,6 +41,31 @@
     <figcaption>1:06 · English audio and captions. This walkthrough uses sample data. Writing styles depend on your version. Interview scheduling is a demo concept.</figcaption>
   </figure>
 </section>
+<section id="workflow" aria-labelledby="flow-title">
+  <small>Inside CareerOS / Sample application</small>
+  <h2 id="flow-title">Follow one application.</h2>
+  <div class="journey">
+    <div class="stages">
+      <button aria-pressed="true" aria-controls="role-preview"><span>01</span>Find a role</button>
+      <button aria-pressed="false" aria-controls="role-preview"><span>02</span>Check your fit</button>
+      <button aria-pressed="false" aria-controls="role-preview"><span>03</span>Shape the letter</button>
+      <button aria-pressed="false" aria-controls="role-preview"><span>04</span>Track the reply</button>
+    </div>
+    <div id="role-preview" aria-live="polite">
+      <div class="sample-head"><b>Pineworks</b><span>Backend Engineer</span></div>
+      <article><small>Saved vacancy</small><h3>Remote within Canada</h3>
+        <div class="skills"><span>Python</span><span>PostgreSQL</span><span>Kafka</span></div>
+        <p>Paste a listing into Parse Plus or search supported job boards. Save the original link and compare location, work model and pay before drafting.</p></article>
+      <article hidden><small>Career-Ops / CV review</small><h3>Two skills backed by projects</h3>
+        <div class="skills"><span>✓ Python</span><span>✓ PostgreSQL</span><span>Kafka ?</span></div>
+        <p>Check why a role scored well and where your CV lacks evidence. Here the applicant can show their API work, but has no Kafka project to cite.</p></article>
+      <article hidden><small>Letter / Draft</small><h3>“I built a Python API that turns shipment records into a daily report.”</h3>
+        <p>Write your own introduction or ask a connected AI provider for a draft. Edit the claims, choose a CV and review the application before sending.</p></article>
+      <article hidden><small>Outreach / Gmail</small><h3>“Could we talk on Thursday?”</h3>
+        <p>With Gmail connected, check for replies and delivery failures. Review uncertain messages yourself and set reminders for conversations that go quiet.</p></article>
+    </div>
+  </div>
+</section>
 <section id="download"><div><h2>CareerOS for Windows</h2><p>Windows 10 or 11 · x64 · WebView2</p></div><div>@ACTION@<p>@VERSION@</p></div></section>
 <section id="privacy">
   <div><small>01 / Storage</small><h2>On your PC</h2><p>Your workspace, drafts and application history live in a local database. This download page uses no analytics or cookies.</p></div>
@@ -50,6 +75,10 @@
 <section id="faq">
   <h2>Before you start</h2>
   @VERIFY@
+  <details><summary>Can I search outside Europe?</summary><p>Yes. Try sample roles in Toronto, Singapore and Sydney in the live demo. Actual coverage depends on the job source. Check each employer’s location and work authorization requirements, even for remote roles.</p></details>
+  <details><summary>Can I use CareerOS without an AI key?</summary><p>Yes. Save vacancies, write letters and track applications locally. Connect a provider when you want generated drafts. Live search and external forms still need internet access.</p></details>
+  <details><summary>What happens if a form stops responding?</summary><p>Check the application history and your inbox before trying again. A connection failure after you click Apply can leave the outcome unknown. Verify it with the employer before resubmitting.</p></details>
+  <details><summary>Can I try the workflow without sharing a CV?</summary><p>Open the live demo to work through a fictional application. It runs in your browser and never contacts an employer.</p></details>
   <details><summary>What do I need to install?</summary><p>Windows x64 with WebView2. Install Edge, Chrome or a compatible Chromium browser for web forms and PDF export. The desktop bundle includes Python and Node.</p></details>
   <details><summary>How do I connect a provider?</summary><p>Open the installation folder in a terminal and run <code>runtime\runtime.exe --credentials</code>. Enter your own keys. Check Diagnostics to confirm setup. Third-party providers may charge for use.</p></details>
   <details><summary>How do I set up MCP?</summary><p>Finish the first launch. In your MCP client, choose stdio and enter the full path to <code>runtime\runtime.exe</code> as the command. Add <code>--mcp</code> as its only argument.</p></details>

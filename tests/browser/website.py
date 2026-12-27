@@ -56,6 +56,14 @@ def run():
         for width in (320,375,480,768,900,1440):
             page.set_viewport_size({"width":width,"height":800})
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        stage = page.locator(".stages button").last
+        stage.focus()
+        page.keyboard.press("Enter")
+        expect(page.locator("#role-preview article:visible")).to_contain_text("Thursday")
+        page.emulate_media(reduced_motion="reduce")
+        page.locator(".stages button").first.click()
+        expect(page.locator("#role-preview article:visible")).to_contain_text("Remote")
+        page.emulate_media(reduced_motion="no-preference")
         for link in page.locator("a").all():
             target = link.get_attribute("href")
             if target.startswith("#"):
@@ -83,7 +91,7 @@ def run():
         for width in (320,375,480,768,900,1440):
             page.set_viewport_size({"width":width,"height":800})
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-        expect(page.locator("#panel")).to_contain_text("Kraków")
+        expect(page.locator("#panel")).to_contain_text("Toronto")
         page.locator("#search").fill("copperline")
         expect(page.locator("#rows button")).to_have_count(1)
         page.get_by_role("button", name="Letter", exact=True).click()
@@ -135,7 +143,7 @@ def run():
         advance("Prepare reply")
         advance("Simulate confirmation")
         advance("View in workspace")
-        expect(page.locator("#panel")).to_contain_text("14:00 CET")
+        expect(page.locator("#panel")).to_contain_text("14:00 ET")
         page.locator("#rows button").filter(has_text="Pineworks").click()
         advance("Letter")
         expect(page.locator("#panel textarea")).to_have_value("<b>Safe demo</b>")

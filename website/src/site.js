@@ -26,3 +26,20 @@ try {
 if ($("#brand").complete) initialize();
 else $("#brand").addEventListener("load", initialize, {once:true});
 dial.addEventListener("webglcontextlost", () => { draw = null; dial.classList.remove("ready"); });
+
+const stages = document.querySelectorAll(".stages button");
+const scenes = document.querySelectorAll("#role-preview article");
+stages.forEach((stage, index) => stage.addEventListener("click", () => {
+  stages.forEach((item, i) => item.setAttribute("aria-pressed", String(i === index)));
+  scenes.forEach((item, i) => item.hidden = i !== index);
+}));
+if ("IntersectionObserver" in window && !reduced.matches) {
+  const reveal = new IntersectionObserver(entries => {
+    for (const {target, isIntersecting} of entries) {
+      if (!isIntersecting) continue;
+      target.classList.add("arrived");
+      reveal.unobserve(target);
+    }
+  });
+  document.querySelectorAll("#workflow, #download, #privacy > div, #faq").forEach(el => reveal.observe(el));
+}

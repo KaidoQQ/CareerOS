@@ -10,11 +10,11 @@ function reveal(element) {
 
 // The demo lives entirely in this page. No application API or persistence.
 const jobs = [
-  ["Backend Engineer", "Northwind", "Kraków", "Hybrid", "Interview", "Python, PostgreSQL, FastAPI", "We'd like to invite you to a technical interview on Thursday at 10:00."],
-  ["ML Engineer", "Orbit Labs", "Warsaw", "Remote", "Applied", "Python, scikit-learn, SQL", "Thank you for applying. Our engineering team is reviewing your application."],
-  ["Data Engineer", "Copperline", "Gdańsk", "Remote", "Saved", "Python, SQL, ETL", ""],
-  ["Python Developer", "Forma", "Kraków", "On-site", "Saved", "Django, Redis, Docker", ""],
-  ["API Engineer", "Meridian", "Warsaw", "Hybrid", "Applied", "REST, Python, OpenAPI", ""]
+  ["Backend Engineer", "Northwind", "Toronto", "Hybrid", "Interview", "Python, PostgreSQL, FastAPI", "We'd like to invite you to a technical interview on Thursday at 10:00."],
+  ["ML Engineer", "Orbit Labs", "Singapore", "Remote", "Applied", "Python, scikit-learn, SQL", "Thank you for applying. Our engineering team is reviewing your application."],
+  ["Data Engineer", "Copperline", "Sydney", "Remote", "Saved", "Python, SQL, ETL", ""],
+  ["Python Developer", "Forma", "Toronto", "On-site", "Saved", "Django, Redis, Docker", ""],
+  ["API Engineer", "Meridian", "Singapore", "Hybrid", "Applied", "REST, Python, OpenAPI", ""]
 ].map(([role, company, city, mode, status, skills, reply]) => ({
   role, company, city, mode, status, skills, reply,
   draft: `Hello ${company} team,\n\nI'm interested in the ${role} position. My recent work with ${skills} fits the role. I'd love to walk you through a project and learn about your team.`
@@ -92,9 +92,9 @@ const scenarios = [
 ];
 const exampleRoles = [
   { title:"Backend Engineer", company:"Pineworks", skills:"Python, FastAPI, PostgreSQL", gap:"Kafka",
-    project:"I built a Python API that tracks inventory changes in PostgreSQL.", city:"Kraków · Hybrid" },
+    project:"I built a Python API that tracks inventory changes in PostgreSQL.", city:"Toronto · Remote" },
   { title:"Data Engineer", company:"Copperline", skills:"Python, SQL, ETL", gap:"Airflow",
-    project:"I built a Python pipeline that validates daily imports and loads them into SQL tables.", city:"Gdańsk · Remote" }
+    project:"I built a Python pipeline that validates daily imports and loads them into SQL tables.", city:"Sydney · Remote" }
 ];
 let path = 0, pending, role = exampleRoles[0], tone = 0, letter = "", slot = "";
 function switchPath(index) {
@@ -165,7 +165,7 @@ function loading(messages, next) {
   loadFrame = requestAnimationFrame(frame);
 }
 function chooseRole() {
-  step(0, "What are you looking for?", '<p>Search a sample of 24 listings in Poland using a demo profile.</p>'+
+  step(0, "What are you looking for?", '<p>Search a sample of 24 listings across Canada, Singapore and Australia using a demo profile.</p>'+
     exampleRoles.map((j,i)=>`<label class="choice"><input type="radio" name="role" value="${i}" ${j===role?"checked":""}>
       <span><b>${j.title}</b><br>${j.skills}</span></label>`).join(""), "Scan vacancies", () => {
     role = exampleRoles[$("#sample :checked").value];
@@ -173,7 +173,7 @@ function chooseRole() {
   });
 }
 function matches() {
-  step(1,"3 matches in Poland",`<p>24 listings · 4 duplicates · 17 outside your filters</p>
+  step(1,"3 matches across markets",`<p>24 listings · 4 duplicates · 17 outside your filters</p>
     <div class="record"><small>Best match</small><h4>${role.title} · ${role.company}</h4>${role.city}</div>
     <p>Also found · ${role.title} at Forma and Orbit Labs</p>`, "Check best match", () =>
     loading(["Reading demo CV…","Comparing required skills…"], compare));
@@ -259,17 +259,17 @@ function sorted(){
   step(1,"One reply needs you",'<div class="record"><small>Interview · Northwind</small><h4>Can we book a technical interview?</h4></div><p>Orbit Labs · Receipt · Automatic</p><p>Meridian · Out of office · Automatic</p>',"Open invitation",invitation);
 }
 function invitation(){
-  step(2,"Technical interview",'<p>From Northwind · Recruiting</p><div class="record">We’d like to meet for a 45-minute technical interview. Which Thursday slot works for you?</div><div class="tones"><label class="choice"><input type="radio" name="slot" checked value="10:00">10:00 CET</label><label class="choice"><input type="radio" name="slot" value="14:00">14:00 CET</label></div>',"Prepare reply",()=>{
+  step(2,"Technical interview",'<p>From Northwind · Recruiting</p><div class="record">We’d like to meet for a 45-minute technical interview. Which Thursday slot works for you?</div><div class="tones"><label class="choice"><input type="radio" name="slot" checked value="10:00">10:00 ET</label><label class="choice"><input type="radio" name="slot" value="14:00">14:00 ET</label></div>',"Prepare reply",()=>{
     slot=$("#sample :checked").value;
     loading(["Reading invitation…","Preparing confirmation…"],confirmTime);
   });
 }
 function confirmTime(){
-  step(3,"Review confirmation",`<p>To Northwind · Recruiting</p><div class="record">Hi, thanks for the invitation! Thursday at ${slot} CET works for me. Looking forward to meeting the team.<br><br>Alex</div>`,"Simulate confirmation",()=>{
+  step(3,"Review confirmation",`<p>To Northwind · Recruiting</p><div class="record">Hi, thanks for the invitation! Thursday at ${slot} ET works for me. Looking forward to meeting the team.<br><br>Alex</div>`,"Simulate confirmation",()=>{
     const job=jobs.find(j=>j.company==="Northwind");
-    job.reply=`Technical interview confirmed for Thursday at ${slot} CET · 45 minutes.`;
+    job.reply=`Technical interview confirmed for Thursday at ${slot} ET · 45 minutes.`;
     selectExample(job); view="Reply"; renderPanel();
-    step(4,"Interview confirmed",`<p>Thursday · ${slot} CET · 45 minutes</p><p>The sample reply is in Workspace. No email or calendar invitation was sent.</p>`,"View in workspace",()=>switchPath(0));
+    step(4,"Interview confirmed",`<p>Thursday · ${slot} ET · 45 minutes</p><p>The sample reply is in Workspace. No email or calendar invitation was sent.</p>`,"View in workspace",()=>switchPath(0));
   });
 }
 paths.forEach((button,index)=>button.onclick=()=>switchPath(index));
