@@ -1,0 +1,368 @@
+"""Build-time evidence for the Windows payload. No network or signing privileges."""
+import argparse
+import ast
+from collections import Counter
+import hashlib
+from importlib import metadata
+import json
+import os
+from pathlib import Path
+import platform
+import re
+import sys
+import tomllib
+
+from desktop.release import inspect
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "desktop/out"
+TARGET = ROOT / "desktop/target"
+REPO = "https://github.com/KaidoQQ/CareerOS"
+PERMISSIVE = {"MIT", "ISC", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "0BSD",
+              "Unicode-3.0", "Zlib", "Unlicense", "PSF-2.0", "MIT OR Apache-2.0",
+              "Apache-2.0 OR MIT", "MIT/Apache-2.0", "Apache-2.0/MIT"}
+
+
+def digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def encode(data):
+    return json.dumps(data, ensure_ascii=False, sort_keys=True, indent=2).encode("utf8") + b"\n"
+
+
+def safe_file(path):
+    if path.is_symlink() or path.absolute() != path.resolve() or not path.is_file():
+        raise ValueError(f"Invalid payload file: {path.name}")
+    return path
+
+
+def payload(root):
+    inspect(root)
+    paths = [root / "CareerOS.exe", *(p for p in (root / "runtime").rglob("*") if not p.is_dir())]
+    return {p.relative_to(root).as_posix(): digest(safe_file(p)) for p in sorted(paths)}
+
+
+def notices(folder):
+    return sorted(p for p in folder.iterdir() if p.is_file() and
+                  re.match(r"^(?:LICENSE|LICENCE|COPYING|NOTICE|OFL)(?:$|[-_.])", p.name, re.I))
+
+
+def pe_version(path):
+    import pefile
+    with pefile.PE(str(path), fast_load=True) as pe:
+        pe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_RESOURCE"]])
+        info = getattr(pe, "VS_FIXEDFILEINFO", [])
+        if info:
+            high, low = info[0].FileVersionMS, info[0].FileVersionLS
+            return ".".join(map(str, (high >> 16, high & 65535, low >> 16, low & 65535)))
+    return "unknown"
+
+
+class Inventory:
+    def __init__(self):
+        self.parts = {}
+        self.texts = {}
+        self.files = {}
+        self.embedded = {}
+        self.distributions = {}
+
+    def add(self, name, version, license_id, source, paths=(), *, changes="packaged", review=None):
+        key = f"{name}@{version}"
+        if key in self.parts:
+            return key
+        hashes = set()
+        for path in paths:
+            if not path.is_file():
+                continue
+            data = safe_file(path).read_bytes()
+            checksum = hashlib.sha256(data).hexdigest()
+            hashes.add(checksum)
+            self.texts[checksum] = data.decode("utf-8-sig", "replace")
+        issues = []
+        if not version or version == "unknown":
+            issues.append("version")
+        if not hashes:
+            issues.append("notice")
+        if not source:
+            issues.append("source")
+        if license_id not in PERMISSIVE:
+            issues.append("license-review")
+        if review:
+            issues.append(review)
+        self.parts[key] = dict(version=version, license=license_id, source=source,
+                               changes=changes, notices=sorted(hashes), review=issues)
+        return key
+
+    def bundle(self, files):
+        notices_text = ["CareerOS | Bundled software notices\n"]
+        for key, part in sorted(self.parts.items()):
+            notices_text.append(f"{key} | {part['license']} | {part['source']}\n" +
+                                "\n".join(part["notices"]))
+        for sha, text in sorted(self.texts.items()):
+            notices_text.append(f"--- {sha} ---\n{text}")
+        data = "\n\n".join(notices_text).encode("utf8")
+        if set(self.files) != set(files):
+            raise ValueError("Unattributed or missing payload files")
+        report = dict(format=1, files=files, attribution=self.files, components=self.parts,
+                      embedded=self.embedded, notices_sha256=hashlib.sha256(data).hexdigest(),
+                      signing="CareerOS installer only; no nested signing")
+        return report, data
+
+
+def package_index():
+    owners = {}
+    for dist in metadata.distributions():
+        for entry in dist.files or []:
+            owners[Path(dist.locate_file(entry))] = dist
+    return owners
+
+
+def python_dist(inv, dist):
+    if dist in inv.distributions:
+        return inv.distributions[dist]
+    name, version = dist.name, dist.version
+    key = f"pypi:{name}@{version}"
+    if key in inv.parts:
+        return key
+    m = dist.metadata
+    license_id = m.get("License-Expression") or m.get("License") or "unknown"
+    if len(license_id) > 90 or "\n" in license_id:
+        license_id = "see-notice"
+    paths = [Path(dist.locate_file(x)) for x in dist.files or []
+             if re.match(r"^(LICENSE|LICENCE|NOTICE|COPYING|ThirdPartyNotices)(?:$|[._-])", x.name, re.I)]
+    inv.distributions[dist] = inv.add(
+        "pypi:" + name, version, license_id, f"https://pypi.org/project/{name}/{version}/",
+        paths, changes="PyInstaller collection; Python modules compiled")
+    return inv.distributions[dist]
+
+
+def javascript(inv):
+    meta = json.loads((TARGET / "frontend-inputs.json").read_text("utf8"))
+    output, = (v for k, v in meta["outputs"].items() if k.endswith("/studio.js"))
+    entries = {}
+    for key, info in output["inputs"].items():
+        if not key.startswith("node_modules/"):
+            if not key.startswith("src/") and key != "../desktop/icons/icon.png":
+                raise ValueError("Unrecognized frontend input")
+            continue
+        path = (ROOT / "frontend" / key).parent
+        while not (path / "package.json").is_file() and path != ROOT / "frontend":
+            path = path.parent
+            if ROOT not in path.parents:
+                raise ValueError("Invalid esbuild input")
+        data = json.loads((path / "package.json").read_text("utf8"))
+        name, version = data["name"], data["version"]
+        component = inv.add("npm:" + name, version, data.get("license"),
+                            f"https://www.npmjs.com/package/{name}/v/{version}", notices(path),
+                            changes="bundled and minified by esbuild")
+        entries[key] = dict(component=component, bytes=info["bytesInOutput"])
+    if not entries or output["bytes"] != (OUT / "runtime/_internal/job_studio/static/studio.js").stat().st_size:
+        raise ValueError("Missing frontend inputs")
+    inv.embedded["runtime/_internal/job_studio/static/studio.js"] = entries
+
+
+def rust(inv):
+    entries = {}
+    finished = False
+    shell = None
+    for line in (TARGET / "components.jsonl").read_text("utf-8-sig").splitlines():
+        obj = json.loads(line)
+        if obj["reason"] == "build-finished":
+            finished = obj["success"]
+        if obj["reason"] != "compiler-artifact":
+            continue
+        manifest = Path(obj["manifest_path"])
+        if manifest == ROOT / "desktop/Cargo.toml":
+            if obj.get("executable"):
+                shell = Path(obj["executable"])
+            continue
+        if set(obj["target"]["kind"]) <= {"custom-build", "proc-macro", "bin"}:
+            continue
+        info = tomllib.loads(manifest.read_text("utf8"))["package"]
+        name, version = info["name"], info["version"]
+        component = inv.add("cargo:" + name, version, info.get("license", "unknown"),
+                            f"https://crates.io/crates/{name}/{version}", notices(manifest.parent),
+                            changes="Cargo library artifact; link candidate, may include build dependencies")
+        entries[component] = obj["target"]["kind"]
+    if not entries or not finished or not shell or digest(shell) != digest(OUT / "CareerOS.exe"):
+        raise ValueError("Shell does not match Cargo build")
+    inv.embedded["CareerOS.exe"] = entries
+
+
+def toc(name):
+    value = ast.literal_eval((TARGET / f"full/runtime/{name}-00.toc").read_text("utf8"))
+    entries, = (part for part in value if isinstance(part, list) and part)
+    return entries
+
+
+def collect(inv, hashes):
+    version = json.loads((ROOT / "desktop/tauri.conf.json").read_text("utf8"))["version"]
+    if digest(ROOT / "job_studio/static/studio.js") != hashes["runtime/_internal/job_studio/static/studio.js"]:
+        raise ValueError("Frontend was changed after packaging")
+    own = inv.add("CareerOS", version, "MIT", REPO, [ROOT / "LICENSE"], changes="project build")
+    inv.files["CareerOS.exe"] = own
+    career = inv.add("Career-Ops", digest(ROOT / "integrations/career-ops/prescore.generated.mjs"),
+                     "MIT", "https://github.com/career-ops-hq/career-ops",
+                     [ROOT / "integrations/career-ops/LICENSE"], changes="adapted scorer and local adapter")
+    owners = package_index()
+    py = inv.add("CPython", platform.python_version(), "PSF-2.0", "https://github.com/python/cpython",
+                 [Path(sys.base_prefix) / "LICENSE.txt"], changes="frozen standard library and interpreter")
+    freezer = python_dist(inv, metadata.distribution("pyinstaller"))
+    modules = {}
+    for name, source, kind in toc("PYZ") + toc("PKG"):
+        if not kind.startswith(("PYMODULE", "PYSOURCE")):
+            continue
+        path = Path(source)
+        if path in owners:
+            key = python_dist(inv, owners[path])
+        elif name.startswith(("pyi_", "pyimod", "pyiboot")):
+            key = freezer
+        elif path.is_relative_to(ROOT / "job_studio") or path == ROOT / "desktop/runtime.py":
+            key = own
+        elif source == "-":
+            continue  # synthetic namespace
+        elif (path.is_relative_to(Path(sys.base_prefix) / "Lib") and
+              "site-packages" not in path.parts) or name == "struct":
+            key = py
+        else:
+            key = inv.add("module:" + name, "unknown", "unknown", "")
+        modules[name] = key
+    inv.embedded["runtime/runtime.exe"] = dict(bootloader=freezer, modules=modules)
+    for name, source, kind in toc("COLLECT"):
+        path = Path(source)
+        rel = Path(name).as_posix()
+        file = "runtime/" + ("" if kind == "EXECUTABLE" else "_internal/") + rel
+        if file not in hashes or file in inv.files:
+            raise ValueError(f"Invalid PyInstaller entry: {rel}")
+        target = OUT / file
+        base = target.name.lower()
+        if file == "runtime/runtime.exe":
+            key = own
+        elif base == "node.exe":
+            ver = pe_version(target).removesuffix(".0")
+            key = inv.add("Node.js:" + rel, ver, "MIT", f"https://github.com/nodejs/node/tree/v{ver}",
+                          [target.parent / "LICENSE", path.parent / "LICENSE"], review="bundled-notices")
+        elif base.startswith(("api-ms-win-", "ucrtbase", "vcruntime")):
+            family = "api-set" if base.startswith("api-ms-win-") else base
+            key = inv.add("Windows:" + family, pe_version(target), "LicenseRef-Microsoft",
+                          "https://learn.microsoft.com/cpp/windows/redistributing-visual-cpp-files",
+                          review="system-exception-unconfirmed")
+        elif base in ("libssl-3.dll", "libcrypto-3.dll"):
+            key = inv.add("OpenSSL", pe_version(target), "Apache-2.0",
+                          "https://github.com/openssl/openssl", review="verify-native-build")
+        elif base == "sqlite3.dll":
+            key = inv.add("SQLite", pe_version(target), "LicenseRef-Public-Domain",
+                          "https://sqlite.org/src/", review="verify-native-build")
+        elif base == "libffi-8.dll":
+            key = inv.add("libffi", pe_version(target), "MIT", "https://github.com/libffi/libffi",
+                          [Path(sys.base_prefix) / "LICENSE.txt"], review="verify-native-build")
+        elif base.startswith("codicon") and base.endswith(".ttf"):
+            key = inv.add("Codicons", hashes[file], "unknown", "https://github.com/microsoft/vscode-codicons",
+                          review="font-provenance")
+        elif target.suffix.lower() in (".woff", ".woff2", ".ttf", ".otf"):
+            key = inv.add("font:" + base, "unknown", "unknown", "", review="font-provenance")
+        elif base == "selenium-manager.exe":
+            key = inv.add("Selenium Manager", pe_version(target), "Apache-2.0",
+                          "https://github.com/SeleniumHQ/selenium/tree/trunk/rust",
+                          review="nested-binary")
+        elif base.endswith(".exe"):
+            key = inv.add("nested:" + rel, pe_version(target), "unknown", "", review="nested-binary")
+        elif path in owners:
+            key = python_dist(inv, owners[path])
+        elif rel.startswith("integrations/career-ops/"):
+            key = career
+        elif rel.startswith(("desktop/", "job_studio/")) or rel == "resources.json":
+            allowed = {"desktop/tauri.conf.json", "desktop/update.pub", "desktop/publisher.sha256",
+                       "job_studio/mcp_server.py", "resources.json", "job_studio/static/index.html",
+                       "job_studio/static/studio.css", "job_studio/static/studio.js",
+                       "job_studio/static/launch.js", "job_studio/static/recovery.js"}
+            if rel not in allowed:
+                raise ValueError(f"Unreviewed project resource: {rel}")
+            key = own
+        elif (base == "base_library.zip" or base.startswith("python") and base.endswith(".dll")
+              or path.is_relative_to(Path(sys.base_prefix) / "DLLs") and base.endswith(".pyd")):
+            key = py
+        elif rel.startswith(("_tcl_data/", "_tk_data/", "tcl8/")) or base in ("tcl86t.dll", "tk86t.dll"):
+            stem = "tk" if "tk" in rel.split("/")[0] else "tcl"
+            key = inv.add(stem, "8.6", "TCL", "https://www.tcl.tk/",
+                          [OUT / f"runtime/_internal/_{stem}_data/license.terms"], review="verify-patch-version")
+        else:
+            key = inv.add("unresolved:" + rel, pe_version(target) if base.endswith(".dll") else "unknown",
+                          "unknown", "")
+        inv.files[file] = key
+
+
+def generate():
+    hashes = payload(OUT)
+    inv = Inventory()
+    collect(inv, hashes)
+    javascript(inv)
+    rust(inv)
+    compiler = Path(os.environ.get("ProgramFiles(x86)", "")) / "Inno Setup 6/ISCC.exe"
+    if compiler.is_file():
+        inv.add("Inno Setup", pe_version(compiler), "LicenseRef-Inno-Setup",
+                "https://jrsoftware.org/isinfo.php", notices(compiler.parent),
+                changes="installer engine; outside the application tree", review="installer-engine")
+    else:
+        inv.add("Inno Setup", "unknown", "LicenseRef-Inno-Setup",
+                "https://jrsoftware.org/isinfo.php", review="installer-engine")
+    if not set(inv.embedded).issubset(hashes):
+        raise ValueError("Missing embedded component carrier")
+    return inv.bundle(hashes)
+
+
+def audit(report, strict=False, approvals=None):
+    issues = {key: c["review"] for key, c in report["components"].items() if c["review"]}
+    totals = Counter(issue for group in issues.values() for issue in group)
+    print(f"{len(report['files'])} payload files, {len(report['components'])} components, "
+          f"{len(issues)} need review: {dict(sorted(totals.items()))}")
+    if strict:
+        for key in list(issues):
+            decision = (approvals or {}).get(key, {})
+            if (decision.get("fingerprint") == fingerprint(report, key)
+                    and decision.get("basis") in ("open-source", "system-library")
+                    and decision.get("no_commercial_dual_license") is True
+                    and re.fullmatch(r"https://[^\s]+", decision.get("evidence", ""))):
+                del issues[key]
+    if strict and issues:
+        print(f"{len(issues)} unresolved, including {sorted(issues)[:5]}")
+        raise ValueError("Unresolved distribution rights. Review the build inventory before signing.")
+
+
+def fingerprint(report, key):
+    files = {f: report["files"][f] for f, owner in report["attribution"].items() if owner == key}
+    return hashlib.sha256(encode([key, report["components"][key], files])).hexdigest()
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("command", choices=["build", "verify"])
+    parser.add_argument("--strict", action="store_true")
+    parser.add_argument("--installed", type=Path)
+    args = parser.parse_args()
+    folder = OUT / "compliance"
+    if folder.is_symlink() or folder.resolve() != folder.absolute():
+        raise ValueError("Invalid inventory folder")
+    report, text = generate()
+    report["review_keys"] = {k: fingerprint(report, k) for k, v in report["components"].items() if v["review"]}
+    if args.installed and payload(args.installed) != report["files"]:
+        raise ValueError("Installed files differ from staging")
+    for name, data in [("components.json", encode(report)), ("THIRD_PARTY_NOTICES.txt", text)]:
+        path = folder / name
+        if args.command == "build":
+            folder.mkdir(exist_ok=True)
+            if path.exists() or path.is_symlink():
+                safe_file(path)
+            path.write_bytes(data)
+        elif safe_file(path).read_bytes() != data:
+            raise ValueError(f"Payload or inventory changed: {name}")
+        if args.installed and safe_file(args.installed / "compliance" / name).read_bytes() != data:
+            raise ValueError(f"Installed evidence changed: {name}")
+    decisions = ROOT / "desktop/distribution-review.json"
+    audit(report, args.strict, json.loads(decisions.read_text("utf8")) if decisions.exists() else {})
+
+
+if __name__ == "__main__":
+    main()

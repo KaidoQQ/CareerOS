@@ -40,6 +40,8 @@ jobs:
     uses: ./.github/workflows/ci.yml
   package:
     needs: [gate, checks]
+    outputs:
+      installer_sha256: ${{ steps.inventory.outputs.digest }}
     runs-on: windows-latest
     timeout-minutes: 50
     env:
@@ -63,8 +65,16 @@ jobs:
       - run: npm ci --prefix frontend
       - run: ./desktop/build_full.ps1
       - run: python -m desktop.release inspect desktop/out
+      - run: python -m desktop.inventory verify
       - run: ./desktop/acceptance.ps1 -TargetVersion $env:VERSION
       - run: python -m tests.desktop_signing $env:VERSION
+      - id: inventory
+        if: github.ref_type == 'tag' && github.event_name == 'push'
+        run: |
+          python -m desktop.inventory verify --strict
+          if ($LASTEXITCODE) { throw 'Distribution review incomplete' }
+          $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath "desktop/out/CareerOS-$env:VERSION-windows-x64.exe").Hash
+          "digest=$hash" >> $env:GITHUB_OUTPUT
       - if: github.ref_type == 'tag' && github.event_name == 'push'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -92,6 +102,7 @@ jobs:
           python -m pip install --only-binary=:all: 'cryptography==49.0.0'
       - run: ./desktop/sign.ps1
         env:
+          INSTALLER_SHA256: ${{ needs.package.outputs.installer_sha256 }}
           PFX: ${{ secrets.WINDOWS_SIGNING_PFX_BASE64 }}
           PFX_PASSWORD: ${{ secrets.WINDOWS_SIGNING_PASSWORD }}
           CERT_SHA256: ${{ vars.WINDOWS_CERT_SHA256 }}

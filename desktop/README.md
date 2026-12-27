@@ -1,5 +1,45 @@
 # CareerOS Desktop for Windows
 
+## Distribution inventory
+
+A full build generates `desktop/out/compliance/components.json` and
+`THIRD_PARTY_NOTICES.txt`. These generated files ship with the application.
+Keep them out of source control. The backend-only test build lacks the Rust
+shell and does not produce release evidence.
+
+Run `python -m desktop.inventory verify` in the same build environment. This
+reconstructs the inventory from the PyInstaller archives' tables of contents,
+installed distribution metadata, esbuild output inputs, Cargo compiler messages
+and staged file hashes. It compares both generated files. The hosted Windows
+installer test also compares the installed shell, runtime and notices. Cargo
+library artifacts include build dependencies and are candidates for linkage.
+They do not prove which code survived the linker. The Inno engine is tracked
+separately from the installed application. Generated uninstall files, WebView2
+provided by Windows and user-installed browsers are not application inputs.
+
+Before a tagged release run `python -m desktop.inventory verify --strict`.
+Unresolved components block the signing handoff. Inspect each component's
+source, version, notices, changes and bundled dependencies. Confirm redistribution
+rights, any source obligations and absence of commercial dual licensing.
+Do not assume that a DLL qualifies as a system library based on its name.
+See the [SignPath Foundation terms](https://signpath.org/terms).
+
+Prefer fixing missing metadata and supplying notices at the source. For cases
+requiring a documented exception, approved records in
+`desktop/distribution-review.json` are keyed by the exact component ID.
+Each value needs `fingerprint` from the generated `review_keys`, `basis`
+(`open-source` or `system-library`), a public HTTPS `evidence` link and
+`no_commercial_dual_license` set to true. Never grant blanket exceptions.
+The fingerprint covers the declaration, notice hashes and directly attributed
+files. Recheck embedded dependencies when changing toolchains. Metadata alone
+cannot establish legal eligibility. No exceptions are granted by default.
+
+Only the exact versioned CareerOS installer whose SHA-256 matches the package
+job can enter the Windows signing step. Do not sign third-party executables
+or individual libraries. A manual branch rehearsal never signs or publishes.
+
+## Build
+
 Build on Windows x64 with WebView2, Rust MSVC and the C++ build tools, Node 24, and an isolated Python 3.11 environment. From the repository root run
 
 ```powershell
