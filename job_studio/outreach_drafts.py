@@ -33,7 +33,7 @@ def inputs(db, owner, company, internships):
 
 def latest(db, owner, cid, version):
     row = db.execute("""SELECT revision,version,mode,body,evidence,created FROM outreach_drafts
-        WHERE owner=? AND company=? ORDER BY revision DESC LIMIT 1""", (owner, cid)).fetchone()
+        WHERE owner=? AND company=? AND mode!='gmail-import' ORDER BY revision DESC LIMIT 1""", (owner, cid)).fetchone()
     if row:
         return {**dict(row), "evidence": json.loads(row["evidence"]), "stale": row["version"] != version}
 

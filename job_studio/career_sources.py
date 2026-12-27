@@ -76,6 +76,9 @@ def sync(db, owner, now):
                 FROM application_attempts WHERE owner=? AND state IN ('submitted','uncertain','failed','cancelled')""",
                                                      (owner,)):
             related.add(job)
+            if worker == "gmail-import":
+                submitted.add(job)
+                continue  # The dated mail receipt below is the single source for the board.
             if state == "submitted":
                 submitted.add(job)
                 contact(companies.get(job), job, updated)

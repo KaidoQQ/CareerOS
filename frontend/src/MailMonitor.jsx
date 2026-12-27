@@ -31,9 +31,9 @@ export default function MailMonitor({owner, metadata, epoch}) {
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
   }
-  function configure(minutes, days) {
+  function configure(minutes, days, sync = data.sync_sent) {
     if (minutes && !window.confirm(tr("Проверять метаданные отправленных цепочек Gmail в фоне, пока запущен CareerOS? Письма отправляться не будут."))) return;
-    change("configure", {minutes, days, confirmed: !!minutes});
+    change("configure", {minutes, days, confirmed: !!minutes, sync_sent: !!minutes && sync});
   }
   return <section className="draft-box">
     <h3>{tr("Ответы и повторные контакты")}</h3>
@@ -56,6 +56,15 @@ export default function MailMonitor({owner, metadata, epoch}) {
           </select>
         </label>
       </div>
+      {Number(owner) === 1 && !!data.minutes && <>
+        <label><input type="checkbox" checked={data.sync_sent} disabled={busy || !metadata}
+          onChange={e => configure(data.minutes, data.days, e.target.checked)} />
+          {tr("Импорт новых откликов из отправленных Gmail")}</label>
+        <p>{tr("Тема письма")} [CareerOS] Company | Role</p>
+        {data.sync && <p role="status">{tr("Импортировано")} {data.sync.imported} · {tr("Пропущено")} {data.sync.skipped}
+          {data.sync.checked && " · " + date(data.sync.checked)}
+          {!!data.sync.failed && tr(" · Ошибка синхронизации Gmail")}</p>}
+      </>}
       {data.minutes > 0 && <p className="muted">{tr("До 10 цепочек за цикл.")} {data.last_run && tr("Последний цикл") + " " + date(data.last_run)}
         {data.failed > 0 && " " + tr("· Ошибок проверки") + " " + data.failed}
         {" " + tr("· Следующий цикл") + " " + date(data.next_run)}</p>}
