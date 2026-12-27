@@ -147,7 +147,7 @@ def run(*, headless=False, stop=None, online=None):
         lock.release()
 
 
-def mcp():
+def mcp(*, read_only=False):
     """Only start a private service when the window is closed and setup is complete."""
     from . import mcp_server
     if not (core.DATA / "desktop.json").exists():
@@ -159,7 +159,7 @@ def mcp():
     try:
         if not ready.wait(30):
             raise TimeoutError("Desktop endpoint unavailable")
-        mcp_server.main()
+        mcp_server.main(read_only=read_only)
     finally:
         stop.set()
         worker.join(timeout=8)

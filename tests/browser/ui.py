@@ -1,6 +1,7 @@
 """Exercise the React UI against an isolated Job Studio server with local test data."""
 from unittest.mock import patch
 import os
+import re
 import json
 from pathlib import Path
 from datetime import datetime, timedelta, timezone
@@ -214,6 +215,19 @@ def check_workspace(page, url, token, core):
     page.keyboard.press("Control+k")
     expect(page.locator("#inbox .toolbar input")).to_be_focused()
     page.get_by_role("button", name="Настройки", exact=True).click()
+    panel = page.locator(".mcp-setup")
+    panel.locator("summary").click()
+    snippet = panel.locator("textarea")
+    expect(snippet).to_have_value(re.compile(r"--read-only"))
+    panel.get_by_role("button", name="Проверить MCP локально").click()
+    expect(panel.get_by_role("status")).to_contain_text("· 5", timeout=40000)
+    panel.locator("select").first.select_option("claude")
+    expect(snippet).to_have_value(re.compile(r'"mcpServers"'))
+    panel.locator("select").first.select_option("vscode")
+    panel.locator("select").last.select_option("full")
+    expect(snippet).to_have_value(re.compile(r'"servers"'))
+    assert "--read-only" not in snippet.input_value()
+    panel.locator("summary").click()
     profile = page.get_by_label("Подтверждённый опыт для генерации писем")
     bulk_filter = page.get_by_role("checkbox", name="Пропускать слабые совпадения", exact=False)
     expect(bulk_filter).not_to_be_checked()

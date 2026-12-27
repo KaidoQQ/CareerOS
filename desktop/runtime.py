@@ -123,6 +123,7 @@ def main():
     actions = parser.add_mutually_exclusive_group()
     for arg in ("new", "mcp", "credentials", "review", "retire", "doctor", "check-forms", "erase-local-data"):
         actions.add_argument("--" + arg, action="store_true")
+    actions.add_argument("--mcp-read-only", action="store_true")
     actions.add_argument("--import-from", type=Path)
     actions.add_argument("--reinstate", type=Path)
     actions.add_argument("--prepare-upgrade")
@@ -221,9 +222,9 @@ def main():
             config = core.ROOT / "desktop" / "tauri.conf.json"
             upgrade.prepare(data, json.loads(config.read_text("utf8"))["version"], args.prepare_upgrade)
         return
-    if args.mcp:
+    if args.mcp or args.mcp_read_only:
         from job_studio.desktop_service import mcp
-        return mcp()
+        return mcp(read_only=args.mcp_read_only)
     if args.credentials:
         return credentials()
     if args.check_forms:

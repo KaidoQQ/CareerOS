@@ -305,12 +305,18 @@ The browser runs in a separate process. Before the final click, it waits for the
 
 ## Connect Codex or another MCP client
 
-Start the web server first. Use absolute paths to the Python executable in your virtual environment and the MCP entry point. For Codex, add this TOML section and adjust both paths to match your checkout.
+Open **Settings → Connect an agent · MCP** in the local app. Choose Codex, Claude Desktop or VS Code, select access, then click **Check MCP locally**. CareerOS starts a temporary stdio session, lists its tools and calls `studio_status`. This checks the local server, not the configuration of an external client.
+
+**Read only** exposes `studio_status`, `list_search_profiles`, `list_vacancies`, `get_vacancy` and `job_card`. These can reveal profile names, letters and application history. **All tools** also allows actions that can spend AI quota, change data or submit applications. The setting applies to the generated launcher only. Existing clients retain their original access until you replace their configuration and restart them.
+
+Copy the snippet into the client configuration shown in Settings. Replace the existing `job_studio` entry if present and preserve the other servers. Keep local paths private. Restart the client and ask it to call `studio_status`. CareerOS does not write to the client's configuration.
+
+The installed app uses `runtime.exe --mcp-read-only` or `runtime.exe --mcp`. For the browser-based app keep the local service running. A manual read-only Codex example for the default workspace follows.
 
 ```toml
 [mcp_servers.job_studio]
 command = 'C:\Projects\job-studio-web\.venv\Scripts\python.exe'
-args = ['C:\Projects\job-studio-web\job_studio\mcp_entry.py']
+args = ['C:\Projects\job-studio-web\job_studio\mcp_entry.py', '--read-only']
 ```
 
 MCP uses stdio and finds the active web server through the local `endpoint.json` file. Both processes must use the same data directory and checkout.
