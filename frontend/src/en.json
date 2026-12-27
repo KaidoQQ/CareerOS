@@ -1,4 +1,8 @@
 {
+  "Импорт новых откликов из отправленных Gmail": "Import new applications from Gmail Sent",
+  "Импортировано": "Imported",
+  "Пропущено": "Skipped",
+  " · Ошибка синхронизации Gmail": " · Gmail sync failed",
   "Уже отправили через Gmail?": "Already applied via Gmail?",
   "Укажите ID отдельного отправленного сообщения из Gmail API или MCP. ID цепочки и заголовок Message-ID не подходят.": "Use the individual sent message ID from Gmail API or MCP. A thread ID or Message-ID header will not work.",
   "ID сообщения Gmail": "Gmail message ID",

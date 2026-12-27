@@ -280,7 +280,11 @@ Restart Studio and reconnect MCP after updating. See the [tool contracts and con
 
 Open the saved vacancy in the primary profile, save any edits and expand **Already applied via Gmail?**. Enter the individual Gmail API message ID from the send result and the exact recipient. Confirm only if the message belongs to this vacancy. If you have no API ID, use the existing manual status selector instead.
 
-The connected account needs Gmail metadata access. CareerOS checks the sender, recipient and Sent label of that one message. It stores a receipt fingerprint and records the application in vacancy history. It does not scan the mailbox, send another email, create a campaign or confirm delivery. Do not link bounced messages. Resolve any uncertain browser submission separately first.
+The connected account needs Gmail metadata access. CareerOS checks the sender, recipient and Sent label of that one message. It records the timestamp, recipient, subject and thread in Outreach and vacancy history. Sent does not confirm delivery. No new mail is sent.
+
+For automatic import, enable periodic checks in Outreach on the primary profile and select **Import new applications from Gmail Sent**. This reads new sent message metadata (including non-application headers) while CareerOS runs. Use the subject `[CareerOS] Company | Role` for a new thread. CareerOS also recognizes `Application: Role — First Last` with the configured full name at common hiring addresses such as jobs@ and careers@. Unmatched jobs link to Gmail. Ambiguous matches and existing active contacts are skipped. The monitor rotates through up to ten eligible threads per cycle. Switching to manual checks stops automatic import. Re-enabling starts from that moment.
+
+Do not link bounced messages. Resolve any uncertain browser submission separately first.
 
 ## Submit an approved selection over MCP
 

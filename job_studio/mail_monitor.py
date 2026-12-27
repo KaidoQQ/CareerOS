@@ -6,6 +6,10 @@ import time
 from . import core, mail_accounts, replies
 
 SCHEMA = (
+    """CREATE TABLE IF NOT EXISTS gmail_sent_sync(
+    owner INTEGER PRIMARY KEY, vault TEXT NOT NULL, since REAL NOT NULL,
+    cursor TEXT DEFAULT '', imported INTEGER DEFAULT 0, skipped INTEGER DEFAULT 0,
+    checked REAL, failed INTEGER DEFAULT 0)""",
     """CREATE TABLE IF NOT EXISTS mail_monitor(
         owner INTEGER PRIMARY KEY, vault TEXT, minutes INTEGER NOT NULL, days INTEGER NOT NULL,
         next_run REAL NOT NULL, last_run REAL, failed INTEGER DEFAULT 0)""",
@@ -55,6 +59,13 @@ def handle(db, owner, body):
             raise ValueError("Подтвердите проверку метаданных подключённого Gmail.")
         db.execute("""INSERT OR REPLACE INTO mail_monitor(owner,vault,minutes,days,next_run)
                       VALUES(?,?,?,?,?)""", (owner, vault, minutes, days, now))
+        if minutes and owner == 1 and body.get("sync_sent") is True:
+            db.execute("""INSERT INTO gmail_sent_sync(owner,vault,since) VALUES(?,?,?)
+                ON CONFLICT(owner) DO UPDATE SET vault=excluded.vault,since=excluded.since,
+                cursor='',checked=NULL,imported=0,skipped=0,failed=0 WHERE vault!=excluded.vault""",
+                       (owner, vault, now))
+        else:
+            db.execute("DELETE FROM gmail_sent_sync WHERE owner=?", (owner,))
     elif op in ("dismiss", "snooze"):
         key = body.get("id")
         if type(key) is not int or not 0 < key < 2**63 or not db.execute(
@@ -72,7 +83,9 @@ def handle(db, owner, body):
         max(q.attempted+?,coalesce(r.until,0)) AS due """ + ELIGIBLE + """
         AND coalesce(r.dismissed,0)=0 AND due<=? ORDER BY due,q.id LIMIT 50""",
                        (days * DAY, owner, now))
-    return dict(minutes=config["minutes"] if active else 0, days=days,
+    sync = db.execute("""SELECT checked,imported,skipped,failed FROM gmail_sent_sync
+        WHERE owner=? AND vault=?""", (owner, vault)).fetchone() if active else None
+    return dict(sync_sent=bool(sync), sync=dict(sync) if sync else None, minutes=config["minutes"] if active else 0, days=days,
                 next_run=config["next_run"] if active else None,
                 last_run=config["last_run"] if active else None,
                 failed=config["failed"] if active else 0, items=list(map(dict, items)))
@@ -107,6 +120,13 @@ def tick(stop):
     owner, vault, deadline, keys = batch
     failed = 0
     args = (owner, vault, deadline)
+    if owner == 1 and not stop.is_set():
+        from . import gmail_sync
+        try:
+            gmail_sync.run(stop, vault)
+        except Exception:
+            with core.connect() as db:
+                db.execute("UPDATE gmail_sent_sync SET failed=1 WHERE owner=1 AND vault=?", (vault,))
     for key in keys:
         with mail_accounts.LOCK:
             if stop.is_set():
