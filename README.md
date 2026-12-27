@@ -2,26 +2,40 @@
 
 # CareerOS
 
-Search for jobs, compare matches, tailor your CV and track applications in one local workspace. CareerOS was previously called Job Studio. The Python package and launcher still use the original name.
+CareerOS is a local-first job search and application tracker for Windows. Collect openings, compare requirements with your CV, prepare a letter, and follow each application through employer replies and interview scheduling. The interface supports English and Russian.
 
-[Install on Windows](#windows-setup) · [Run your first search](#first-search) · [Connect an AI provider](#configure-ai-providers) · [Development](#development) · [License](#license)
+[Windows desktop](#windows-desktop) · [Run from source](#windows-setup) · [First search](#first-search) · [AI providers](#configure-ai-providers) · [MCP tools](#mcp-tool-reference) · [Development](#development)
 
 ## Choose a workflow
 
 | Goal | Where to start |
 | --- | --- |
+| Try the interface with fictional data | [Run the interactive demo](website/README.md) and open `demo.html` in the generated site |
+| Use the full Windows app | [Build and launch CareerOS](#windows-desktop) |
 | Run locally with Docker Compose | [Build, create an account, operate and restore](docs/DOCKER.md) |
 | Give collaborators separate sign-ins | [Account mode and roles](docs/ACCOUNTS.md) |
 | Find relevant roles | [Job sources](#job-sources) and [match scoring](#career-ops-scoring) |
 | Prepare an application | [Tailor your CV](#create-and-tailor-a-cv) and [draft outreach](#outreach) |
 | Submit and review | [Apply in a visible browser](#apply-for-a-job) and [recover an interrupted submission](#application-recovery) |
+| Review employer responses | [Connect Gmail](#optional-external-discovery-and-gmail-setup) and [correct reply categories](docs/GMAIL_REPLIES.md) |
+| Schedule an interview | [Check availability](#optional-google-calendar-integration) and [prepare a confirmation](#interview-confirmation) |
 | Work with an agent | [Connect Codex or another MCP client](#connect-codex-or-another-mcp-client) and [explore the tools](#mcp-tool-reference) |
 | Understand data storage | [Local data and external services](#local-data-and-external-services) |
 
 > [!IMPORTANT]
 > Clicking **Apply** or calling `start_application` can send your CV and personal details to an employer. If a submission has no confirmation, [verify the outcome](#application-recovery) before trying again.
 
+## Windows desktop
+
+The [desktop build guide](desktop/README.md) covers the full Windows x64 app. It packages the React interface in a Tauri window with a local Python service. Keep `CareerOS.exe` beside its `runtime` directory. The [developer preview](#windows-desktop-preview) uses a separate workspace with sample vacancies.
+
+On first launch, create a workspace or import a trusted single-user installation. Stop the old service and back up your data before importing. Check that CV files are still accessible, review any uncertain submissions, reconnect Gmail and set up schedules again. Desktop data lives in `%LOCALAPPDATA%\CareerOS\workspace`.
+
+Use **EN** or **RU** to switch languages. Job descriptions, saved letters and employer messages keep their original language.
+
 ## Windows setup
+
+For the browser-based app, run the local service from source. The Python package and launcher still use the project's former name, Job Studio.
 
 | Requirement | Used for |
 |---|---|
@@ -39,7 +53,7 @@ py -3.11 -m venv .venv
 .\start_job_studio.bat
 ```
 
-The launcher starts the server on an available port on `127.0.0.1` and opens an authenticated tab. The interface is primarily in Russian. This guide uses English translations for the controls.
+The launcher starts the server on an available port on `127.0.0.1` and opens an authenticated tab. Some examples below use the Russian control labels.
 
 To run the server without opening a browser, use `.\.venv\Scripts\python.exe -m job_studio.server --no-browser`. Run `.\start_job_studio.bat` again to open the interface. The launcher verifies the running instance before opening a new tab.
 
@@ -342,6 +356,9 @@ Start with a compact list. Fetch details only for selected IDs. Save the job ID 
 | `stop_collection` | Stop collection while leaving the separate application workflow running. |
 | `list_vacancies` | Request up to 50 compact job cards filtered by text or status. |
 | `get_vacancy` | Load one job's description, letter, revision, and application history. |
+| `job_card` | Read profile-specific CV, application, receipt and reply metadata for one vacancy. |
+| `recommend_vacancies` | Rank vacancies using the selected profile's past outcomes. |
+| `generate_letter` | Generate and save a main-profile draft using the current vacancy revision. Uses provider quota and does not submit. |
 | `parse_vacancy` | Import a single URL and prepare a letter through Parse Plus without submitting. |
 | `prescore_vacancy` | Get a job ID, score, four brief reasons, and profile completeness notes. |
 | `cv_guidance` | Get a fit assessment, requirements excerpt, and instructions for tailoring a CV. |
@@ -509,6 +526,13 @@ python -m playwright install chromium
 python -m tests.browser.ui
 python -m tests.browser.applications
 python -m tests.browser.worker
+python -m tests.browser.careeros
+python -m tests.browser.gmail_review
+python -m tests.browser.outreach_history
+python -m tests.browser.accounts
+python -m tests.browser.recovery
+python -m tests.browser.react_recovery
+python -m tests.browser.website
 python -m benchmarks.m0
 python -m benchmarks.outreach
 python -m benchmarks.outreach_audit
@@ -520,11 +544,10 @@ The offline workflow check uses a temporary database and a fixed provider. The U
 
 On pushes and pull requests, GitHub Actions runs Python and MCP tests, rebuilds React, checks that the bundle matches the committed version, and runs the browser suites, M0 and the [Outreach JSON size checks](docs/OUTREACH_TASKS.md#c13-measurements). Open the failed step in the **Actions** tab for details.
 
-## License
-
-CareerOS is available under the [MIT License](LICENSE). The bundled Career-Ops code retains its [original MIT license and attribution](integrations/career-ops/LICENSE).
-
-
 ### Local browser checks
 
 Run `python -m playwright install chromium` to prepare browser tests. If an executable is missing the test runner tries bundled full Chromium and then system Chrome. Set `$env:STUDIO_TEST_BROWSER="chrome"` or `"chromium"` in PowerShell to require that exact channel. Other errors surface immediately. Visible application forms still need Google Chrome. Saved vacancies remain accessible without it.
+
+## License
+
+CareerOS source code is available under the [MIT License](LICENSE). The bundled Career-Ops code retains its [original MIT license and attribution](integrations/career-ops/LICENSE). Third-party libraries, runtimes and assets retain their respective licenses.
