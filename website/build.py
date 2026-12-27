@@ -1,6 +1,7 @@
 """Build only static, public assets. A verified release is optional."""
 import argparse
 import base64
+from html import escape
 import json
 from pathlib import Path
 import shutil
@@ -80,6 +81,12 @@ def build(out, release=None):
         status = 'No stable download available yet'
         verification = ''
     html = (ROOT / "src/index.html").read_text("utf8")
+    # Render only headings and plain paragraphs from the repository notice.
+    notice = (ROOT.parent / "PRIVACY.md").read_text("utf8").strip().split("\n\n")
+    html = html.replace("@PRIVACY@", "\n".join(
+        f"<h3>{escape(block[3:])}</h3>" if block.startswith("## ") else f"<p>{escape(block)}</p>"
+        for block in notice if not block.startswith("# ")
+    ))
     logo = (ROOT / "src/compass.png").read_bytes()
     html = html.replace("@LOGO@", "data:image/png;base64," + base64.b64encode(logo).decode("ascii"))
     (out / "index.html").write_text(html.replace("@ACTION@", action).replace("@VERSION@", status)

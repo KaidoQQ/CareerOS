@@ -26,6 +26,14 @@ def sample():
 
 
 class PublicRelease(unittest.TestCase):
+    def test_notice_is_available_offline(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            build.build(Path(tmp))
+            page = (Path(tmp) / "index.html").read_text("utf8")
+            self.assertNotIn("@PRIVACY@", page)
+            self.assertIn("gmail.metadata", page)
+            self.assertIn("Retention and deletion", page)
+
     def test_preview_and_download(self):
         release, data, key = sample()
         with tempfile.TemporaryDirectory() as tmp:
