@@ -53,9 +53,14 @@ def run():
         expect(page.locator("a[href$='.exe']")).to_have_count(0)
         page.keyboard.press("Tab")
         expect(page.locator(".skip")).to_be_focused()
+        notice = page.locator("#privacy-notice summary")
+        notice.focus()
+        page.keyboard.press("Enter")
+        expect(page.get_by_text("Retention and deletion", exact=True)).to_be_visible()
         for width in (320,375,480,768,900,1440):
             page.set_viewport_size({"width":width,"height":800})
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        notice.click()
         stage = page.locator(".stages button").last
         stage.focus()
         page.keyboard.press("Enter")
