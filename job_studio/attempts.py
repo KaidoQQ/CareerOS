@@ -170,7 +170,7 @@ def _interrupt(db, row, reason):
     return state
 
 
-def interrupt_attempt(job_id, attempt_id, reason):
+def interrupt_attempt(job_id, attempt_id, reason, *, cancelled=False):
     with core.connect() as db:
         db.execute("BEGIN IMMEDIATE")
         row = _current(db, job_id)
@@ -178,7 +178,11 @@ def interrupt_attempt(job_id, attempt_id, reason):
             return None
         if row["state"] in TERMINAL:
             return row["state"]
-        state = _interrupt(db, row, reason)
+        if cancelled and not row["effect_possible"]:
+            state = "cancelled"
+            _transition(db, row, state, reason, row["url"], keep_stage=True)
+        else:
+            state = _interrupt(db, row, reason)
     _notify()
     telemetry.attempt_stage(job_id, attempt_id, state)
     return state

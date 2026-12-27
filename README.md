@@ -276,6 +276,12 @@ The OS vault is not backed up with SQLite. Drafts, addresses, review decisions a
 
 Restart Studio and reconnect MCP after updating. See the [tool contracts and contributor tasks](docs/OUTREACH_TASKS.md).
 
+### Record an application sent directly from Gmail
+
+Open the saved vacancy in the primary profile, save any edits and expand **Already applied via Gmail?**. Enter the individual Gmail API message ID from the send result and the exact recipient. Confirm only if the message belongs to this vacancy. If you have no API ID, use the existing manual status selector instead.
+
+The connected account needs Gmail metadata access. CareerOS checks the sender, recipient and Sent label of that one message. It stores a receipt fingerprint and records the application in vacancy history. It does not scan the mailbox, send another email, create a campaign or confirm delivery. Do not link bounced messages. Resolve any uncertain browser submission separately first.
+
 ## Submit an approved selection over MCP
 
 Only start a batch when the user has authorized every employer. The primary profile and prepared letters are used. Each submission can send personal data.
@@ -372,6 +378,7 @@ Start with a compact list. Fetch details only for selected IDs. Save the job ID 
 | `save_cv` | Save an edit using the current CV revision. |
 | `export_cv` | Export a DOCX for a profile and optional job ID. |
 | `save_letter` | Save reviewed text using `job.revision` from `get_vacancy`. Reload on conflict. |
+| `link_sent_gmail` | After a direct Gmail send, link its exact `message_id`, `recipient` and `job_id` with `confirmed=true` only for a verified match. Repeating the same link creates no duplicate. |
 | `start_application` | Start filling and submitting an authorized application. A successful call confirms only that the process started. |
 | `answer_questions` | Supply verified answers keyed by the current question IDs and resume. |
 | `application_action` | Use `resume`, `cancel`, or `finish_manual`. The last action records a confirmed manual submission without sending anything. |
