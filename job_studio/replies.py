@@ -5,9 +5,10 @@ from email.utils import parseaddr
 
 import httpx
 
-from . import core, mail_accounts
+from . import core, mail_accounts, reply_topics
 
 SCHEMA = (
+    reply_topics.SCHEMA,
     "CREATE TABLE IF NOT EXISTS gmail_metadata_access(vault TEXT PRIMARY KEY)",
     """CREATE TABLE IF NOT EXISTS gmail_review_details(
         queue_id INTEGER, message_id TEXT, address TEXT, received INTEGER,
@@ -83,6 +84,9 @@ def check(owner, key, *, include_outcomes=False):
                 if not kind or not msg.get("id"):
                     continue
                 new = record(db, row, key, msg["id"], kind)
+                if new or db.execute("SELECT 1 FROM mail_replies WHERE queue_id=? AND message_id=?",
+                                     (key, msg["id"])).fetchone():
+                    reply_topics.remember(db, key, msg["id"], headers_of(msg).get("subject", ""), kind)
                 added += new
                 if new and kind == "uncertain":
                     address = parseaddr(headers_of(msg)["from"])[1]

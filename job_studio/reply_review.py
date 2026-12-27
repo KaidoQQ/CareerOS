@@ -4,7 +4,7 @@ from email.utils import parseaddr
 
 import httpx
 
-from . import core, mail_accounts, replies
+from . import core, mail_accounts, replies, reply_topics
 
 BASE = "https://gmail.googleapis.com/gmail/v1/users/me/messages"
 PAGE_SIZE = 15
@@ -54,7 +54,8 @@ def candidate(msg, row, reference):
         reason = "domain"
     else:
         return None
-    return dict(mid=msg["id"], address=address, date=when, reason=reason, kind=kind)
+    return dict(mid=msg["id"], address=address, date=when, reason=reason, kind=kind,
+                topic=reply_topics.predict(replies.headers_of(msg).get("subject", ""), kind))
 
 
 def known_thread(db, row, thread):
@@ -80,6 +81,8 @@ def discover(client, row, body):
                 raise ValueError("Это сообщение уже учтено")
             if not replies.record(db, row, body["id"], item["mid"], body["kind"]):
                 raise ValueError("Это сообщение уже учтено")
+            reply_topics.remember(db, body["id"], item["mid"],
+                                  replies.headers_of(msg).get("subject", ""), body["kind"])
         return dict(added=1)
 
     params = dict(labelIds="INBOX", maxResults=PAGE_SIZE, fields="messages(id,threadId),nextPageToken")
@@ -104,9 +107,9 @@ def discover(client, row, body):
 
 def handle(owner, body):
     operation = body.get("operation")
-    if operation not in ("scan", "link", "resolve", "pending"):
+    if operation not in ("scan", "link", "resolve", "pending", "topics", "correct"):
         raise ValueError("Неизвестная операция")
-    if operation != "pending" and body.get("confirmed") is not True:
+    if operation not in ("pending", "topics") and body.get("confirmed") is not True:
         raise ValueError("Подтверди проверку или выбор сообщения")
     if operation in ("link", "resolve") and (
             body.get("kind") not in KINDS or not isinstance(body.get("mid"), str)
@@ -115,6 +118,9 @@ def handle(owner, body):
     key = body.get("id")
     with mail_accounts.LOCK:
         row = replies.receipt(owner, key)
+        if operation in ("topics", "correct"):
+            with core.connect() as db:
+                return reply_topics.review(db, key, body)
         if operation in ("pending", "resolve"):
             with core.connect() as db:
                 if operation == "pending":

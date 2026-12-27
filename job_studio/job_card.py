@@ -59,6 +59,12 @@ def _mail(db, owner, job_id):
                 FROM mail_replies WHERE queue_id IN ({ids}) GROUP BY queue_id,kind
                 ORDER BY max(checked) DESC""", tuple(items)):
             items[key]["replies"].append(dict(kind=kind, count=count, checked=last))
+    if table_exists(db, "gmail_reply_topics") and table_exists(db, "mail_replies"):
+        for key, topic, count in db.execute(f"""SELECT m.queue_id,coalesce(t.correction,t.predicted),count(*)
+                FROM mail_replies m JOIN gmail_reply_topics t USING(queue_id,message_id)
+                WHERE m.queue_id IN ({ids}) AND m.kind NOT IN ('bounce','ignored')
+                GROUP BY 1,2 ORDER BY 1,2""", tuple(items)):
+            items[key].setdefault("topics", {})[topic] = count
     if table_exists(db, "mail_cv"):
         for key, filename, digest in db.execute(
                 f"SELECT queue_id,filename,digest FROM mail_cv WHERE queue_id IN ({ids})", tuple(items)):

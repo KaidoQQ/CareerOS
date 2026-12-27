@@ -95,7 +95,11 @@ class CardTests(unittest.TestCase):
                               VALUES(?,?,?,?,'sent','Role',1)""", (i, owner, i, i))
                 db.execute("INSERT INTO gmail_receipts VALUES(?,?,?,1)", (i, str(i), f"thread{i}"))
                 db.execute("INSERT INTO mail_replies VALUES(?,?,?,1)", (i, str(i), "reply" if i == 1 else "auto"))
+            db.executemany("INSERT INTO gmail_reply_topics VALUES(?,?,?,?,?)", [
+                (1, "1", "unknown", "offer", 1), (2, "2", "interview", None, 0),
+                (3, "3", "rejection", None, 0), (4, "4", "auto", None, 0)])
         result = job_card.card(1, self.key)
+        self.assertEqual([m["topics"] for m in result["mail"]], [{"auto": 1}, {"offer": 1}])
         self.assertEqual(result["cv"]["source"], "tailored")
         self.assertEqual(result["attempts"][0]["state"], "uncertain")
         self.assertEqual([(m["thread_id"], m["replies"][0]["kind"]) for m in result["mail"]],
@@ -105,3 +109,4 @@ class CardTests(unittest.TestCase):
         self.assertIsNone(isolated["cv"])
         self.assertFalse(isolated["attempts"])
         self.assertEqual([m["id"] for m in isolated["mail"]], [3])
+        self.assertEqual(isolated["mail"][0]["topics"], {"rejection": 1})

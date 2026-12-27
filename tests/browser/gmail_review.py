@@ -33,6 +33,9 @@ def run():
                     assert r.request.url.endswith("/reply-review")
                     assert body["id"] == 42 and body["confirmed"]
                     actions.append(body["operation"])
+                    if body["operation"] in ("topics", "correct"):
+                        return r.fulfill(json=dict(items=[dict(mid="example", kind="reply",
+                            topic=body.get("topic", "unknown"), revision=int("topic" in body))]))
                     if body["operation"] in ("scan", "pending"):
                         return r.fulfill(json=dict(items=[dict(mid="fixture", date=1700000000000,
                             address="hr@example.org", reason="domain", kind="reply")]))
@@ -57,6 +60,14 @@ def run():
                 click("Автоответ")
                 expect(page.get_by_text("Результат сохранён")).to_be_visible()
                 assert actions == ["scan", "link", "pending", "resolve"]
+                click("Категории ответов")
+                field = page.get_by_label("Категория ответа example")
+                field.select_option("interview")
+                page.once("dialog", lambda d: d.accept())
+                click("Сохранить категорию")
+                expect(page.get_by_text("Вручную", exact=False).first).to_be_visible()
+                expect(field).to_have_value("interview")
+                assert actions[-2:] == ["topics", "correct"]
                 browser.close()
         finally:
             server.terminate()
