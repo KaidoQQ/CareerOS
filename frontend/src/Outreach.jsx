@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import {Analytics, ImportCSV} from "./OutreachTools";
 import CompanyIdentity from "./CompanyIdentity";
 import { managed } from "./studio";
+import Calendar from "./Calendar";
 import MailQueue, { Stage } from "./MailQueue";
 import { post } from "./studio";
 import { Button, Field } from "./ui";
@@ -134,7 +135,7 @@ function Company({ initial, data, owner, update, open, internships, sender, refr
 
 export default function Outreach({ directory, initial, owner, switchProfile, open, view, navigate }) {
   const [mail,setMail] = useState({address:"",items:[],loading:true});
-  const tab = (managed ? ["stats","csv"] : ["review","sent","gmail","stats","csv"]).includes(view) ? view : "companies";
+  const tab = (managed ? ["stats","csv"] : ["review","sent","gmail","calendar","stats","csv"]).includes(view) ? view : "companies";
   const [historyView,setHistoryView] = useState({version:0,search:directory?.search,start:directory?.start,end:directory?.end,state:directory?.filter});
   function openLetters(start,end,state) {
     setHistoryView(old=>({version:old.version+1,start,end,state}));
@@ -189,7 +190,7 @@ export default function Outreach({ directory, initial, owner, switchProfile, ope
   return <div className="outreach">
     <div className="outreach-bar">
       <div className="studio-tabs">
-        {Object.entries({companies:tr("Компании"),review:tr("На проверке"),sent:tr("Отправленные"),stats:tr("Аналитика"),csv:tr("Импорт CSV"),gmail:"Gmail"}).filter(([id])=>!managed || ["companies","stats","csv"].includes(id)).map(([key,title])=>
+        {Object.entries({companies:tr("Компании"),review:tr("На проверке"),sent:tr("Отправленные"),stats:tr("Аналитика"),csv:tr("Импорт CSV"),gmail:"Gmail",calendar:tr("Календарь")}).filter(([id])=>!managed || ["companies","stats","csv"].includes(id)).map(([key,title])=>
           <Button key={key} onClick={()=>navigate(key)} aria-pressed={tab===key}>{title}
             {key==="review" && mail.items.some(r=>r.state==="review") && <b>{mail.items.filter(r=>r.state==="review").length}</b>}
           </Button>)}
@@ -211,6 +212,7 @@ export default function Outreach({ directory, initial, owner, switchProfile, ope
       {message && <p role="status">{message}</p>}
       {error && <p role="alert">{error} <Button onClick={update}>{tr("Повторить загрузку")}</Button></p>}
     </section>
+    {!managed && tab==="calendar" && <Calendar key={owner} owner={owner}/>}
     {tab==="stats" && <Analytics owner={owner} openLetters={openLetters}/>}
     {tab==="csv" && <ImportCSV owner={owner} update={update}/>}
     {!managed && <MailQueue key={historyView.version} {...{tab,navigate,owner,mail,setMail,refresh,update,historyView}} epoch={mailEpoch} />}

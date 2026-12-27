@@ -68,6 +68,44 @@ def run():
                 expect(page.get_by_text("Вручную", exact=False).first).to_be_visible()
                 expect(field).to_have_value("interview")
                 assert actions[-2:] == ["topics", "correct"]
+                page.get_by_role("button", name="Календарь", exact=True).click()
+                expect(page.get_by_role("button", name="Подключить календарь")).to_be_visible()
+                holds = []
+                writes = []
+
+                def calendar(r):
+                    op = r.request.url.split("/")[-1]
+                    fields = r.request.post_data_json
+                    interval = dict(start="2028-05-01T10:00:00+00:00", end="2028-05-01T10:30:00+00:00")
+                    if op == "status":
+                        return r.fulfill(json=dict(address="user@example.org", holds=holds))
+                    if op == "check":
+                        return r.fulfill(json=dict(**interval, free=True, localStart="12:00", localEnd="12:30"))
+                    assert fields["confirmed"]
+                    writes.append(op)
+                    if op == "create":
+                        assert fields["expected"] == interval["start"]
+                        holds.append(dict(id="test", state="confirmed", **interval))
+                        return r.fulfill(json=dict(state="confirmed"))
+                    assert op == "cancel" and fields["id"] == "test"
+                    holds.clear()
+                    return r.fulfill(json=dict(state="cancelled"))
+
+                page.route("**/api/calendar/*", calendar)
+                click("Обновить календарь")
+                page.locator(".calendar input[type=datetime-local]").fill("2028-05-01T12:00")
+                page.get_by_label("Часовой пояс IANA").fill("Europe/Warsaw")
+                click("Проверить занятость")
+                page.once("dialog", lambda d: d.dismiss())
+                click("Добавить в CareerOS Calendar")
+                assert not writes
+                page.once("dialog", lambda d: d.accept())
+                click("Добавить в CareerOS Calendar")
+                expect(page.get_by_text("Встреча подтверждена")).to_be_visible()
+                page.once("dialog", lambda d: d.accept())
+                click("Отменить встречу")
+                expect(page.get_by_text("Встреча отменена")).to_be_visible()
+                assert writes == ["create", "cancel"]
                 browser.close()
         finally:
             server.terminate()

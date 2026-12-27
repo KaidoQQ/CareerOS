@@ -88,6 +88,13 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(b'<meta charset="utf-8"><body>Opening CareerOS...<script src="/launch.js"></script>')
             return
+        if urlsplit(self.path).path == "/oauth/calendar":
+            from . import calendar_google
+            try:
+                calendar_google.finish(parse_qs(urlsplit(self.path).query))
+            except Exception:
+                return self.reply({"error":"Calendar connection failed. Check consent and account."}, 400)
+            return self.reply({"connected":True,"next":"Return to Outreach and refresh Calendar."})
         if urlsplit(self.path).path == "/oauth/google":
             try:
                 mail_accounts.finish(parse_qs(urlsplit(self.path).query))
@@ -328,6 +335,10 @@ class Handler(BaseHTTPRequestHandler):
                 if action in ("companies", "queue"):
                     result = page_format.encode(result, value.get("layout", "objects"))
                 return self.reply(result)
+            elif self.path.startswith("/api/calendar/"):
+                from . import calendar_service
+                return self.reply(calendar_service.handle(
+                    self.path.removeprefix("/api/calendar/"), value, self.server.server_port))
             elif self.path.startswith("/api/mail/"):
                 return self.reply(delivery.handle(self.path.removeprefix("/api/mail/"), value, self.server.server_port))
             elif self.path.startswith("/api/outreach/"):

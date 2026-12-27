@@ -306,7 +306,7 @@ function App({ user, desktop }) {
             {page === "imports" && <Imports key={owner} owner={owner} initial={recovered?.importText}/>}
             {page === "restore" && !expired && <Authorize restore={receive} pages={[
               ...pages.map(([id])=>id).filter(id=>id!=="restore"),
-              ...["companies","review","sent","gmail","stats","csv"].map(id=>"outreach/"+id)
+              ...["companies","review","sent","gmail","calendar","stats","csv"].map(id=>"outreach/"+id)
             ]}/>}
             {isDesktop && page === "diagnostics" && <Diagnostics/>}
             {page === "about" && <About/>}

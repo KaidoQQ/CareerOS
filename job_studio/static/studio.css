@@ -1189,3 +1189,10 @@ input:focus,textarea:focus,select:focus { box-shadow: 0 0 0 3px #ff84381c,0 0 20
 .job-history [role=alert] { color:#ffc177; }
 .draft-preview p { white-space:pre-wrap; line-height:1.6; }
 .draft-preview[aria-busy=true] p::after { content:""; display:inline-block; height:1em; width:2px; background:var(--primary); }
+
+.calendar-fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:16px;border:0;padding:0;margin:16px 0;min-width:0}
+.calendar-fields label {display:grid;gap:8px;min-width:0}
+.calendar-fields :is(input,select) {width:100%;min-width:0}
+.calendar .actions {margin-block:14px;flex-wrap:wrap}
+.calendar details {margin-top:24px}
+.calendar {overflow-wrap:anywhere}
