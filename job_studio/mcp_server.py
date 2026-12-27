@@ -445,9 +445,9 @@ def stop_collection() -> dict:
     return request("/api/stop", {})
 
 
-def main():
+def main(*, read_only=False):
     from .mcp_stdio import run
-    run(mcp, TOOL_VERSION, DATA / "endpoint.json")
+    run(mcp, TOOL_VERSION, DATA / "endpoint.json", read_only=read_only)
 
 
 if __name__ == "__main__":

@@ -8,6 +8,8 @@ from mcp.server.stdio import stdio_server
 
 from .endpoint import read_endpoint, tool_version
 
+READ_TOOLS = frozenset({"studio_status", "list_search_profiles", "list_vacancies", "get_vacancy", "job_card"})
+
 
 def _installed_adapter():
     # Only import the packaged sibling. Never load a path from endpoint.json.
@@ -18,7 +20,8 @@ def _installed_adapter():
 
 
 class Catalog:
-    def __init__(self, adapter, version, file):
+    def __init__(self, adapter, version, file, *, read_only=False):
+        self.read_only = read_only
         self.adapter = adapter
         self.version = version
         self.file = file
@@ -42,9 +45,11 @@ class Catalog:
         self.refresh()
         tools = await self.adapter.list_tools()
         self.needs_list = False
-        return tools
+        return [tool for tool in tools if tool.name in READ_TOOLS] if self.read_only else tools
 
     async def call(self, name, arguments, session):
+        if self.read_only and name not in READ_TOOLS:
+            raise ValueError("This CareerOS MCP session is read-only")
         if self.refresh():
             await session.send_tool_list_changed()
             raise ValueError("Studio tools changed. Refresh tools/list. No operation was started.")
@@ -74,5 +79,5 @@ async def serve(catalog):
         await server.run(*streams, options)
 
 
-def run(adapter, version, file):
-    asyncio.run(serve(Catalog(adapter, version, file)))
+def run(adapter, version, file, *, read_only=False):
+    asyncio.run(serve(Catalog(adapter, version, file, read_only=read_only)))

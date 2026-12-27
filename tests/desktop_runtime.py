@@ -42,12 +42,17 @@ def service(env):
             raise
 
 
-async def check_mcp(env):
-    params = StdioServerParameters(command=COMMAND[0], args=COMMAND[1:]+["--mcp"], env=env)
+async def check_mcp(env, read_only=False):
+    flag = "--mcp-read-only" if read_only else "--mcp"
+    params = StdioServerParameters(command=COMMAND[0], args=COMMAND[1:]+[flag], env=env)
     async with stdio_client(params) as streams, ClientSession(*streams) as client:
         await client.initialize()
         names = {tool.name for tool in (await client.list_tools()).tools}
-        assert {"studio_status", "list_vacancies", "recent_events"} <= names
+        if read_only:
+            assert names == {"studio_status", "list_vacancies", "get_vacancy", "job_card", "list_search_profiles"}
+            assert (await client.call_tool("stop_collection", {})).isError
+        else:
+            assert {"studio_status", "list_vacancies", "recent_events"} <= names
         result = await client.call_tool("studio_status", {})
         assert not result.isError and result.content
         listing = await client.call_tool("list_vacancies", {"query": "Python Engineer", "limit": 1})
@@ -71,12 +76,21 @@ def run(base):
     asyncio.run(check_mcp(env))
     with service(env) as (proc, url):
         asyncio.run(check_mcp(env))
+        asyncio.run(check_mcp(env, read_only=True))
         with service(env) as (_, second):
             assert urlsplit(url).port == urlsplit(second).port and url != second
         with sync_playwright() as pw:
             browser = launch_browser(pw)
             page = browser.new_page()
             page.goto(url)
+            page.locator('[data-page="settings"]').click(timeout=10000)
+            panel = page.locator(".mcp-setup")
+            panel.locator("summary").click()
+            expect(panel.locator("textarea")).not_to_have_value("")
+            assert "--mcp-read-only" in panel.locator("textarea").input_value()
+            panel.locator("select").last.select_option("full")
+            panel.locator("button.primary").click()
+            expect(panel.get_by_role("status")).to_be_visible(timeout=40000)
             page.locator('[data-page="diagnostics"]').click(timeout=10000)
             expect(page.locator(".desktop-checks")).to_contain_text("Playwright")
             for width in (480, 320, 240):

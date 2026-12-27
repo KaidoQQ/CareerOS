@@ -1,4 +1,5 @@
 import LetterStyle from "./LetterStyle";
+import McpSetup from "./McpSetup";
 import { tr } from "./locale";
 import { PdfPicker } from "./Desktop";
 import { managed } from "./studio";
@@ -60,6 +61,7 @@ export default function Settings({ state, act, busy, collect }) {
   }
   return (
     <section className="section settings">
+      {!managed && <McpSetup/>}
       <div className="panel">
         <h2>{tr("Данные для отклика")}</h2>
         <div className="row">

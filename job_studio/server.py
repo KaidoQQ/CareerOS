@@ -335,6 +335,10 @@ class Handler(BaseHTTPRequestHandler):
                 if action in ("companies", "queue"):
                     result = page_format.encode(result, value.get("layout", "objects"))
                 return self.reply(result)
+            elif self.path.startswith("/api/mcp-setup/"):
+                from . import mcp_setup
+                return self.reply(mcp_setup.handle(self.path.removeprefix("/api/mcp-setup/"), value,
+                                                   getattr(self, "desktop", False)))
             elif self.path.startswith("/api/interview/"):
                 from . import interview_replies
                 return self.reply(interview_replies.handle(self.path.removeprefix("/api/interview/"), value))
