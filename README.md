@@ -227,6 +227,16 @@ Example Labs,https://example.org/careers
 
 Confirm to add companies to the shared directory. Sites are suggestions for manual verification. Importing never fetches a URL or sends mail. Use the profile's import history to undo a batch. Existing companies and cards with activity are retained. For imported companies without linked jobs, prepare a general inquiry from the letter tab.
 
+### Optional Google Calendar integration
+
+In the local app open **Outreach → Calendar**. Enable Google Calendar API for the Google Cloud project containing your Desktop OAuth client. Use the same client configuration described below for Gmail. Calendar has its own consent flow and OS credential entry. Gmail is optional. Click **Connect Calendar**, finish Google sign-in, then **Refresh Calendar**.
+
+CareerOS requests identity, email, [calendar.freebusy and calendar.app.created](https://developers.google.com/workspace/calendar/api/auth). It checks availability in the primary calendar and the dedicated CareerOS calendar. It does not check other calendars or read the titles of primary-calendar events. Enter a date, an IANA zone such as Europe/Warsaw and a duration. Repeated hours require explicit selection. Skipped times are rejected. Availability is checked again on confirmation, but concurrent edits in Google are still possible.
+
+The first confirmed booking creates a dedicated secondary calendar. Meetings are private reminders without guests, emails or video links. Cancelling removes only the CareerOS event. No employer invitation is changed. **Verify with Google** checks event status, not edits to the event time. Unknown writes are not replayed. If calendar creation itself is unconfirmed, check Google manually. Further setup is blocked to avoid duplicates.
+
+Disconnect removes the local credential. Existing events and local references remain for the same profile and Google account. [Revoking access at Google](https://developers.google.com/identity/protocols/oauth2/native-app#tokenrevoke) affects the entire OAuth project for that account and may require reconnecting Gmail.
+
 ### Optional external discovery and Gmail setup
 
 1. Install the current requirements. Copy missing variables from [.env.example](.env.example) into your local ignored .env file. Keep existing keys. Never commit credentials or OAuth downloads.
