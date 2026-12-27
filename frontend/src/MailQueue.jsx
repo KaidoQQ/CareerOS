@@ -1,3 +1,4 @@
+import { replyTopics } from "./replyTopics";
 import { tr } from "./locale";
 import { useTransferField } from "./Recovery";
 import MailMonitor from "./MailMonitor";
@@ -12,8 +13,26 @@ const outcomes = {get reply() { return tr("Ответ"); },get auto() { return t
 
 const reasons = {get reference() { return tr("Ссылка на исходное письмо"); }, get address() { return tr("Совпадает адрес"); }, get domain() { return tr("Совпадает только домен"); }};
 
+function TopicRow({item, busy, review}) {
+  const [topic, select] = useState(item.topic);
+  return <div>
+    <p>{outcomes[item.kind]} · ID {item.mid} · {item.revision ? tr("Вручную") : tr("По заголовкам")}</p>
+    <div className="actions">
+      <select aria-label={tr("Категория ответа") + " " + item.mid} value={topic}
+        disabled={busy} onChange={e => select(e.target.value)}>
+        {Object.entries(replyTopics).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+      </select>
+      <Button disabled={busy || topic === item.topic}
+        onClick={() => review("correct", {mid:item.mid, topic, revision:item.revision})}>
+        {tr("Сохранить категорию")}
+      </Button>
+    </div>
+  </div>;
+}
+
 function ReplyReview({owner, row, refresh, update}) {
   const [page, setPage] = useState(null);
+  const [topics, setTopics] = useState(null);
   const [pending, setPending] = useState([]);
   const [busy, setBusy] = useState(false);
   const [error, fail] = useState("");
@@ -21,13 +40,18 @@ function ReplyReview({owner, row, refresh, update}) {
   async function review(operation, fields={}) {
     const selection = fields.mid;
     if (selection && !window.confirm(tr("Письмо Gmail") + " " + selection + " · " + row.name +
-        tr("Записать результат «") + outcomes[fields.kind] + "»?")) return;
+        tr("Записать результат «") + (replyTopics[fields.topic] || outcomes[fields.kind]) + "»?")) return;
     setBusy(true); fail(""); notify("");
     try {
       const result = await post("mail/reply-review",{owner,id:row.id,operation,confirmed:true,...fields});
       if (operation==="scan") setPage(result);
+      else if (operation==="topics" || operation==="correct") {
+        setTopics(result.items);
+        if (operation==="correct") notify(tr("Результат сохранён"));
+      }
       else if (operation==="pending") setPending(result.items);
       else {
+        setTopics(null);
         setPage(old=>old && {...old, items:old.items.filter(i=>i.mid!==selection)});
         setPending(old=>old.filter(i=>i.mid!==selection));
         notify(tr("Результат сохранён"));
@@ -46,12 +70,18 @@ function ReplyReview({owner, row, refresh, update}) {
     <p>{tr("Проверка читает только заголовки до 15 входящих писем за раз. Сверьте отправителя и дату в Gmail. Совпадение домена само по себе не подтверждает ответ.")}</p>
     <div className="actions">
       <Button disabled={busy} onClick={()=>review("scan")}>{tr("Проверить другие цепочки")}</Button>
+      {row.outcomes && <Button disabled={busy} onClick={()=>review("topics")}>{tr("Категории ответов")}</Button>}
       {row.outcomes?.split(",").includes("uncertain") &&
         <Button disabled={busy} onClick={()=>review("pending")}>{tr("Уточнить тип ответа")}</Button>}
     </div>
     {busy && <p role="status">{tr("Проверяем…")}</p>}
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
+    {topics && <>
+      <p>{tr("Оценка по заголовкам. Изменение категории не меняет этап в CRM.")}</p>
+      {!topics.length && <p>{tr("Нет ответов для классификации")}</p>}
+      {topics.map(item => <TopicRow key={item.mid + ":" + item.revision} item={item} busy={busy} review={review}/>)}
+    </>}
     {pending.map(({mid,address,date})=><div key={mid}>
       <p>{tr("Исходная цепочка ·")} {address} {date ? new Date(date).toLocaleString("ru") : ""} · ID {mid}</p>{choices(mid,"resolve")}
     </div>)}
@@ -59,7 +89,7 @@ function ReplyReview({owner, row, refresh, update}) {
       {!page.items.length && <p>{tr("На этой странице новых совпадений нет.")}</p>}
       {page.items.map(i=><div key={i.mid}>
         <strong>{i.address}</strong> · {new Date(i.date).toLocaleString("ru")}
-        <p>{reasons[i.reason]} {tr("· Предварительно —")} {outcomes[i.kind]} · ID {i.mid}</p>
+        <p>{reasons[i.reason]} {tr("· Предварительно —")} {outcomes[i.kind]} {replyTopics[i.topic]} · ID {i.mid}</p>
         {choices(i.mid,"link")}
       </div>)}
       {page.cursor && <Button disabled={busy} onClick={()=>review("scan",{cursor:page.cursor})}>{tr("Следующие входящие")}</Button>}

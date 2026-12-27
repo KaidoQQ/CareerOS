@@ -943,5 +943,14 @@
   "Версия письма": "Email revision",
   "Квитанция Gmail": "Gmail receipt",
   "Цепочка": "Thread",
-  "До 20 последних записей каждого типа": "Up to 20 recent records per category"
+  "До 20 последних записей каждого типа": "Up to 20 recent records per category",
+  "Приглашение на интервью": "Interview invitation",
+  "Офер": "Job offer",
+  "Неясно": "Unclear",
+  "По заголовкам": "From headers",
+  "Категория ответа": "Reply category",
+  "Сохранить категорию": "Save category",
+  "Категории ответов": "Reply categories",
+  "Оценка по заголовкам. Изменение категории не меняет этап в CRM.": "Based on headers. Changing a category leaves the CRM stage unchanged.",
+  "Нет ответов для классификации": "No replies to classify"
 }

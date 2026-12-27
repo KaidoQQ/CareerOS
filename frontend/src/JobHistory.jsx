@@ -1,3 +1,4 @@
+import { replyTopics } from "./replyTopics";
 import React, { useEffect, useState } from "react";
 import { post } from "./studio";
 import { dateLocale, tr } from "./locale";
@@ -52,6 +53,8 @@ export default function JobHistory({ owner, job, attempt }) {
           {row.attachment && <div>PDF · {row.attachment.filename} · {row.attachment.digest?.slice(0,12)}</div>}
           {row.message_id && <div>{tr("Квитанция Gmail")} · {row.message_id}</div>}
           {row.thread_id && <div>{tr("Цепочка")} · {row.thread_id}</div>}
+          {Object.entries(row.topics || {}).map(([topic, count]) =>
+            <div key={topic}>{tr("Категория ответа")} · {replyTopics[topic]} × {count}</div>)}
           {row.replies.map(r => <div key={r.kind}>{labels[r.kind] || r.kind} × {r.count} · {when(r.checked)}</div>)}
         </article>)}
         {(attempts.length === 20 || mail.length === 20) && <small>{tr("До 20 последних записей каждого типа")}</small>}

@@ -1,4 +1,14 @@
-# Gmail reply review (D11 and D12)
+# Gmail reply review
+
+## Reply categories
+
+In Outreach → Sent, expand the reply review panel and choose **Reply categories**. Review up to 100 recent messages per sent item. Choose a category, save and confirm. Refresh the list if a different tab changed the same message. The vacancy history and MCP `job_card` show counts for linked mail.
+
+CareerOS uses local English, Polish and Russian subject patterns plus existing metadata signals. It can suggest an interview invitation, rejection, job offer, automatic response or unclear outcome. A message can be automated and still contain an interview invitation. An unresolved sender still needs review. Bounces and excluded messages are omitted.
+
+Repeated checks preserve corrections. Older replies without a stored prediction can be labelled manually or checked again. The local topic table stores message and queue IDs, a prediction, optional correction and revision. It stores no subject or body. No extra Google scopes or AI calls are needed. Topic changes never advance the CRM stage, schedule an interview or send mail.
+
+Only explicit subject wording is covered. Generic updates and ambiguous or forwarded subjects often remain unclear. Verify the original in Gmail. Offline examples in `tests/test_gmail_review.py` are regression checks, not a production accuracy estimate.
 
 ## Review a sent message
 

@@ -121,6 +121,65 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(outreach.handle("list", {"owner":1})["items"][0]["state"], "replied")
         self.access.assert_not_called()
 
+    def test_topic_accuracy_on_subject_fixtures(self):
+        from job_studio.reply_topics import predict
+        fixtures = {
+            "interview": ["Interview invitation — Python", "Schedule your interview", "Zaproszenie na rozmowę",
+                          "Приглашение на собеседование", "Invitation to a technical interview"],
+            "rejection": ["Application rejected", "Your application was unsuccessful", "Not moving forward",
+                          "Odrzucenie kandydatury", "Отказ по вакансии"],
+            "offer": ["Job offer — Analyst", "Offer of employment", "Oferta zatrudnienia",
+                      "Предложение о работе", "Оффер"],
+            "auto": ["Out of office: job offer", "Автоответ", "Automatyczna odpowiedź",
+                     "Automatic reply: Interview invitation", "Autoresponder"],
+            "unknown": ["Re: Job offer", "Offer letter withdrawn", "Interview invitation or job offer",
+                        "Interview invitation?", "Update", "", "Job offer" + "x"*600, "FW: Interview invitation",
+                        "Not a job offer", "Your application", "Job offers newsletter", "Interview canceled"],
+        }
+        errors = [(expected, subject[:50], predict(subject, "reply"))
+                  for expected, subjects in fixtures.items() for subject in subjects
+                  if predict(subject, "reply") != expected]
+        self.assertEqual(errors, [])
+        self.assertEqual(predict("Interview invitation", "auto"), "interview")
+        self.assertEqual(predict("Receipt", "auto"), "auto")
+
+    def test_manual_topic_survives_rescan_and_stale_clients(self):
+        subject = "Interview invitation — Private fixture"
+        msg = message("hint", Subject=subject)
+        data = dict(id="known", messages=[self.messages["out"], msg])
+        with patch("httpx.get", return_value=httpx.Response(200, json=data)):
+            replies.check(1, 1)
+            item, = self.call("topics")["items"]
+            self.assertEqual(item["topic"], "interview")
+            self.assertNotIn(subject, str(item))
+            self.access.reset_mock()
+            args = dict(mid="hint", topic="rejection", revision=0)
+            for invalid in [dict(confirmed=False), dict(mid="missing"), dict(topic="other"),
+                            dict(revision=True), dict(owner=2)]:
+                with self.assertRaises(ValueError):
+                    self.call("correct", **{**args, **invalid})
+            self.call("correct", **args)
+            with self.assertRaises(ValueError):
+                self.call("correct", **args)
+            self.access.assert_not_called()
+            self.assertEqual(replies.check(1, 1)["added"], 0)
+            revised, = self.call("topics")["items"]
+            self.assertEqual((revised["topic"], revised["revision"]), ("rejection", 1))
+            with core.connect() as db:
+                row = db.execute("SELECT * FROM gmail_reply_topics").fetchone()
+                self.assertNotIn(subject, str(tuple(row)))
+                self.assertEqual(replies.outcomes(db, 1), {"reply": 1})
+
+    def test_legacy_and_other_thread_topics(self):
+        self.call("link", mid="ats", kind="reply")
+        with core.connect() as db:
+            db.execute("DROP TABLE gmail_reply_topics")
+        item, = self.call("topics")["items"]
+        self.assertEqual(item["topic"], "unknown")
+        saved, = self.call("correct", mid="ats", topic="offer", revision=0)["items"]
+        self.assertEqual(saved["topic"], "offer")
+
+
     def test_header_signals(self):
         for headers, kind in [
             ({"Auto-Submitted":"no; extension=test"}, "reply"),
