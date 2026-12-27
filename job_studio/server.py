@@ -335,6 +335,9 @@ class Handler(BaseHTTPRequestHandler):
                 if action in ("companies", "queue"):
                     result = page_format.encode(result, value.get("layout", "objects"))
                 return self.reply(result)
+            elif self.path.startswith("/api/interview/"):
+                from . import interview_replies
+                return self.reply(interview_replies.handle(self.path.removeprefix("/api/interview/"), value))
             elif self.path.startswith("/api/calendar/"):
                 from . import calendar_service
                 return self.reply(calendar_service.handle(

@@ -237,6 +237,14 @@ The first confirmed booking creates a dedicated secondary calendar. Meetings are
 
 Disconnect removes the local credential. Existing events and local references remain for the same profile and Google account. [Revoking access at Google](https://developers.google.com/identity/protocols/oauth2/native-app#tokenrevoke) affects the entire OAuth project for that account and may require reconnecting Gmail.
 
+### Interview confirmation
+
+Open **Outreach → Calendar → Interview confirmation** after connecting Calendar. Paste only the proposed times. Use one explicit date per line, for example `2035-05-01 09:00–09:30, 14:00–14:45 Europe/Warsaw` or `01.05.2035 2:00 PM to 3:00 PM America/New_York`. If a line has no zone, check the organizer's IANA zone field. Numeric offsets, ambiguous abbreviations and relative dates are not supported. Check the original invitation against both time displays. Select an interval to check availability and edit the English draft.
+
+**Load Gmail replies** shows up to 100 linked human replies for this profile, with uncertain sends first. Gmail metadata and send access are required. The reply uses the selected message's From address, subject and thread. Check the recipient, time and edited text before confirming. The parser does not fetch message bodies or call an AI provider.
+
+Sending and booking require separate confirmations. Send first if you need both, since a booking makes the time busy. Booking alone never sends mail. A reply is limited to one send per source message. After a lost receipt use **Verify receipt** to check Sent metadata in that thread. An unmatched receipt remains unresolved. Check Gmail manually and do not resend.
+
 ### Optional external discovery and Gmail setup
 
 1. Install the current requirements. Copy missing variables from [.env.example](.env.example) into your local ignored .env file. Keep existing keys. Never commit credentials or OAuth downloads.

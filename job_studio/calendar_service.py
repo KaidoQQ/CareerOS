@@ -72,6 +72,8 @@ def handle(action, value, port):
             return {"address": None}
         if not row:
             raise ValueError("Connect Calendar first")
+        if "expectedAccount" in value and value["expectedAccount"] != row["address"]:
+            raise ValueError("Calendar account changed")
         pair = owner, row["subject"]
         record = db.execute("SELECT calendar_id FROM calendar_books WHERE owner=? AND subject=?", pair).fetchone()
         book = record[0] if record else None
