@@ -113,7 +113,6 @@ footer{flex-wrap:wrap;gap:20px;color:var(--muted)}
 
 #paths:not([hidden]){display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
 #paths button,.restart,.edit{padding:10px 16px;border:1px solid #444;border-radius:9px}
-#paths button span{font-size:13px;margin-right:6px;color:var(--orange)}
 #paths button[aria-pressed=true],.choice:has(:checked){background:#38271c;border-color:#d98d58}
 #walkthrough:not([hidden]){display:grid;grid-template-columns:32% 1fr;border:1px solid #454240;background:#191919;overflow:hidden;border-radius:16px;margin-bottom:20px;min-height:510px}
 #guide,#sample{padding:clamp(22px,3vw,48px);min-width:0}
@@ -147,7 +146,6 @@ footer{flex-wrap:wrap;gap:20px;color:var(--muted)}
 @media(max-width:759px){
  #paths:not([hidden]){display:grid;grid-template-columns:1fr 1fr}
  #paths button{padding:10px 4px;font-size:14px}
- #paths button span{display:none}
  #walkthrough:not([hidden]){grid-template-columns:100%;min-height:0}
  #guide{flex-direction:row;align-items:center;justify-content:space-between;padding:15px}
  #guide h3{font-size:18px}
@@ -216,10 +214,8 @@ footer{flex-wrap:wrap;gap:20px;color:var(--muted)}
 #workflow h2{margin:12px 0 42px;font-size:clamp(36px,5vw,76px)}
 .journey{display:grid;grid-template-columns:2fr 3fr;gap:6%;align-items:center}
 .stages button{display:flex;align-items:center;gap:1em;width:100%;padding:1em 0;border-top:1px solid var(--line);font:550 clamp(19px,2vw,32px) "Bricolage Grotesque";letter-spacing:-.03em;color:var(--muted)}
-.stages span,.sample-head span{font:500 14px Manrope}
+.sample-head span{font:500 14px Manrope}
 .stages button[aria-pressed=true],.stages button:hover{color:var(--orange)}
-.stages button::after{content:"→";margin-left:auto;opacity:0;transform:translateX(-16px);transition:.4s}
-.stages button[aria-pressed=true]::after{opacity:1;transform:none}
 #role-preview{background:radial-gradient(ellipse at 98% 0%,#52301f,transparent 58%),#1c1b19;border:1px solid #534236;border-radius:22px;padding:clamp(20px,3vw,48px);min-height:400px;box-shadow:0 24px 60px #0003}
 .sample-head,.skills{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .sample-head{justify-content:space-between;padding-bottom:22px;margin-bottom:26px;border-bottom:1px solid #ffffff24}
@@ -230,8 +226,6 @@ footer{flex-wrap:wrap;gap:20px;color:var(--muted)}
  .journey{grid-template-columns:100%;gap:24px}
  .stages{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
  .stages button{font-size:clamp(15px,3vw,21px);text-align:left;gap:6px}
- .stages button::after{display:none}
- .stages span{font-size:11px}
  #role-preview{min-height:430px}
 }
 @media(prefers-reduced-motion:no-preference){
