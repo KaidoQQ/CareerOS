@@ -47,12 +47,21 @@ try {
         cargo build --manifest-path desktop/Cargo.toml --release --locked --features desktop --message-format=json-render-diagnostics |
             Set-Content -Encoding utf8 desktop/target/components.jsonl
         if ($LASTEXITCODE) {throw "Shell build failed"}
-        $loader = "desktop/target/release/WebView2Loader.dll"
+        # MSVC need not copy the DLL next to the executable. Use only the
+        # x64 output reported by the locked dependency in this Cargo build.
+        $outputs = @(Get-Content desktop/target/components.jsonl -Encoding utf8 |
+            Where-Object { $_ -match 'webview2-com-sys' } |
+            ForEach-Object { ConvertFrom-Json -InputObject $_ } |
+            Where-Object { $_.reason -eq 'build-script-executed' -and
+                $_.package_id -match '#webview2-com-sys@' } |
+            Select-Object -ExpandProperty out_dir -Unique)
+        if ($outputs.Count -ne 1) {throw "Expected exactly one WebView2 build output"}
+        $loader = Join-Path $outputs[0] 'x64/WebView2Loader.dll'
         $signature = Get-AuthenticodeSignature -LiteralPath $loader
         if ($signature.Status -ne "Valid" -or $signature.SignerCertificate.Subject -notmatch '(^|, )O=Microsoft Corporation(,|$)') {
             throw "Missing or untrusted Microsoft WebView2 loader"
         }
-        Copy-Item $loader desktop/out/WebView2Loader.dll
+        Copy-Item -LiteralPath $loader -Destination desktop/out/WebView2Loader.dll
         Copy-Item desktop/target/release/careeros-preview.exe desktop/out/CareerOS.exe
         & $Python -m desktop.inventory build
         if ($LASTEXITCODE) {throw "Distribution inventory failed"}
