@@ -40,6 +40,13 @@ before renewing a decision. PyNose must ship as external Python modules under
 `runtime/_internal/nose`. Run the frozen runtime with `--doctor` and check
 that a compatible replacement loads from a disposable copy of the build.
 
+For PyInstaller, its community hooks and pywin32, review the actual embedded
+module names and the applicable licenses in the pinned wheels. Check the
+bootloader and pywintypes DLL separately from Python module hashes. The
+Windows origin labels describe where the packager found a file, without
+recording build-machine paths. They do not establish redistribution rights.
+Files copied from unrelated Windows app packages cannot be approved.
+
 For cases
 requiring a documented exception, approved records in
 `desktop/distribution-review.json` are keyed by the exact component ID.

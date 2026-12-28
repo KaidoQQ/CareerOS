@@ -241,6 +241,18 @@ def webview_component(inv, version, checksum):
                    source, review="verify-redistribution")
 
 
+def windows_origin(path):
+    """Classify without publishing local paths or account identifiers."""
+    path = path.resolve()
+    if path.parent == Path(sys.base_prefix).resolve():
+        return "python-installation"
+    if "windowsapps" in {p.lower() for p in path.parts}:
+        return "unrelated-app-package"
+    if "redist" in {p.lower() for p in path.parts}:
+        return "redistributable-directory"
+    return "unverified"
+
+
 def collect(inv, hashes):
     version = json.loads((ROOT / "desktop/tauri.conf.json").read_text("utf8"))["version"]
     if digest(ROOT / "job_studio/static/studio.js") != hashes["runtime/_internal/job_studio/static/studio.js"]:
@@ -297,6 +309,11 @@ def collect(inv, hashes):
             key = inv.add("Windows:" + family, pe_version(target), "LicenseRef-Microsoft",
                           "https://learn.microsoft.com/cpp/windows/redistributing-visual-cpp-files",
                           review="system-exception-unconfirmed")
+            part = inv.parts[key]
+            origin = windows_origin(path)
+            part.setdefault("origins", {})[rel] = origin
+            if origin == "unrelated-app-package" and "unrelated-app-package" not in part["review"]:
+                part["review"].append("unrelated-app-package")
         elif base in ("libssl-3.dll", "libcrypto-3.dll"):
             key = inv.add("OpenSSL", pe_version(target), "Apache-2.0",
                           "https://github.com/openssl/openssl", review="verify-native-build")
@@ -363,6 +380,30 @@ def generate():
     return inv.bundle(hashes)
 
 
+def native_inputs_match(dist, decision):
+    expected = decision.get("native_inputs", {})
+    if not expected:
+        return True
+    inputs = {f.as_posix(): Path(dist.locate_file(f)) for f in dist.files or []
+              if f.as_posix() in expected and ".." not in f.parts and not f.is_absolute()}
+    return (inputs.keys() == expected.keys() and
+            all(path.is_file() and digest(safe_file(path)) == expected[name]
+                for name, path in inputs.items()))
+
+
+def package_module(dist, entry):
+    path = Path(dist.locate_file(entry))
+    # pip records these two wheel scripts relative to Lib/site-packages.
+    if dist.name == "pywin32" and entry.as_posix() in {
+        "../../Scripts/pywin32_postinstall.py", "../../Scripts/pywin32_testall.py"
+    }:
+        expected = Path(sys.prefix) / "Scripts" / entry.name
+        if path.resolve() != expected.absolute():
+            raise ValueError("Unexpected pywin32 script location")
+        path = expected
+    return digest(safe_file(path))
+
+
 def matches_package(key, decision):
     kind, _, package = key.partition(":")
     name, version = package.rsplit("@", 1)
@@ -380,9 +421,9 @@ def matches_package(key, decision):
             dist = metadata.distribution(name)
         except metadata.PackageNotFoundError:
             return False
-        modules = {f.as_posix(): digest(safe_file(Path(dist.locate_file(f))))
+        modules = {f.as_posix(): package_module(dist, f)
                    for f in dist.files or [] if f.suffix in {".py", ".pyd"}}
-        return bool(modules) and dist.version == version and (
+        return bool(modules) and dist.version == version and native_inputs_match(dist, decision) and (
             hashlib.sha256(encode(modules)).hexdigest() == decision.get("modules_sha256"))
     return False
 
@@ -414,6 +455,8 @@ def source_available(report, key, part, decision):
 
 
 def reviewed(report, key, decision):
+    if "unrelated-app-package" in report["components"][key]["review"]:
+        return False
     if not (decision.get("fingerprint") == fingerprint(report, key)
             and decision.get("basis") in ("open-source", "system-library")
             and decision.get("no_commercial_dual_license") is True
@@ -421,6 +464,13 @@ def reviewed(report, key, decision):
         return False
     if not key.startswith(("cargo:", "pypi:")):
         return True
+    if key.partition("@")[0] in {"pypi:pyinstaller", "pypi:pyinstaller-hooks-contrib", "pypi:pywin32"}:
+        modules = report["embedded"]["runtime/runtime.exe"]["modules"]
+        actual = sorted(name for name, owner in modules.items() if owner == key)
+        if not actual or actual != decision.get("runtime_modules"):
+            return False
+        if key.startswith(("pypi:pyinstaller@", "pypi:pywin32@")) and not decision.get("native_inputs"):
+            return False
     part = report["components"][key]
     return bool(part["review"] == ["license-review"] and part["notices"]
                 and decision.get("basis") == "open-source" and decision.get("license")

@@ -9,6 +9,43 @@ from desktop import inventory as inv
 
 
 class DistributionTests(unittest.TestCase):
+    def test_unrelated_windows_app_cannot_be_approved(self):
+        source = self.root / "WindowsApps" / "private-name" / "ucrtbase.dll"
+        origin = inv.windows_origin(source)
+        self.assertEqual(origin, "unrelated-app-package")
+        self.report["components"][self.key]["review"].append(origin)
+        decision = dict(fingerprint=inv.fingerprint(self.report, self.key),
+                        basis="system-library", evidence="https://example.org",
+                        no_commercial_dual_license=True)
+        self.assertFalse(inv.reviewed(self.report, self.key, decision))
+
+    def test_native_input_pin_checks_content_and_membership(self):
+        from unittest.mock import Mock
+        path = self.root / "run.exe"
+        path.write_bytes(b"fixture")
+        dist = Mock(files=[Path(path.name)])
+        dist.locate_file.return_value = path
+        decision = dict(native_inputs={path.name: inv.digest(path)})
+        self.assertTrue(inv.native_inputs_match(dist, decision))
+        path.write_bytes(b"changed")
+        self.assertFalse(inv.native_inputs_match(dist, decision))
+        dist.files = []
+        self.assertFalse(inv.native_inputs_match(dist, decision))
+
+    def test_hook_review_does_not_cover_new_modules(self):
+        key = "pypi:pyinstaller-hooks-contrib@1"
+        modules = {"hook": key}
+        report = dict(components={key: dict(review=["license-review"], notices=["abc"],
+                                            source="https://example.org", license="unknown")},
+                      files={}, attribution={}, embedded={"runtime/runtime.exe": dict(modules=modules)})
+        decision = dict(fingerprint=inv.fingerprint(report, key), basis="open-source",
+                        no_commercial_dual_license=True, evidence="https://example.org",
+                        runtime_modules=["hook"], license="Apache-2.0", sha256="a"*64)
+        with patch.object(inv, "matches_package", return_value=True):
+            self.assertTrue(inv.reviewed(report, key, decision))
+            modules["other"] = key
+            self.assertFalse(inv.reviewed(report, key, decision))
+
     def test_source_tree_covers_changes_and_extra_files(self):
         before = inv.source_tree(self.root)
         (self.root / ".cargo-ok").write_bytes(b"cache")
