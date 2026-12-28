@@ -49,14 +49,8 @@ try {
         if ($LASTEXITCODE) {throw "Shell build failed"}
         # MSVC need not copy the DLL next to the executable. Use only the
         # x64 output reported by the locked dependency in this Cargo build.
-        $outputs = @(Get-Content desktop/target/components.jsonl -Encoding utf8 |
-            Where-Object { $_ -match 'webview2-com-sys' } |
-            ForEach-Object { ConvertFrom-Json -InputObject $_ } |
-            Where-Object { $_.reason -eq 'build-script-executed' -and
-                $_.package_id -match '#webview2-com-sys@' } |
-            Select-Object -ExpandProperty out_dir -Unique)
-        if ($outputs.Count -ne 1) {throw "Expected exactly one WebView2 build output"}
-        $loader = Join-Path $outputs[0] 'x64/WebView2Loader.dll'
+        $loader = & $Python -c "from desktop.inventory import ROOT, webview_loader; print(webview_loader().relative_to(ROOT))"
+        if ($LASTEXITCODE -ne 0) {throw "Cannot resolve WebView2 loader"}
         $signature = Get-AuthenticodeSignature -LiteralPath $loader
         if ($signature.Status -ne "Valid" -or $signature.SignerCertificate.Subject -notmatch '(^|, )O=Microsoft Corporation(,|$)') {
             throw "Missing or untrusted Microsoft WebView2 loader"

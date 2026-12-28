@@ -77,6 +77,24 @@ class DistributionTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         inv.main()
 
+    def test_loader_uses_active_x64_output_not_stale_sibling(self):
+        import json
+        with patch.object(inv, "TARGET", self.root):
+            folder = self.root / "release/build/webview2-com-sys/out"
+            loader = folder / "x64/WebView2Loader.dll"
+            loader.parent.mkdir(parents=True)
+            loader.write_bytes(b"fixture")
+            event = dict(reason="build-script-executed", package_id="registry#webview2-com-sys@1",
+                         out_dir=str(folder))
+            log = self.root / "components.jsonl"
+            log.write_text(json.dumps(event))
+            self.assertEqual(inv.webview_loader(), loader.resolve())
+            (self.root / "release/WebView2Loader.dll").write_bytes(b"stale")
+            self.assertEqual(inv.webview_loader(), loader.resolve())
+            log.write_text(json.dumps(event) + "\n" + json.dumps(dict(event, out_dir=str(self.root))))
+            with self.assertRaises(ValueError):
+                inv.webview_loader()
+
     def test_incomplete_cargo_evidence(self):
         with patch.object(inv, "TARGET", self.root):
             (self.root / "components.jsonl").write_text('{"reason":"build-finished","success":false}')

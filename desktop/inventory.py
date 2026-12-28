@@ -164,6 +164,22 @@ def javascript(inv):
     inv.embedded["runtime/_internal/job_studio/static/studio.js"] = entries
 
 
+def webview_loader():
+    """Resolve the locked x64 loader even when MSVC links the shell statically."""
+    outputs = set()
+    for line in (TARGET / "components.jsonl").read_text("utf-8-sig").splitlines():
+        event = json.loads(line)
+        if (event["reason"] == "build-script-executed" and
+                "#webview2-com-sys@" in event["package_id"]):
+            outputs.add(Path(event["out_dir"]).resolve())
+    if len(outputs) != 1:
+        raise ValueError("Expected exactly one WebView2 build output")
+    loader = (outputs.pop() / "x64/WebView2Loader.dll").resolve(strict=True)
+    if not loader.is_relative_to((TARGET / "release/build").resolve()):
+        raise ValueError("WebView2 loader outside the Cargo release build")
+    return loader
+
+
 def rust(inv):
     entries = {}
     finished = False
@@ -205,7 +221,7 @@ def collect(inv, hashes):
     own = inv.add("CareerOS", version, "MIT", REPO, [ROOT / "LICENSE"], changes="project build")
     inv.files["CareerOS.exe"] = own
     loader = "WebView2Loader.dll"
-    if digest(TARGET / "release" / loader) != hashes[loader]:
+    if digest(webview_loader()) != hashes[loader]:
         raise ValueError("WebView2 loader differs from the Rust build")
     inv.files[loader] = inv.add("Microsoft.Web.WebView2", pe_version(OUT / loader),
                                 "LicenseRef-Microsoft-WebView2", "https://www.nuget.org/packages/Microsoft.Web.WebView2",
