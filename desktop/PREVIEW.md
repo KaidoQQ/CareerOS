@@ -1,6 +1,6 @@
 # Windows preview checklist
 
-The Windows preview is a test build. Do not publish the installer produced by the acceptance workflow. It uses a debug shell and expires as a CI artifact. It is not a trusted release.
+The Windows preview is a test build. Do not publish the installer produced by the acceptance workflow. It uses the full release build with the verified Microsoft WebView2 loader but expires as an unsigned CI artifact. It is not a trusted release.
 
 ## What to test
 

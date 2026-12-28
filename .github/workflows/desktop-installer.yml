@@ -43,9 +43,8 @@ jobs:
           node-version: '24'
       - uses: actions/cache@v4
         with:
-          path: desktop/target/debug
-          key: desktop-msvc-${{ hashFiles('desktop/Cargo.lock','desktop/Cargo.toml') }}
-          restore-keys: desktop-msvc-
+          path: desktop/target/release
+          key: acceptance-release-msvc-${{ hashFiles('desktop/Cargo.lock','desktop/Cargo.toml') }}
       - name: Prepare compiler
         run: |
           if (!(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
@@ -53,14 +52,13 @@ jobs:
           }
       - run: python -m pip install -r requirements.txt pyinstaller==6.22.3 psutil
       - run: npm ci --prefix frontend
-      - run: cargo build --locked --features desktop --manifest-path desktop/Cargo.toml
-      - run: ./desktop/build_full.ps1 -BackendOnly
+      - run: ./desktop/build_full.ps1
+      - run: python -m desktop.inventory verify
       - uses: actions/download-artifact@v4
         with:
           name: synthetic-transfer
           path: transfer
       - run: python -m tests.desktop_transfer restore transfer desktop/out/runtime/runtime.exe
-      - run: Copy-Item desktop/target/debug/careeros-preview.exe desktop/out/CareerOS.exe
       - run: ./desktop/acceptance.ps1
       - name: Record test installer provenance
         run: |
