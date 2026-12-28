@@ -15,6 +15,8 @@ foreach ($version in '0.0.9',$TargetVersion) {
     if ($LASTEXITCODE) {throw 'ISCC failed'}
     $setup = "$PSScriptRoot\out\CareerOS-$version-windows-x64.exe"
     if ($version -eq $TargetVersion) {
+        Copy-Item "$env:windir\System32\vcruntime140.dll" "$app\runtime\_internal\vcruntime140.dll"
+        Copy-Item "$env:windir\System32\ucrtbase.dll" "$app\runtime\_internal\ucrtbase.dll"
         # The previous public test package did not include a version file or upgrade command.
         Rename-Item -LiteralPath "$app\runtime\_internal\desktop\tauri.conf.json" -NewName "legacy.config"
     }
@@ -30,16 +32,22 @@ foreach ($version in '0.0.9',$TargetVersion) {
         $db = "$data\workspace\jobs.sqlite3"
         $before = (Get-FileHash $db).Hash
         $exeHash = (Get-FileHash "$app\CareerOS.exe").Hash
-        foreach ($mode in 'CancelSetup','InterruptUpdate','InterruptedWrite') {
+        foreach ($mode in 'CancelSetup','InterruptUpdate','InterruptedWrite','MissingRuntime','OldRuntime') {
             & $compiler /Qp "/D$mode" /DBuildVersion=65535.0.0 "$PSScriptRoot\installer.iss"
             if ($LASTEXITCODE) {throw 'Failed to build fault fixture'}
             $test = Start-Process -FilePath "$PSScriptRoot\out\CareerOS-65535.0.0-windows-x64.exe" -WindowStyle Hidden -Wait -PassThru -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-'
             Write-Host "Fixture $mode exited with $($test.ExitCode)"
+            if ($mode -in 'MissingRuntime','OldRuntime' -and $test.ExitCode -ne 7) {
+                throw "Expected prerequisite rejection for $mode, got $($test.ExitCode)"
+            }
             if ((Test-Path "$app\acceptance-probe.ico") -or !$test.ExitCode -or (Get-FileHash $db).Hash -ne $before -or (Get-FileHash "$app\CareerOS.exe").Hash -ne $exeHash) {
                 throw "Rollback failed for $mode (exit $($test.ExitCode))"
             }
         }
     }
+}
+if (Get-ChildItem "$app\runtime\_internal" -Recurse -File -Include 'api-ms-win-*.dll','ucrtbase.dll','vcruntime140.dll','vcruntime140_1.dll') {
+    throw 'Application-local system runtime found after upgrade'
 }
 if (Test-Path "$app\runtime\_internal\desktop\legacy.config") {
     Remove-Item -LiteralPath "$app\runtime\_internal\desktop\legacy.config"

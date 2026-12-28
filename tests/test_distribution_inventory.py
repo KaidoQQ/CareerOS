@@ -9,6 +9,64 @@ from desktop import inventory as inv
 
 
 class DistributionTests(unittest.TestCase):
+    def test_windows_dependencies_are_filtered_before_collect(self):
+        from desktop.windows_runtime import prepare_spec
+        from types import SimpleNamespace
+        spec = self.root / "sample.spec"
+        spec.write_text("pyz = PYZ(a.pure)", encoding="utf8")
+        prepare_spec(spec)
+        keep = [("WebView2Loader.dll",), ("python311.dll",), ("custom.dll",)]
+        analysis = SimpleNamespace(pure=[], binaries=keep + [("VCRUNTIME140.dll",),
+                                   ("nested/VCRUNTIME140_1.dll",)],
+                                   datas=[("ucrtbase.dll",), ("api-ms-win-crt-time-l1-1-0.dll",)])
+        exec(spec.read_text("utf8"), dict(a=analysis, PYZ=list, SPECPATH=inv.TARGET))
+        self.assertEqual(analysis.binaries, keep)
+        self.assertEqual(analysis.datas, [])
+        with self.assertRaises(ValueError):
+            prepare_spec(spec)
+
+    def test_inventory_rejects_reintroduced_runtime(self):
+        with patch.object(inv, "payload", return_value={"runtime/_internal/UCRTBASE.DLL": "abc"}):
+            with self.assertRaisesRegex(ValueError, "Windows prerequisite"):
+                inv.generate()
+
+    def test_unrelated_windows_app_cannot_be_approved(self):
+        source = self.root / "WindowsApps" / "private-name" / "ucrtbase.dll"
+        origin = inv.windows_origin(source)
+        self.assertEqual(origin, "unrelated-app-package")
+        self.report["components"][self.key]["review"].append(origin)
+        decision = dict(fingerprint=inv.fingerprint(self.report, self.key),
+                        basis="system-library", evidence="https://example.org",
+                        no_commercial_dual_license=True)
+        self.assertFalse(inv.reviewed(self.report, self.key, decision))
+
+    def test_native_input_pin_checks_content_and_membership(self):
+        from unittest.mock import Mock
+        path = self.root / "run.exe"
+        path.write_bytes(b"fixture")
+        dist = Mock(files=[Path(path.name)])
+        dist.locate_file.return_value = path
+        decision = dict(native_inputs={path.name: inv.digest(path)})
+        self.assertTrue(inv.native_inputs_match(dist, decision))
+        path.write_bytes(b"changed")
+        self.assertFalse(inv.native_inputs_match(dist, decision))
+        dist.files = []
+        self.assertFalse(inv.native_inputs_match(dist, decision))
+
+    def test_hook_review_does_not_cover_new_modules(self):
+        key = "pypi:pyinstaller-hooks-contrib@1"
+        modules = {"hook": key}
+        report = dict(components={key: dict(review=["license-review"], notices=["abc"],
+                                            source="https://example.org", license="unknown")},
+                      files={}, attribution={}, embedded={"runtime/runtime.exe": dict(modules=modules)})
+        decision = dict(fingerprint=inv.fingerprint(report, key), basis="open-source",
+                        no_commercial_dual_license=True, evidence="https://example.org",
+                        runtime_modules=["hook"], license="Apache-2.0", sha256="a"*64)
+        with patch.object(inv, "matches_package", return_value=True):
+            self.assertTrue(inv.reviewed(report, key, decision))
+            modules["other"] = key
+            self.assertFalse(inv.reviewed(report, key, decision))
+
     def test_source_tree_covers_changes_and_extra_files(self):
         before = inv.source_tree(self.root)
         (self.root / ".cargo-ok").write_bytes(b"cache")

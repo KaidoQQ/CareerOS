@@ -40,6 +40,20 @@ before renewing a decision. PyNose must ship as external Python modules under
 `runtime/_internal/nose`. Run the frozen runtime with `--doctor` and check
 that a compatible replacement loads from a disposable copy of the build.
 
+For PyInstaller, its community hooks and pywin32, review the actual embedded
+module names and the applicable licenses in the pinned wheels. Check the
+bootloader and pywintypes DLL separately from Python module hashes. The
+Windows origin labels describe where the packager found a file, without
+recording build-machine paths. They do not establish redistribution rights.
+Files copied from unrelated Windows app packages cannot be approved.
+
+Windows 10/11 supplies the Universal CRT and API sets. Install or repair the
+[Microsoft Visual C++ v14 x64 runtime](https://aka.ms/vc14/vc_redist.x64.exe)
+before setup if either system VCRuntime DLL is missing or older than
+14.38.33126. Setup checks both files before changing the workspace. It does
+not download software or request elevation. Review this minimum whenever
+upgrading the compiler or the packaged interpreter.
+
 For cases
 requiring a documented exception, approved records in
 `desktop/distribution-review.json` are keyed by the exact component ID.
