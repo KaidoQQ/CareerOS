@@ -3,6 +3,12 @@ param([ValidatePattern('^[0-9]+[.][0-9]+[.][0-9]+$')][string]$TargetVersion='0.1
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Requires hosted Windows runner' }
 $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+if (Test-Path "$PSScriptRoot/out/compliance/components.json") {
+    $inventory = Get-Content "$PSScriptRoot/out/compliance/components.json" -Raw | ConvertFrom-Json
+    $engine = @($inventory.components.PSObject.Properties.Name | Where-Object { $_ -match '^Inno Setup@\d+\.\d+\.\d+' })
+    if ($engine.Count -ne 1) {throw 'Cannot determine Inno Setup version'}
+    Write-Host "Compiler identity: $engine"
+}
 $app = "$env:LOCALAPPDATA\Programs\CareerOS"
 $data = "$env:LOCALAPPDATA\CareerOS"
 if ((Test-Path $app) -or (Test-Path $data)) { throw 'Nonempty runner' }
