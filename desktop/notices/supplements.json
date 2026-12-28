@@ -13,6 +13,13 @@
     "fingerprint": "2260eb48b8763d4e85ba6a95d3b5d5d3ffffea98537a65e1af5e9c8e1276c83a",
     "origin": "https://raw.githubusercontent.com/nodejs/node/v24.15.0/LICENSE https://nodejs.org/dist/v24.15.0/SHASUMS256.txt"
   },
+  "Node.js:node.exe@24.24.0": {
+    "documents": {
+      "node24.24.0.txt": "0d3371e921ea91519c5fb046f169eb2fb3ac3a9cee53d06a7e87604425dc491b"
+    },
+    "fingerprint": "cd4c8f8500dea349214e0f351ddf979fd22a52872187b2fd8dd25039aed54298",
+    "origin": "https://raw.githubusercontent.com/nodejs/node/v24.24.0/LICENSE https://nodejs.org/dist/v24.24.0/SHASUMS256.txt"
+  },
   "Node.js:playwright/driver/node.exe@26.15.1": {
     "documents": {
       "node26.15.1.txt": "1566d3e45ef9276ddbf693d9eb7e4fa60d25261c13f9feebb800158294d88cc8"
@@ -37,6 +44,7 @@
   "Selenium Manager@unknown": {
     "documents": {
       "apache.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "selenium-sources.txt": "ba164897c17a34226f80e22a908b76bcb50488303d8acd0b523a9d98f5814d0d",
       "selenium.txt": "0967977ac7278caa64ddd9369e831f4edc7baaca60b35efdfa9edb1e328455d2"
     },
     "fingerprint": "1e6d4ec9abd035c28ba0a35d9ecec7838f3f0d7dbe249841bb6cca13071d4b07",

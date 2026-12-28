@@ -6,6 +6,13 @@
     "license": "MIT with bundled notices",
     "no_commercial_dual_license": true
   },
+  "Node.js:node.exe@24.24.0": {
+    "basis": "open-source",
+    "evidence": "https://nodejs.org/dist/v24.24.0/SHASUMS256.txt",
+    "fingerprint": "18ef1c1c23173d04aab93de1da60bfa00fb6dbdd18f810433eb4e5eb994b1a03",
+    "license": "MIT with bundled notices",
+    "no_commercial_dual_license": true
+  },
   "Node.js:playwright/driver/node.exe@26.15.1": {
     "basis": "open-source",
     "evidence": "https://nodejs.org/dist/v26.15.1/SHASUMS256.txt",
