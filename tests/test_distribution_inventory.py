@@ -14,6 +14,9 @@ class DistributionTests(unittest.TestCase):
             run.return_value.stdout = b"Compiler engine version: Inno Setup 6.7.1"
             run.return_value.stderr = b""
             self.assertEqual(inv.compiler_version(self.notice), "6.7.1")
+            run.return_value.returncode = 0
+            run.return_value.stdout = b"6.7.1\r\n"
+            self.assertEqual(inv.compiler_version(self.notice), "6.7.1")
             run.return_value.stdout = b"Unrelated program 6.7.1"
             self.assertEqual(inv.compiler_version(self.notice), "unknown")
 

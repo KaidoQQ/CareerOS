@@ -368,9 +368,11 @@ def compiler_version(compiler):
     if version not in {"unknown", "0.0.0.0"}:
         return version
     # Some ISCC builds set the PE version to zero. Read the compiler banner.
-    result = subprocess.run([str(safe_file(compiler)), "/?"], timeout=15,
+    result = subprocess.run([str(safe_file(compiler)), "--version"], timeout=15,
                             capture_output=True, stdin=subprocess.DEVNULL)
     banner = (result.stdout + result.stderr).decode("ascii", "ignore")
+    if result.returncode == 0 and re.fullmatch(r"\d+\.\d+\.\d+(?:\.\d+)?", banner.strip()):
+        return banner.strip()
     match = re.search(r"(?i)\b(?:compiler engine version|inno setup(?: compiler)?(?: version)?)\s+"
                       r"(\d+\.\d+\.\d+(?:\.\d+)?)\b", banner)
     return match.group(1) if match else "unknown"
