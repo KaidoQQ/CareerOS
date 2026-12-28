@@ -223,7 +223,7 @@ class BaseParserPW(ABC):
             return False
 
     # ─────────────────────────────────────────────────────────
-    # CAPTCHA — observation only
+    # CAPTCHA — delegated to sb_cdp
     # ─────────────────────────────────────────────────────────
     @staticmethod
     def _browser_crashed(error):
@@ -239,8 +239,12 @@ class BaseParserPW(ABC):
         if not self._handle_captcha():
             raise RuntimeError("CAPTCHA требует ручного подтверждения. Сбор остановлен.")
 
-    def _handle_captcha(self) -> bool:
-        """Observe the page only. A challenge requires the user in the browser."""
+    def _handle_captcha(self, max_rounds: int = 3) -> bool:
+        """Solves captcha using sb.solve_captcha().
+
+        Replaces the entire CaptchaHandlerMixin (234 lines) with a simple call.
+        Retries up to max_rounds times.
+        """
         from job_studio.browser.captcha_status import captcha_pending
 
         try:
@@ -258,6 +262,31 @@ class BaseParserPW(ABC):
                 return False
         if not pending:
             return True
+        if self.sb is None:
+            self._step("CAPTCHA needs manual completion in the browser.")
+            return False
+        for round_num in range(1, max_rounds + 1):
+            self._check_stop()
+            try:
+                self.sb.solve_captcha()
+                self.human_delay(1.0, 2.0)
+                if not captcha_pending(self.page):
+                    logger.info("CAPTCHA verified (round %d/%d)", round_num, max_rounds)
+                    self._step("✅ CAPTCHA passed!")
+                    return True
+            except Exception as e:
+                if round_num == 1:
+                    logger.debug(
+                        "solve_captcha round %d: %s (may be no captcha)", round_num, e
+                    )
+                else:
+                    logger.warning(
+                        "solve_captcha round %d/%d failed: %s",
+                        round_num,
+                        max_rounds,
+                        e,
+                    )
+                self.human_delay(1.0, 2.0)
         self._step("CAPTCHA needs manual completion in the browser.")
         return False
 

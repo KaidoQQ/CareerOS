@@ -39,8 +39,8 @@ class SignPathEvidenceTests(unittest.TestCase):
             self.assertFalse(result["code_signing_policy_mentions"]["website/src/index.html"])
             self.assertEqual(result["browser_review_files"], ["job_studio/browser/example.py"])
 
-    def test_challenges_require_manual_action(self):
-        self.assertEqual(list(check.review_files(check.ROOT)), [])
+    def test_browser_helper_requires_signpath_review(self):
+        self.assertIn("job_studio/browser/session.py", check.review_files(check.ROOT))
         with tempfile.TemporaryDirectory() as tmp:
             src = Path(tmp) / "job_studio"
             src.mkdir()

@@ -6,7 +6,7 @@ The Windows preview is a test build. Do not publish the installer produced by th
 
 Use the Desktop installer acceptance workflow on the reviewed commit. Inspect the run and its temporary CareerOS-Windows-x64-test artifact. The second Windows job checks preview.json against the source commit, installer name, size and SHA-256 before testing separate accounts. The manifest checks consistency within a run. It is not a signature.
 
-Test on a clean Windows x64 machine with synthetic data. Review the privacy notice before installation. Leave startup and desktop shortcuts unchecked. Verify launch, data isolation, upgrade, backup recovery and uninstall. Use the offline browser fixtures to confirm a challenge pauses an application without submitting. Collectors stop for manual verification. Do not use real accounts for acceptance.
+Test on a clean Windows x64 machine with synthetic data. Review the privacy notice before installation. Leave startup and desktop shortcuts unchecked. Verify launch, data isolation, upgrade, backup recovery and uninstall. The browser helper can attempt CAPTCHA handling. Verify that unresolved challenges stop submission and include the helper in the foundation review. Do not use real accounts for acceptance.
 
 ## What to record before requesting approval
 

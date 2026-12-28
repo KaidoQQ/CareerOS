@@ -371,7 +371,7 @@ class ApplicationRunner:
                         page,
                     )
                     continue
-                if captcha_pending(page):
+                if captcha_pending(page) and not driver._handle_captcha(max_rounds=2):
                     self.pause(
                         "Complete CAPTCHA in the browser, then press Continue.", page
                     )
