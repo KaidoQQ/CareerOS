@@ -32,6 +32,14 @@ Build again and review the **new** fingerprint before recording a decision.
 A changed payload skips the supplement. A changed document fails the build.
 Supplying a notice never grants approval on its own.
 
+For MPL packages, compare the published archive with the actual build inputs.
+Record the exact source URL and SHA-256 in the supplement and review entry.
+The inventory fingerprints the extracted Rust source tree, excluding Cargo's
+`.cargo-ok` marker. Compare Python wheels with the matching source release
+before renewing a decision. PyNose must ship as external Python modules under
+`runtime/_internal/nose`. Run the frozen runtime with `--doctor` and check
+that a compatible replacement loads from a disposable copy of the build.
+
 For cases
 requiring a documented exception, approved records in
 `desktop/distribution-review.json` are keyed by the exact component ID.

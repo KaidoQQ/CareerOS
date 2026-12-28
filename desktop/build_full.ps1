@@ -21,6 +21,7 @@ try {
     & $Python -m desktop.runtime_version
     if ($LASTEXITCODE) {throw "Could not generate runtime version"}
     $argsBuild=@(
+        "--additional-hooks-dir","$PWD/desktop/hooks",
         "--version-file","$PWD/desktop/target/runtime.version",
         "--add-data","$PWD/desktop/tauri.conf.json;desktop",
         "--add-data","$PWD/desktop/target/resources.json;.",

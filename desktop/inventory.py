@@ -180,6 +180,12 @@ def webview_loader():
     return loader
 
 
+def source_tree(folder):
+    files = {path.relative_to(folder).as_posix(): digest(safe_file(path))
+             for path in folder.rglob("*") if path.is_file() and path != folder / ".cargo-ok"}
+    return hashlib.sha256(encode(files)).hexdigest()
+
+
 def rust(inv):
     entries = {}
     finished = False
@@ -202,6 +208,8 @@ def rust(inv):
         component = inv.add("cargo:" + name, version, info.get("license", "unknown"),
                             f"https://crates.io/crates/{name}/{version}", notices(manifest.parent),
                             changes="Cargo library artifact; link candidate, may include build dependencies")
+        if info.get("license") == "MPL-2.0":
+            inv.parts[component]["source_tree_sha256"] = source_tree(manifest.parent)
         entries[component] = obj["target"]["kind"]
     if not entries or not finished or not shell or digest(shell) != digest(OUT / "CareerOS.exe"):
         raise ValueError("Shell does not match Cargo build")
@@ -311,6 +319,8 @@ def collect(inv, hashes):
             key = inv.add("nested:" + rel, pe_version(target), "unknown", "", review="nested-binary")
         elif path in owners:
             key = python_dist(inv, owners[path])
+            if key.startswith("pypi:pynose@") and rel.startswith("nose/"):
+                inv.parts[key]["changes"] = "Unmodified replaceable Python source in runtime/_internal/nose"
         elif rel.startswith("integrations/career-ops/"):
             key = career
         elif rel.startswith(("desktop/", "job_studio/")) or rel == "resources.json":
@@ -377,6 +387,32 @@ def matches_package(key, decision):
     return False
 
 
+def source_available(report, key, part, decision):
+    license_id = part["license"]
+    if license_id not in {"MPL-2.0", "LGPL-2.1-or-later"}:
+        return True
+    url = decision.get("source_archive", "")
+    checksum = decision.get("source_sha256", "")
+    if not (re.fullmatch(r"[a-f0-9]{64}", checksum)
+            and f"{url} SHA256 {checksum}" in part.get("supplement", "")):
+        return False
+    if key.startswith("cargo:"):
+        return (url == decision["archive"] and checksum == decision["sha256"]
+                and bool(part.get("source_tree_sha256")))
+    if not re.fullmatch(r"https://files\.pythonhosted\.org/packages/[\w./+-]+\.tar\.gz", url):
+        return False
+    if license_id == "MPL-2.0":
+        return True
+    modules = report["embedded"]["runtime/runtime.exe"]["modules"]
+    prefix = "runtime/_internal/"
+    sources = {path[len(prefix):]: report["files"][path]
+               for path, owner in report["attribution"].items()
+               if owner == key and path.startswith(prefix + "nose/") and path.endswith(".py")}
+    return (key.startswith("pypi:pynose@") and "nose/__init__.py" in sources
+            and not any(m == "nose" or m.startswith("nose.") for m in modules)
+            and hashlib.sha256(encode(sources)).hexdigest() == decision.get("modules_sha256"))
+
+
 def reviewed(report, key, decision):
     if not (decision.get("fingerprint") == fingerprint(report, key)
             and decision.get("basis") in ("open-source", "system-library")
@@ -390,7 +426,8 @@ def reviewed(report, key, decision):
                 and decision.get("basis") == "open-source" and decision.get("license")
                 and decision["evidence"] == part["source"]
                 and re.fullmatch(r"[a-f0-9]{64}", decision.get("sha256", ""))
-                and matches_package(key, decision))
+                and matches_package(key, decision)
+                and source_available(report, key, part, decision))
 
 
 def audit(report, strict=False, approvals=None):

@@ -49,12 +49,40 @@
     "fingerprint": "c7366dc718c08ca111c7da7861d3bab62e0fce4d7d4845bcbf768d845b053c5f",
     "origin": "https://raw.githubusercontent.com/dropbox/rust-alloc-no-stdlib/0a81fd6928ea3b33c8cd484aa4575d50ffb98012/LICENSE"
   },
+  "cargo:cssparser@0.38.0": {
+    "documents": {
+      "mpl2.txt": "fab3dd6bdab226f1c08630b1dd917e11fcb4ec5e1e020e2c16f83a0a13863e85"
+    },
+    "fingerprint": "e33e37a88079c173ba9d363d82e885e44f0fbc4b012859f2c06eb319c9489d90",
+    "origin": "Obtain unmodified upstream source (MPL-2.0): https://static.crates.io/crates/cssparser/cssparser-0.38.0.crate SHA256 11119743ad110e8c1bdccd930d7f5c30c99e5fc76a7b63ec9807e84eef0c5f59"
+  },
+  "cargo:dtoa-short@0.3.5": {
+    "documents": {
+      "mpl2.txt": "fab3dd6bdab226f1c08630b1dd917e11fcb4ec5e1e020e2c16f83a0a13863e85"
+    },
+    "fingerprint": "c7205b6dc9e3af4bc131f56d3f9f6002f69235b7c570f7c087963e954d0b54eb",
+    "origin": "Obtain unmodified upstream source (MPL-2.0): https://static.crates.io/crates/dtoa-short/dtoa-short-0.3.5.crate SHA256 cd1511a7b6a56299bd043a9c167a6d2bfb37bf84a6dfceaba651168adfb43c87"
+  },
   "cargo:dunce@1.0.5": {
     "documents": {
       "apache.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
     },
     "fingerprint": "043803022650839e06776924807761b3130d3fe2c7457d264aa7ae703dc081c8",
     "origin": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+  },
+  "cargo:option-ext@0.2.0": {
+    "documents": {
+      "mpl2.txt": "fab3dd6bdab226f1c08630b1dd917e11fcb4ec5e1e020e2c16f83a0a13863e85"
+    },
+    "fingerprint": "245e25f9b767ad8123f8964df964d55482df3a3b328e4c9b4d8a5e3ff2466301",
+    "origin": "Obtain unmodified upstream source (MPL-2.0): https://static.crates.io/crates/option-ext/option-ext-0.2.0.crate SHA256 04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d"
+  },
+  "cargo:selectors@0.41.0": {
+    "documents": {
+      "mpl2.txt": "fab3dd6bdab226f1c08630b1dd917e11fcb4ec5e1e020e2c16f83a0a13863e85"
+    },
+    "fingerprint": "141ac77af84814a4b85cb10ea65d36c19897345fee8ca449acccbcfd664db05b",
+    "origin": "Obtain unmodified upstream source (MPL-2.0): https://static.crates.io/crates/selectors/selectors-0.41.0.crate SHA256 8322aebea94a6cc288ff884e8a49bdbceef60206c400c6c46d22e62fc4fd91a6"
   },
   "cargo:webview2-com-sys@0.39.1": {
     "documents": {
@@ -86,6 +114,13 @@
     "fingerprint": "e1527968111e136dc536dd91cae74841c39c18d590d4388a729a01eb95512f8d",
     "origin": "https://raw.githubusercontent.com/behave/behave/v1.2.6/LICENSE"
   },
+  "pypi:certifi@2026.11.20": {
+    "documents": {
+      "mpl2.txt": "fab3dd6bdab226f1c08630b1dd917e11fcb4ec5e1e020e2c16f83a0a13863e85"
+    },
+    "fingerprint": "1df98066313bffca5fecf079ad852b1439bed1dd14357e8e27bc90f2235affad",
+    "origin": "Obtain unmodified upstream source (MPL-2.0): https://files.pythonhosted.org/packages/51/33/4cd27639502f010084bcef7a2036391dd637439901341ce1a530f36f6e51/certifi-2026.11.20.tar.gz SHA256 af1cb240a8133f105aa52684a3a3258339d7f2fd0bd4e2812698ff5cf5588c4e"
+  },
   "pypi:cffi@2.1.1": {
     "documents": {
       "cffi.txt": "0b9da5f98a7953ca19f472b4d30d7dc25ff1b95d525ff70c35b34cc1a2f1c4b0"
@@ -100,6 +135,13 @@
     },
     "fingerprint": "6b06db2bda59a0337ba1b42643365fc06ca127474644c4e91be45117ddb20459",
     "origin": "https://pypi.org/pypi/cryptography/51.0.1/json https://github.com/openssl/openssl/blob/openssl-4.1.1/LICENSE.txt"
+  },
+  "pypi:pynose@1.5.6": {
+    "documents": {
+      "pynose-source.txt": "263f9b9a730fff0abdc72e5f0ba98dd0dedcea790a6ec132060598662f5f931a"
+    },
+    "fingerprint": "f7a7bf1c6ec1ea90f1ca7b14f125fc4fa740fa40ac8f1c4d4049bd8e5d20d057",
+    "origin": "Obtain unmodified upstream source (LGPL-2.1-or-later): https://files.pythonhosted.org/packages/2c/e7/2008aefa1ed84d598e3f3e2da67cccc2f67230c9c794541ba69fbb65f56b/pynose-1.5.6.tar.gz SHA256 7b017c59d6dd6236b58ba051e015d29e44d1321cf41e6132cfcbad42209c586a"
   },
   "pypi:sortedcontainers@2.4.0": {
     "documents": {

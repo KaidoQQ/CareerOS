@@ -9,6 +9,38 @@ from desktop import inventory as inv
 
 
 class DistributionTests(unittest.TestCase):
+    def test_source_tree_covers_changes_and_extra_files(self):
+        before = inv.source_tree(self.root)
+        (self.root / ".cargo-ok").write_bytes(b"cache")
+        self.assertEqual(before, inv.source_tree(self.root))
+        self.notice.write_bytes(b"other")
+        changed = inv.source_tree(self.root)
+        self.assertNotEqual(before, changed)
+        (self.root / "extra.rs").write_text("fn main() {}")
+        self.assertNotEqual(changed, inv.source_tree(self.root))
+
+    def test_pynose_requires_complete_external_source_and_no_shadow_copy(self):
+        key = "pypi:pynose@1.5.6"
+        name = "nose/__init__.py"
+        path = "runtime/_internal/" + name
+        url = "https://files.pythonhosted.org/packages/example.tar.gz"
+        sha = "a" * 64
+        decision = dict(source_archive=url, source_sha256=sha,
+                        modules_sha256=hashlib.sha256(inv.encode({name: sha})).hexdigest())
+        part = dict(license="LGPL-2.1-or-later", supplement=f"{url} SHA256 {sha}")
+        modules = {}
+        report = dict(embedded={"runtime/runtime.exe": dict(modules=modules)},
+                      files={path: sha}, attribution={path: key})
+        self.assertTrue(inv.source_available(report, key, part, decision))
+        modules["nose.case"] = key
+        self.assertFalse(inv.source_available(report, key, part, decision))
+        modules.clear()
+        report["files"][path] = "b" * 64
+        self.assertFalse(inv.source_available(report, key, part, decision))
+        report["files"][path] = sha
+        part.pop("supplement")
+        self.assertFalse(inv.source_available(report, key, part, decision))
+
     def test_supplement_is_pinned_and_does_not_grant_approval(self):
         part = self.report["components"][self.key]
         part.update(notices=[], review=["notice"])

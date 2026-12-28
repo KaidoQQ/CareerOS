@@ -1,0 +1,6 @@
+CareerOS uses PyNose under LGPL 2.1 or later. See the accompanying LGPL and CPython notices.
+The complete Python modules are provided unchanged in runtime/_internal/nose.
+Close CareerOS before replacing this directory with an interface-compatible version.
+Keep a backup, restart and run runtime/runtime.exe --doctor to test loading.
+You may modify the work for your own use and reverse engineer it to debug these modifications.
+Upgrades may replace local modifications. The original source archive is linked above.

@@ -245,6 +245,10 @@ def main():
         return
     if args.doctor:
         import google.genai, seleniumbase, mcp.server, docx, pypdf, keyring
+        if getattr(sys, "frozen", False):
+            import nose
+            if Path(nose.__file__).resolve() != Path(sys._MEIPASS).resolve() / "nose/__init__.py":
+                raise RuntimeError("PyNose must load from replaceable Python source")
         from playwright.sync_api import sync_playwright
         from job_studio import prescore
         from job_studio.browser.worker import _session
