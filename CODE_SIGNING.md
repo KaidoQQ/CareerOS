@@ -8,6 +8,8 @@ Contributors propose changes in pull requests. The repository owner, @KaidoQQ, r
 
 ## What is eligible?
 
+See the [privacy policy](PRIVACY.md) for network access and opt-out controls. The [desktop preview checklist](desktop/PREVIEW.md) describes the evidence required before proposing a release.
+
 Only the versioned CareerOS Windows x64 installer produced by the desktop release workflow is eligible. Before approval, the owner must check the protected release tag against main, review the source changes, tests, component inventory and installer digest, and confirm the pinned publisher identity. Unresolved redistribution or integrity checks block release.
 
 ## How is a release approved?

@@ -459,6 +459,9 @@ class ApplicationRunner:
                 ]
                 if len(next_visible) == 1:
                     verify_cv_before_click(page)
+                    if captcha_pending(page):
+                        self.pause("Complete CAPTCHA in the browser, then press Continue.", page)
+                        continue
                     next_visible[0].click()
                     page.wait_for_timeout(1000)
                     continue
@@ -489,6 +492,9 @@ class ApplicationRunner:
                     )
                     continue
                 verify_cv_before_click(page)
+                if captcha_pending(page):
+                    self.pause("Complete CAPTCHA in the browser, then press Continue.", page)
+                    continue
                 # Persist uncertainty BEFORE click: a crash cannot lead to duplicate automatic submissions.
                 clicked_submit = True
                 self.update(

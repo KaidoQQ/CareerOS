@@ -41,6 +41,13 @@ class RegressionTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "CAPTCHA"):
             BaseParserPW._require_clear_page(driver)
 
+    def test_collectors_pause_without_browser_helper(self):
+        driver = MagicMock()
+        driver.sb = None
+        with patch("job_studio.browser.captcha_status.captcha_pending", return_value=True):
+            self.assertFalse(BaseParserPW._handle_captcha(driver))
+        driver._step.assert_called_once()
+
     def test_redirect_rechecks_page(self):
         driver = MagicMock()
         driver._browser_crashed = BaseParserPW._browser_crashed

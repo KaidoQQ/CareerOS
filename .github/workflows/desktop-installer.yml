@@ -43,9 +43,8 @@ jobs:
           node-version: '24'
       - uses: actions/cache@v4
         with:
-          path: desktop/target/debug
-          key: desktop-msvc-${{ hashFiles('desktop/Cargo.lock','desktop/Cargo.toml') }}
-          restore-keys: desktop-msvc-
+          path: desktop/target/release
+          key: acceptance-release-msvc-${{ hashFiles('desktop/Cargo.lock','desktop/Cargo.toml') }}
       - name: Prepare compiler
         run: |
           if (!(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
@@ -53,19 +52,33 @@ jobs:
           }
       - run: python -m pip install -r requirements.txt pyinstaller==6.22.3 psutil
       - run: npm ci --prefix frontend
-      - run: cargo build --locked --features desktop --manifest-path desktop/Cargo.toml
-      - run: ./desktop/build_full.ps1 -BackendOnly
+      - run: ./desktop/build_full.ps1
+      - run: python -m desktop.inventory verify
       - uses: actions/download-artifact@v4
         with:
           name: synthetic-transfer
           path: transfer
       - run: python -m tests.desktop_transfer restore transfer desktop/out/runtime/runtime.exe
-      - run: Copy-Item desktop/target/debug/careeros-preview.exe desktop/out/CareerOS.exe
       - run: ./desktop/acceptance.ps1
+      - name: Record test installer provenance
+        run: |
+          $file = Get-Item desktop/out/CareerOS-0.1.0-windows-x64.exe
+          $repo = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY"
+          @{
+            purpose = 'unsigned-test-only'
+            source = "$repo/tree/$env:GITHUB_SHA"
+            run = "$repo/actions/runs/$env:GITHUB_RUN_ID/attempts/$env:GITHUB_RUN_ATTEMPT"
+            file = $file.Name
+            sha256 = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
+            bytes = $file.Length
+          } | ConvertTo-Json | Set-Content desktop/out/preview.json -Encoding utf8
       - uses: actions/upload-artifact@v4
         with:
           name: CareerOS-Windows-x64-test
-          path: desktop/out/CareerOS-0.1.0-windows-x64.exe
+          if-no-files-found: error
+          path: |
+            desktop/out/CareerOS-0.1.0-windows-x64.exe
+            desktop/out/preview.json
           retention-days: 3
       - uses: actions/upload-artifact@v4
         with:
@@ -84,5 +97,14 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: windows-probes
+      - name: Check installer against the originating test build
+        run: |
+          $manifest = Get-Content out/preview.json -Raw | ConvertFrom-Json
+          $file = Get-Item out/CareerOS-0.1.0-windows-x64.exe
+          if ($manifest.source -cne "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/tree/$env:GITHUB_SHA" -or
+              $manifest.purpose -cne 'unsigned-test-only' -or $manifest.file -cne $file.Name -or
+              $manifest.bytes -ne $file.Length -or $manifest.sha256 -cne (Get-FileHash $file.FullName -Algorithm SHA256).Hash) {
+            throw 'Test installer provenance mismatch'
+          }
       - name: Validate two isolated standard Windows accounts
         run: ./standard-users.ps1

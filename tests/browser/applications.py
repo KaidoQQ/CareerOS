@@ -119,6 +119,28 @@ class ApplicationBrowserTests(unittest.TestCase):
         self.runner.lock.release()
         return apps.application_events()
 
+    def assert_challenge_pause(self):
+        self.start()
+        deadline = time.monotonic() + 20
+        while not self.runner.state["waiting"] and time.monotonic() < deadline:
+            time.sleep(.05)
+        self.assertTrue(self.runner.state["waiting"], apps.application_events())
+        self.assertIn("CAPTCHA", apps.application_events()[-1]["message"])
+        self.assertEqual(self.posts, 0)
+        self.runner.cancel.set()
+        self.finish()
+        self.assertEqual(self.posts, 0)
+
+    def test_challenge_at_entry(self):
+        self.form += '<div id="challenge-stage">Manual verification</div>'
+        self.assert_challenge_pause()
+
+    def test_challenge_after_fill(self):
+        self.form += """<script>document.addEventListener('input', () => {
+            document.body.insertAdjacentHTML('beforeend', '<div id="challenge-stage">Verify</div>');
+        }, {once:true})</script>"""
+        self.assert_challenge_pause()
+
     def test_justjoin_modal_records_manual_step_then_submits(self):
         self.url = "https://justjoin.it/job-offer/fixture"
         self.form = """<input aria-label="Email" id="background">

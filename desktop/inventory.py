@@ -164,6 +164,22 @@ def javascript(inv):
     inv.embedded["runtime/_internal/job_studio/static/studio.js"] = entries
 
 
+def webview_loader():
+    """Resolve the locked x64 loader even when MSVC links the shell statically."""
+    outputs = set()
+    for line in (TARGET / "components.jsonl").read_text("utf-8-sig").splitlines():
+        event = json.loads(line)
+        if (event["reason"] == "build-script-executed" and
+                "#webview2-com-sys@" in event["package_id"]):
+            outputs.add(Path(event["out_dir"]).resolve())
+    if len(outputs) != 1:
+        raise ValueError("Expected exactly one WebView2 build output")
+    loader = (outputs.pop() / "x64/WebView2Loader.dll").resolve(strict=True)
+    if not loader.is_relative_to((TARGET / "release/build").resolve()):
+        raise ValueError("WebView2 loader outside the Cargo release build")
+    return loader
+
+
 def rust(inv):
     entries = {}
     finished = False
@@ -198,6 +214,25 @@ def toc(name):
     return entries
 
 
+def webview_component(inv, version, checksum):
+    # Documents from the exact NuGet package, verified against its native/x64 DLL.
+    source = "https://www.nuget.org/packages/Microsoft.Web.WebView2"
+    if (version == "1.0.3800.47" and
+            checksum == "86545b66cdb0603bc26b626fb9ad610cb6e71f28d468f5ea66df23b03dda96d5"):
+        folder = ROOT / "desktop/notices/webview2-1.0.3800.47"
+        notices = {
+            "LICENSE.txt": "0af8f1b807512aae39c2ac1aa4d0cae65cabecb6fd554b8439a5162a0d6eca55",
+            "NOTICE.txt": "106423785c5b7eba0a8e61d1837f2132e9c828e20ad530f565d981c1df60dd90",
+        }
+        for name, expected in notices.items():
+            if digest(safe_file(folder / name)) != expected:
+                raise ValueError(f"WebView2 notice differs from NuGet: {name}")
+        return inv.add("Microsoft.Web.WebView2", version, "BSD-3-Clause", source + "/" + version,
+                       [folder / name for name in notices], changes="Unmodified x64 WebView2Loader.dll only")
+    return inv.add("Microsoft.Web.WebView2", version, "LicenseRef-Microsoft-WebView2",
+                   source, review="verify-redistribution")
+
+
 def collect(inv, hashes):
     version = json.loads((ROOT / "desktop/tauri.conf.json").read_text("utf8"))["version"]
     if digest(ROOT / "job_studio/static/studio.js") != hashes["runtime/_internal/job_studio/static/studio.js"]:
@@ -205,11 +240,9 @@ def collect(inv, hashes):
     own = inv.add("CareerOS", version, "MIT", REPO, [ROOT / "LICENSE"], changes="project build")
     inv.files["CareerOS.exe"] = own
     loader = "WebView2Loader.dll"
-    if digest(TARGET / "release" / loader) != hashes[loader]:
+    if digest(webview_loader()) != hashes[loader]:
         raise ValueError("WebView2 loader differs from the Rust build")
-    inv.files[loader] = inv.add("Microsoft.Web.WebView2", pe_version(OUT / loader),
-                                "LicenseRef-Microsoft-WebView2", "https://www.nuget.org/packages/Microsoft.Web.WebView2",
-                                review="verify-redistribution")
+    inv.files[loader] = webview_component(inv, pe_version(OUT / loader), hashes[loader])
     career = inv.add("Career-Ops", digest(ROOT / "integrations/career-ops/prescore.generated.mjs"),
                      "MIT", "https://github.com/career-ops-hq/career-ops",
                      [ROOT / "integrations/career-ops/LICENSE"], changes="adapted scorer and local adapter")

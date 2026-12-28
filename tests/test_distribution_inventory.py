@@ -9,6 +9,30 @@ from desktop import inventory as inv
 
 
 class DistributionTests(unittest.TestCase):
+    def test_webview_notices_only_apply_to_exact_nuget_loader(self):
+        sha = "86545b66cdb0603bc26b626fb9ad610cb6e71f28d468f5ea66df23b03dda96d5"
+        def part(version, checksum):
+            inventory = inv.Inventory()
+            return inventory.parts[inv.webview_component(inventory, version, checksum)]
+        known = part("1.0.3800.47", sha)
+        self.assertEqual(len(known["notices"]), 2)
+        self.assertEqual(known["review"], [])
+        self.assertIn("verify-redistribution", part("1.0.3800.47", "f"*64)["review"])
+        self.assertIn("verify-redistribution", part("1.0.3800.48", sha)["review"])
+        with patch.object(inv, "digest", return_value="invalid"), self.assertRaises(ValueError):
+            part("1.0.3800.47", sha)
+
+    def test_runtime_version_resource(self):
+        from desktop.runtime_version import resource
+        data = resource("1.2.3")
+        self.assertIn("filevers=(1, 2, 3, 0)", data)
+        self.assertIn("prodvers=(1, 2, 3, 0)", data)
+        self.assertIn("StringStruct('ProductName', 'CareerOS')", data)
+        self.assertIn("StringStruct('ProductVersion', '1.2.3')", data)
+        for invalid in ("0.1.0-rc", "1.2", "65536.0.1", "1.2.3'"):
+            with self.assertRaises(ValueError):
+                resource(invalid)
+
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.notice = self.root / "LICENSE"
@@ -76,6 +100,24 @@ class DistributionTests(unittest.TestCase):
                     (self.root / "compliance" / name).write_bytes(b"changed")
                     with self.assertRaises(ValueError):
                         inv.main()
+
+    def test_loader_uses_active_x64_output_not_stale_sibling(self):
+        import json
+        with patch.object(inv, "TARGET", self.root):
+            folder = self.root / "release/build/webview2-com-sys/out"
+            loader = folder / "x64/WebView2Loader.dll"
+            loader.parent.mkdir(parents=True)
+            loader.write_bytes(b"fixture")
+            event = dict(reason="build-script-executed", package_id="registry#webview2-com-sys@1",
+                         out_dir=str(folder))
+            log = self.root / "components.jsonl"
+            log.write_text(json.dumps(event))
+            self.assertEqual(inv.webview_loader(), loader.resolve())
+            (self.root / "release/WebView2Loader.dll").write_bytes(b"stale")
+            self.assertEqual(inv.webview_loader(), loader.resolve())
+            log.write_text(json.dumps(event) + "\n" + json.dumps(dict(event, out_dir=str(self.root))))
+            with self.assertRaises(ValueError):
+                inv.webview_loader()
 
     def test_incomplete_cargo_evidence(self):
         with patch.object(inv, "TARGET", self.root):

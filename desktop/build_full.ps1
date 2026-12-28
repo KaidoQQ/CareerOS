@@ -18,7 +18,10 @@ try {
         }
     }
     $manifest | ConvertTo-Json | Set-Content desktop/target/resources.json -Encoding utf8
+    & $Python -m desktop.runtime_version
+    if ($LASTEXITCODE) {throw "Could not generate runtime version"}
     $argsBuild=@(
+        "--version-file","$PWD/desktop/target/runtime.version",
         "--add-data","$PWD/desktop/tauri.conf.json;desktop",
         "--add-data","$PWD/desktop/target/resources.json;.",
         "--icon","$PWD/desktop/icons/icon.ico","--noconfirm","--onedir","--name","runtime","--paths",".","--distpath","desktop/out",
@@ -40,6 +43,12 @@ try {
     }
     & $Python -m PyInstaller @argsBuild
     if ($LASTEXITCODE) {throw "Packaging failed"}
+    $runtime = (Get-Item desktop/out/runtime/runtime.exe).VersionInfo
+    $expected = (Get-Content desktop/tauri.conf.json -Raw | ConvertFrom-Json).version
+    if ($runtime.ProductName -cne "CareerOS" -or $runtime.ProductVersion -cne $expected -or
+        $runtime.FileVersion -cne $expected -or $runtime.OriginalFilename -cne "runtime.exe") {
+        throw "Unexpected runtime version metadata"
+    }
     & desktop/out/runtime/runtime.exe --doctor
     if ($LASTEXITCODE) {throw "Doctor failed"}
     if (!$BackendOnly) {
@@ -47,12 +56,15 @@ try {
         cargo build --manifest-path desktop/Cargo.toml --release --locked --features desktop --message-format=json-render-diagnostics |
             Set-Content -Encoding utf8 desktop/target/components.jsonl
         if ($LASTEXITCODE) {throw "Shell build failed"}
-        $loader = "desktop/target/release/WebView2Loader.dll"
+        # MSVC need not copy the DLL next to the executable. Use only the
+        # x64 output reported by the locked dependency in this Cargo build.
+        $loader = & $Python -c "from desktop.inventory import ROOT, webview_loader; print(webview_loader().relative_to(ROOT))"
+        if ($LASTEXITCODE -ne 0) {throw "Cannot resolve WebView2 loader"}
         $signature = Get-AuthenticodeSignature -LiteralPath $loader
         if ($signature.Status -ne "Valid" -or $signature.SignerCertificate.Subject -notmatch '(^|, )O=Microsoft Corporation(,|$)') {
             throw "Missing or untrusted Microsoft WebView2 loader"
         }
-        Copy-Item $loader desktop/out/WebView2Loader.dll
+        Copy-Item -LiteralPath $loader -Destination desktop/out/WebView2Loader.dll
         Copy-Item desktop/target/release/careeros-preview.exe desktop/out/CareerOS.exe
         & $Python -m desktop.inventory build
         if ($LASTEXITCODE) {throw "Distribution inventory failed"}
