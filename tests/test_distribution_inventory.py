@@ -70,6 +70,62 @@ class DistributionTests(unittest.TestCase):
         self.assertIn("system-exception-unconfirmed", self.inventory.parts[key]["review"])
         self.assertIn("notice", self.inventory.parts[key]["review"])
 
+    def test_exact_package_decision_preserves_notices_and_reopens_on_change(self):
+        manifest = self.root / "desktop"
+        manifest.mkdir()
+        lock = manifest / "Cargo.lock"
+        checksum = "c" * 64
+        lock.write_text(f'[[package]]\nname="sample"\nversion="1"\nchecksum="{checksum}"')
+        inventory = inv.Inventory()
+        key = inventory.add("cargo:sample", "1", "Unlicense OR MIT",
+                            "https://crates.io/crates/sample/1", [self.notice])
+        report, original = inventory.bundle({})
+        decision = dict(fingerprint=inv.fingerprint(report, key), basis="open-source",
+                        no_commercial_dual_license=True, evidence=report["components"][key]["source"],
+                        license="MIT", archive="https://static.crates.io/crates/sample/sample-1.crate",
+                        sha256=checksum)
+        with patch.object(inv, "ROOT", self.root):
+            output = inv.apply_reviews(report, original, {key: decision}, strict=True)
+            self.assertIn(original, output)
+            self.assertIn(b"cargo:sample@1 | MIT", output)
+            self.assertEqual(report["notices_sha256"], hashlib.sha256(output).hexdigest())
+            self.assertFalse(report["review_keys"])
+            for change in (dict(sha256="b"*64), dict(no_commercial_dual_license=False),
+                           dict(archive="https://example.org/other"), dict(license="")):
+                with self.assertRaises(ValueError):
+                    inv.apply_reviews(report, original, {key: dict(decision, **change)}, strict=True)
+            report["components"][key]["notices"] = ["0"*64]
+            inv.apply_reviews(report, original, {key: decision})
+            self.assertIn(key, report["review_keys"])
+            self.assertFalse(report["reviewed"])
+            report["components"][key]["review"].append("notice")
+            decision["fingerprint"] = inv.fingerprint(report, key)
+            with self.assertRaises(ValueError):
+                inv.audit(report, True, {key: decision})
+
+    def test_wheel_module_change_invalidates_review(self):
+        from unittest.mock import Mock
+        dist = Mock(version="1", files=[Path("sample.py"), Path("sample.pyd")])
+        dist.locate_file.side_effect = lambda name: self.root / name
+        for path in dist.files:
+            (self.root / path).write_bytes(b"fixture")
+        modules = {path.name: inv.digest(self.root / path) for path in dist.files}
+        decision = dict(archive="https://files.pythonhosted.org/packages/aa/sample.whl",
+                        modules_sha256=hashlib.sha256(inv.encode(modules)).hexdigest())
+        with patch.object(inv.metadata, "distribution", return_value=dist):
+            self.assertTrue(inv.matches_package("pypi:sample@1", decision))
+            self.assertFalse(inv.matches_package("pypi:sample@2", decision))
+            (self.root / "sample.pyd").write_bytes(b"changed")
+            self.assertFalse(inv.matches_package("pypi:sample@1", decision))
+
+    def test_reviewed_crates_match_lock_and_wheel_evidence_is_present(self):
+        records = json.loads((inv.ROOT / "desktop/distribution-review.json").read_text("utf8"))
+        for key, decision in records.items():
+            if key.startswith("cargo:"):
+                self.assertTrue(inv.matches_package(key, decision), key)
+            if key.startswith("pypi:"):
+                self.assertRegex(decision["modules_sha256"], r"^[a-f0-9]{64}$")
+
     def test_payload_filters_unrelated_build_outputs(self):
         for name in ("CareerOS.exe", "WebView2Loader.dll", "runtime/runtime.exe", "runtime/_internal/node.exe",
                      "runtime/_internal/job_studio/static/studio.js", "runtime/_internal/resources.json",

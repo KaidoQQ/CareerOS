@@ -353,22 +353,79 @@ def generate():
     return inv.bundle(hashes)
 
 
+def matches_package(key, decision):
+    kind, _, package = key.partition(":")
+    name, version = package.rsplit("@", 1)
+    if kind == "cargo":
+        if decision.get("archive") != f"https://static.crates.io/crates/{name}/{name}-{version}.crate":
+            return False
+        lock = tomllib.loads((ROOT / "desktop/Cargo.lock").read_text("utf8"))
+        return any(p["name"] == name and p["version"] == version
+                   and p.get("checksum") == decision["sha256"] for p in lock["package"])
+    if kind == "pypi":
+        if not re.fullmatch(r"https://files\.pythonhosted\.org/packages/[\w./+-]+\.whl",
+                            decision.get("archive", "")):
+            return False
+        try:
+            dist = metadata.distribution(name)
+        except metadata.PackageNotFoundError:
+            return False
+        modules = {f.as_posix(): digest(safe_file(Path(dist.locate_file(f))))
+                   for f in dist.files or [] if f.suffix in {".py", ".pyd"}}
+        return bool(modules) and dist.version == version and (
+            hashlib.sha256(encode(modules)).hexdigest() == decision.get("modules_sha256"))
+    return False
+
+
+def reviewed(report, key, decision):
+    if not (decision.get("fingerprint") == fingerprint(report, key)
+            and decision.get("basis") in ("open-source", "system-library")
+            and decision.get("no_commercial_dual_license") is True
+            and re.fullmatch(r"https://[^\s]+", decision.get("evidence", ""))):
+        return False
+    if not key.startswith(("cargo:", "pypi:")):
+        return True
+    part = report["components"][key]
+    return bool(part["review"] == ["license-review"] and part["notices"]
+                and decision.get("basis") == "open-source" and decision.get("license")
+                and decision["evidence"] == part["source"]
+                and re.fullmatch(r"[a-f0-9]{64}", decision.get("sha256", ""))
+                and matches_package(key, decision))
+
+
 def audit(report, strict=False, approvals=None):
-    issues = {key: c["review"] for key, c in report["components"].items() if c["review"]}
+    issues = {}
+    accepted = {}
+    for key, part in report["components"].items():
+        if not part["review"]:
+            continue
+        decision = (approvals or {}).get(key, {})
+        if reviewed(report, key, decision):
+            accepted[key] = decision
+        else:
+            issues[key] = part["review"]
     totals = Counter(issue for group in issues.values() for issue in group)
     print(f"{len(report['files'])} payload files, {len(report['components'])} components, "
-          f"{len(issues)} need review: {dict(sorted(totals.items()))}")
-    if strict:
-        for key in list(issues):
-            decision = (approvals or {}).get(key, {})
-            if (decision.get("fingerprint") == fingerprint(report, key)
-                    and decision.get("basis") in ("open-source", "system-library")
-                    and decision.get("no_commercial_dual_license") is True
-                    and re.fullmatch(r"https://[^\s]+", decision.get("evidence", ""))):
-                del issues[key]
+          f"{len(accepted)} reviewed, {len(issues)} need review: {dict(sorted(totals.items()))}")
     if strict and issues:
         print(f"{len(issues)} unresolved, including {sorted(issues)[:5]}")
         raise ValueError("Unresolved distribution rights. Review the build inventory before signing.")
+    return accepted
+
+
+def apply_reviews(report, text, decisions, *, strict=False):
+    accepted = audit(report, strict=strict, approvals=decisions)
+    report["reviewed"] = accepted
+    report["review_keys"] = {k: fingerprint(report, k) for k, v in report["components"].items()
+                             if v["review"] and k not in accepted}
+    lines = ["CareerOS distribution choices. Full upstream notices follow.",
+             "Python modules are packaged by PyInstaller. Rust libraries are compiled into the shell."]
+    for key, entry in sorted(accepted.items()):
+        lines.append(f"{key} | {entry.get('license', entry['basis'])} | {entry['evidence']}")
+    if accepted:
+        text = ("\n".join(lines) + "\n\n").encode("utf8") + text
+    report["notices_sha256"] = hashlib.sha256(text).hexdigest()
+    return text
 
 
 def fingerprint(report, key):
@@ -386,7 +443,9 @@ def main():
     if folder.is_symlink() or folder.resolve() != folder.absolute():
         raise ValueError("Invalid inventory folder")
     report, text = generate()
-    report["review_keys"] = {k: fingerprint(report, k) for k, v in report["components"].items() if v["review"]}
+    decisions = ROOT / "desktop/distribution-review.json"
+    approvals = json.loads(decisions.read_text("utf8")) if decisions.exists() else {}
+    text = apply_reviews(report, text, approvals, strict=args.strict)
     if args.installed and payload(args.installed) != report["files"]:
         raise ValueError("Installed files differ from staging")
     for name, data in [("components.json", encode(report)), ("THIRD_PARTY_NOTICES.txt", text)]:
@@ -400,8 +459,6 @@ def main():
             raise ValueError(f"Payload or inventory changed: {name}")
         if args.installed and safe_file(args.installed / "compliance" / name).read_bytes() != data:
             raise ValueError(f"Installed evidence changed: {name}")
-    decisions = ROOT / "desktop/distribution-review.json"
-    audit(report, args.strict, json.loads(decisions.read_text("utf8")) if decisions.exists() else {})
 
 
 if __name__ == "__main__":
