@@ -50,7 +50,7 @@ jobs:
           if (!(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
             choco install innosetup -y --no-progress
           }
-      - run: python -m pip install -r requirements.txt pyinstaller==6.22.3 psutil
+      - run: python -m pip install -c desktop/constraints-win.txt -r requirements.txt pyinstaller==6.22.3 psutil
       - run: npm ci --prefix frontend
       - run: ./desktop/build_full.ps1
       - run: python -m desktop.inventory verify

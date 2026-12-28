@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import platform
 import re
+import subprocess
 import sys
 import tomllib
 
@@ -362,6 +363,19 @@ def collect(inv, hashes):
         inv.files[file] = key
 
 
+def compiler_version(compiler):
+    version = pe_version(compiler)
+    if version not in {"unknown", "0.0.0.0"}:
+        return version
+    # Some ISCC builds set the PE version to zero. Read the compiler banner.
+    result = subprocess.run([str(safe_file(compiler)), "/?"], timeout=15,
+                            capture_output=True, stdin=subprocess.DEVNULL)
+    banner = (result.stdout + result.stderr).decode("ascii", "ignore")
+    match = re.search(r"(?i)\b(?:compiler engine version|inno setup(?: compiler)?(?: version)?)\s+"
+                      r"(\d+\.\d+\.\d+(?:\.\d+)?)\b", banner)
+    return match.group(1) if match else "unknown"
+
+
 def generate():
     hashes = payload(OUT)
     forbidden = sorted(name for name in hashes if system_library(name))
@@ -373,9 +387,13 @@ def generate():
     rust(inv)
     compiler = Path(os.environ.get("ProgramFiles(x86)", "")) / "Inno Setup 6/ISCC.exe"
     if compiler.is_file():
-        inv.add("Inno Setup", pe_version(compiler), "LicenseRef-Inno-Setup",
-                "https://jrsoftware.org/isinfo.php", notices(compiler.parent),
-                changes="installer engine; outside the application tree", review="installer-engine")
+        key = inv.add("Inno Setup", compiler_version(compiler), "LicenseRef-Inno-Setup",
+                      "https://jrsoftware.org/files/is/license.txt", notices(compiler.parent),
+                      changes="installer engine; outside the application tree", review="installer-engine")
+        inv.parts[key]["engine_files"] = {
+            p.name: digest(safe_file(p)) for p in compiler.parent.iterdir()
+            if p.is_file() and re.fullmatch(
+                r"ISCC\.exe|ISCmplr\.dll|ISSetup\.dll|Setup(?:Ldr)?\.e(?:32|64)", p.name, re.I)}
     else:
         inv.add("Inno Setup", "unknown", "LicenseRef-Inno-Setup",
                 "https://jrsoftware.org/isinfo.php", review="installer-engine")
@@ -458,10 +476,15 @@ def source_available(report, key, part, decision):
             and hashlib.sha256(encode(sources)).hexdigest() == decision.get("modules_sha256"))
 
 
+def pinned(report, key, entry):
+    current = fingerprint(report, key)
+    return current == entry.get("fingerprint") or current in entry.get("verified_variants", {}).values()
+
+
 def reviewed(report, key, decision):
     if "unrelated-app-package" in report["components"][key]["review"]:
         return False
-    if not (decision.get("fingerprint") == fingerprint(report, key)
+    if not (pinned(report, key, decision)
             and decision.get("basis") in ("open-source", "system-library")
             and decision.get("no_commercial_dual_license") is True
             and re.fullmatch(r"https://[^\s]+", decision.get("evidence", ""))):
@@ -492,7 +515,7 @@ def audit(report, strict=False, approvals=None):
             continue
         decision = (approvals or {}).get(key, {})
         if reviewed(report, key, decision):
-            accepted[key] = decision
+            accepted[key] = dict(decision, fingerprint=fingerprint(report, key))
         else:
             issues[key] = part["review"]
     totals = Counter(issue for group in issues.values() for issue in group)
@@ -513,7 +536,9 @@ def supplement(report, text, folder):
     chunks = [text]
     emitted = set()
     for key, entry in sorted(entries.items()):
-        if key not in report["components"] or fingerprint(report, key) != entry["fingerprint"]:
+        if key not in report["components"] or not pinned(report, key, entry):
+            continue
+        if any(report["files"].get(name) != sha for name, sha in entry.get("related", {}).items()):
             continue
         part = report["components"][key]
         chunks.append(f"\n{key} | {entry['origin']}\n".encode())
@@ -532,6 +557,13 @@ def supplement(report, text, folder):
             part["supplement"] = entry["origin"]
             part["notices"] = sorted(set(part["notices"]) | set(entry["documents"].values()))
             part["review"] = [r for r in part["review"] if r != "notice"] or ["license-review"]
+            if "provenance" in entry:
+                # Identity and notice checks do not establish eligibility for signing.
+                part["provenance"] = entry["provenance"]
+                part["related"] = entry.get("related", {})
+                chunks.append((entry["provenance"] + "\n").encode())
+                resolved = {"verify-patch-version", "verify-native-build", "font-provenance"}
+                part["review"] = sorted(set(part["review"]).difference(resolved) | {"signpath-eligibility"})
     return b"".join(chunks)
 
 
