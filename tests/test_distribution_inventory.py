@@ -9,6 +9,30 @@ from desktop import inventory as inv
 
 
 class DistributionTests(unittest.TestCase):
+    def test_webview_notices_only_apply_to_exact_nuget_loader(self):
+        sha = "86545b66cdb0603bc26b626fb9ad610cb6e71f28d468f5ea66df23b03dda96d5"
+        def part(version, checksum):
+            inventory = inv.Inventory()
+            return inventory.parts[inv.webview_component(inventory, version, checksum)]
+        known = part("1.0.3800.47", sha)
+        self.assertEqual(len(known["notices"]), 2)
+        self.assertEqual(known["review"], [])
+        self.assertIn("verify-redistribution", part("1.0.3800.47", "f"*64)["review"])
+        self.assertIn("verify-redistribution", part("1.0.3800.48", sha)["review"])
+        with patch.object(inv, "digest", return_value="invalid"), self.assertRaises(ValueError):
+            part("1.0.3800.47", sha)
+
+    def test_runtime_version_resource(self):
+        from desktop.runtime_version import resource
+        data = resource("1.2.3")
+        self.assertIn("filevers=(1, 2, 3, 0)", data)
+        self.assertIn("prodvers=(1, 2, 3, 0)", data)
+        self.assertIn("StringStruct('ProductName', 'CareerOS')", data)
+        self.assertIn("StringStruct('ProductVersion', '1.2.3')", data)
+        for invalid in ("0.1.0-rc", "1.2", "65536.0.1", "1.2.3'"):
+            with self.assertRaises(ValueError):
+                resource(invalid)
+
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.notice = self.root / "LICENSE"

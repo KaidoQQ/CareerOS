@@ -18,7 +18,10 @@ try {
         }
     }
     $manifest | ConvertTo-Json | Set-Content desktop/target/resources.json -Encoding utf8
+    & $Python -m desktop.runtime_version
+    if ($LASTEXITCODE) {throw "Could not generate runtime version"}
     $argsBuild=@(
+        "--version-file","$PWD/desktop/target/runtime.version",
         "--add-data","$PWD/desktop/tauri.conf.json;desktop",
         "--add-data","$PWD/desktop/target/resources.json;.",
         "--icon","$PWD/desktop/icons/icon.ico","--noconfirm","--onedir","--name","runtime","--paths",".","--distpath","desktop/out",
@@ -40,6 +43,12 @@ try {
     }
     & $Python -m PyInstaller @argsBuild
     if ($LASTEXITCODE) {throw "Packaging failed"}
+    $runtime = (Get-Item desktop/out/runtime/runtime.exe).VersionInfo
+    $expected = (Get-Content desktop/tauri.conf.json -Raw | ConvertFrom-Json).version
+    if ($runtime.ProductName -cne "CareerOS" -or $runtime.ProductVersion -cne $expected -or
+        $runtime.FileVersion -cne $expected -or $runtime.OriginalFilename -cne "runtime.exe") {
+        throw "Unexpected runtime version metadata"
+    }
     & desktop/out/runtime/runtime.exe --doctor
     if ($LASTEXITCODE) {throw "Doctor failed"}
     if (!$BackendOnly) {
