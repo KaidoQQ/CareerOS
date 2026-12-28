@@ -25,8 +25,8 @@ try {
         "--version-file","$PWD/desktop/target/runtime.version",
         "--add-data","$PWD/desktop/tauri.conf.json;desktop",
         "--add-data","$PWD/desktop/target/resources.json;.",
-        "--icon","$PWD/desktop/icons/icon.ico","--noconfirm","--onedir","--name","runtime","--paths",".","--distpath","desktop/out",
-        "--workpath","desktop/target/full","--specpath","desktop/target",
+        "--icon","$PWD/desktop/icons/icon.ico","--onedir","--name","runtime","--paths",".",
+        "--specpath","desktop/target",
         "--add-data","$PWD/job_studio/static;job_studio/static",
         "--add-data","$PWD/job_studio/mcp_server.py;job_studio",
         "--add-data","$PWD/integrations/career-ops/score.mjs;integrations/career-ops",
@@ -42,7 +42,11 @@ try {
     if (Test-Path desktop/publisher.sha256) {
         $argsBuild = @("--add-data","$PWD/desktop/publisher.sha256;desktop") + $argsBuild
     }
-    & $Python -m PyInstaller @argsBuild
+    & $Python -m PyInstaller.utils.cliutils.makespec @argsBuild
+    if ($LASTEXITCODE) {throw "Cannot create PyInstaller spec"}
+    & $Python -m desktop.windows_runtime
+    if ($LASTEXITCODE) {throw "Cannot apply Windows runtime policy"}
+    & $Python -m PyInstaller --noconfirm --distpath desktop/out --workpath desktop/target/full desktop/target/runtime.spec
     if ($LASTEXITCODE) {throw "Packaging failed"}
     $runtime = (Get-Item desktop/out/runtime/runtime.exe).VersionInfo
     $expected = (Get-Content desktop/tauri.conf.json -Raw | ConvertFrom-Json).version

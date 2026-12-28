@@ -9,6 +9,27 @@ from desktop import inventory as inv
 
 
 class DistributionTests(unittest.TestCase):
+    def test_windows_dependencies_are_filtered_before_collect(self):
+        from desktop.windows_runtime import prepare_spec
+        from types import SimpleNamespace
+        spec = self.root / "sample.spec"
+        spec.write_text("pyz = PYZ(a.pure)", encoding="utf8")
+        prepare_spec(spec)
+        keep = [("WebView2Loader.dll",), ("python311.dll",), ("custom.dll",)]
+        analysis = SimpleNamespace(pure=[], binaries=keep + [("VCRUNTIME140.dll",),
+                                   ("nested/VCRUNTIME140_1.dll",)],
+                                   datas=[("ucrtbase.dll",), ("api-ms-win-crt-time-l1-1-0.dll",)])
+        exec(spec.read_text("utf8"), dict(a=analysis, PYZ=list, SPECPATH=inv.TARGET))
+        self.assertEqual(analysis.binaries, keep)
+        self.assertEqual(analysis.datas, [])
+        with self.assertRaises(ValueError):
+            prepare_spec(spec)
+
+    def test_inventory_rejects_reintroduced_runtime(self):
+        with patch.object(inv, "payload", return_value={"runtime/_internal/UCRTBASE.DLL": "abc"}):
+            with self.assertRaisesRegex(ValueError, "Windows prerequisite"):
+                inv.generate()
+
     def test_unrelated_windows_app_cannot_be_approved(self):
         source = self.root / "WindowsApps" / "private-name" / "ucrtbase.dll"
         origin = inv.windows_origin(source)

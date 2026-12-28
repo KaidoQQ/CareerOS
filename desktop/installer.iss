@@ -32,6 +32,8 @@ Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
 Name: "startup"; Description: "{cm:AutoStart}"; Flags: unchecked
 [CustomMessages]
+english.RuntimeNeeded=Install or repair Microsoft Visual C++ v14 Redistributable (x64, 14.38.33126 or later), then retry setup.
+russian.RuntimeNeeded=Установите или восстановите Microsoft Visual C++ v14 Redistributable (x64, 14.38.33126 или новее), затем повторите установку.
 english.AutoStart=Start CareerOS when I sign in
 russian.AutoStart=Запускать CareerOS при входе в Windows
 english.Busy=Close CareerOS and its MCP clients before continuing.
@@ -81,10 +83,31 @@ begin
   if not Result then CloseHandle(H);
 end;
 
+function RuntimeReady(Name: String): Boolean;
+var MS, LS: Cardinal;
+begin
+  Result := False;
+#ifdef MissingRuntime
+  Name := 'CareerOS-absent-fixture.dll';
+#endif
+  if not GetVersionNumbers(ExpandConstant('{sys}\') + Name, MS, LS) then exit;
+#ifdef OldRuntime
+  MS := (14 shl 16) + 38;
+  LS := 0;
+#endif
+  Result := ((MS shr 16) = 14) and
+    (((MS and 65535) > 38) or (((MS and 65535) = 38) and ((LS shr 16) >= 33126)));
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var Code: Integer; Runtime: String;
 begin
   Result := '';
+  if not RuntimeReady('vcruntime140.dll') or not RuntimeReady('vcruntime140_1.dll') then begin
+    Result := CustomMessage('RuntimeNeeded') + #13#10 + 'https://aka.ms/vc14/vc_redist.x64.exe';
+    Log(Result);
+    exit;
+  end;
   if Busy() then begin
     Result := CustomMessage('Busy');
     exit;
@@ -117,6 +140,65 @@ function InitializeUninstall(): Boolean;
 begin
   Result := not Busy();
   if not Result then SuppressibleMsgBox(CustomMessage('Busy'), mbError, MB_OK, IDOK);
+end;
+
+// Only retire the exact application-local DLL names from the previous package.
+procedure RemoveLegacyLibrary(Name: String);
+var Target: String;
+begin
+  Target := ExpandConstant('{app}\runtime\_internal\') + Name;
+  if FileExists(Target) and not DeleteFile(Target) then
+    RaiseException('Cannot retire previous runtime file: ' + Name);
+end;
+
+procedure CurStepChanged(Step: TSetupStep);
+begin
+  if Step <> ssPostInstall then exit;
+  RemoveLegacyLibrary('VCRUNTIME140.dll');
+  RemoveLegacyLibrary('VCRUNTIME140_1.dll');
+  RemoveLegacyLibrary('api-ms-win-core-console-l1-1-0.dll');
+  RemoveLegacyLibrary('api-ms-win-core-datetime-l1-1-0.dll');
+  RemoveLegacyLibrary('api-ms-win-core-debug-l1-1-0.dll');
+  RemoveLegacyLibrary('api-ms-win-core-errorhandling-l1-1-0.dll');
+  RemoveLegacyLibrary('api-ms-win-core-fibers-l1-1-0.dll');
+  RemoveLegacyLibrary('api-ms-win-core-fibers-l1-1-1.dll');
+  RemoveLegacyLibrary('api-ms-win-core-file-l1-1-0.dll');
+  RemoveLegacyLibrary('api-ms-win-core-file-l1-2-0.dll');
+  RemoveLegacyLibrary('api-ms-win-core-file-l2-1-0.dll');
+  RemoveLegacyLibrary('api-ms-win-core-handle-l1-1-0.dll');
+  RemoveLegacyLibrary('api-ms-win-core-heap-l1-1-0.dll');
+  RemoveLegacyLibrary('api-ms-win-core-interlocked-l1-1-0.dll');
+  RemoveLegacyLibrary('api-ms-win-core-kernel32-legacy-l1-1-1.dll');
+  RemoveLegacyLibrary('api-ms-win-core-libraryloader-l1-1-0.dll');
+  RemoveLegacyLibrary('api-ms-win-core-localization-l1-2-0.dll');
+  RemoveLegacyLibrary('api-ms-win-core-memory-l1-1-0.dll');
+  RemoveLegacyLibrary('api-ms-win-core-namedpipe-l1-1-0.dll');
+  RemoveLegacyLibrary('api-ms-win-core-processenvironment-l1-1-0.dll');
+  RemoveLegacyLibrary('api-ms-win-core-processthreads-l1-1-0.dll');
+  RemoveLegacyLibrary('api-ms-win-core-processthreads-l1-1-1.dll');
+  RemoveLegacyLibrary('api-ms-win-core-profile-l1-1-0.dll');
+  RemoveLegacyLibrary('api-ms-win-core-rtlsupport-l1-1-0.dll');
+  RemoveLegacyLibrary('api-ms-win-core-string-l1-1-0.dll');
+  RemoveLegacyLibrary('api-ms-win-core-synch-l1-1-0.dll');
+  RemoveLegacyLibrary('api-ms-win-core-synch-l1-2-0.dll');
+  RemoveLegacyLibrary('api-ms-win-core-sysinfo-l1-1-0.dll');
+  RemoveLegacyLibrary('api-ms-win-core-sysinfo-l1-2-0.dll');
+  RemoveLegacyLibrary('api-ms-win-core-timezone-l1-1-0.dll');
+  RemoveLegacyLibrary('api-ms-win-core-util-l1-1-0.dll');
+  RemoveLegacyLibrary('api-ms-win-crt-conio-l1-1-0.dll');
+  RemoveLegacyLibrary('api-ms-win-crt-convert-l1-1-0.dll');
+  RemoveLegacyLibrary('api-ms-win-crt-environment-l1-1-0.dll');
+  RemoveLegacyLibrary('api-ms-win-crt-filesystem-l1-1-0.dll');
+  RemoveLegacyLibrary('api-ms-win-crt-heap-l1-1-0.dll');
+  RemoveLegacyLibrary('api-ms-win-crt-locale-l1-1-0.dll');
+  RemoveLegacyLibrary('api-ms-win-crt-math-l1-1-0.dll');
+  RemoveLegacyLibrary('api-ms-win-crt-process-l1-1-0.dll');
+  RemoveLegacyLibrary('api-ms-win-crt-runtime-l1-1-0.dll');
+  RemoveLegacyLibrary('api-ms-win-crt-stdio-l1-1-0.dll');
+  RemoveLegacyLibrary('api-ms-win-crt-string-l1-1-0.dll');
+  RemoveLegacyLibrary('api-ms-win-crt-time-l1-1-0.dll');
+  RemoveLegacyLibrary('api-ms-win-crt-utility-l1-1-0.dll');
+  RemoveLegacyLibrary('ucrtbase.dll');
 end;
 
 procedure CurUninstallStepChanged(Step: TUninstallStep);

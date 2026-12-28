@@ -13,6 +13,7 @@ import sys
 import tomllib
 
 from desktop.release import inspect
+from desktop.windows_runtime import system_library
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "desktop/out"
@@ -363,6 +364,9 @@ def collect(inv, hashes):
 
 def generate():
     hashes = payload(OUT)
+    forbidden = sorted(name for name in hashes if system_library(name))
+    if forbidden:
+        raise ValueError(f"Application-local Windows prerequisite: {forbidden[0]}")
     inv = Inventory()
     collect(inv, hashes)
     javascript(inv)
