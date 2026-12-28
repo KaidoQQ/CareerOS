@@ -1,0 +1,278 @@
+{
+  "cargo:adler2@2.0.1": {
+    "archive": "https://static.crates.io/crates/adler2/adler2-2.0.1.crate",
+    "basis": "open-source",
+    "evidence": "https://crates.io/crates/adler2/2.0.1",
+    "fingerprint": "7f6f8a463f63e78fda411018bde5ae816fb59c895084a46d17f02cc0c4c75d4d",
+    "license": "Apache-2.0",
+    "no_commercial_dual_license": true,
+    "sha256": "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
+  },
+  "cargo:aho-corasick@1.1.5": {
+    "archive": "https://static.crates.io/crates/aho-corasick/aho-corasick-1.1.5.crate",
+    "basis": "open-source",
+    "evidence": "https://crates.io/crates/aho-corasick/1.1.5",
+    "fingerprint": "3c4c26368cb2071fcdf4598800b4f7f48550329eaac022c1f90cdc337f24a948",
+    "license": "MIT",
+    "no_commercial_dual_license": true,
+    "sha256": "c982642fa9e8606056828ee9a8505737230110bb1099153c79efe865c59d12ba"
+  },
+  "cargo:brotli@9.1.6": {
+    "archive": "https://static.crates.io/crates/brotli/brotli-9.1.6.crate",
+    "basis": "open-source",
+    "evidence": "https://crates.io/crates/brotli/9.1.6",
+    "fingerprint": "f9c4c96f00f4f1a8bcdcde3b53caec6859f5fc7fb2fd86767814ddd47e23c9de",
+    "license": "BSD-3-Clause AND MIT",
+    "no_commercial_dual_license": true,
+    "sha256": "3f0a0059e8bade81e72d4f7f1c4a13f23b8463f325e2c847b0eb144fd795d8d2"
+  },
+  "cargo:byteorder@1.5.1": {
+    "archive": "https://static.crates.io/crates/byteorder/byteorder-1.5.1.crate",
+    "basis": "open-source",
+    "evidence": "https://crates.io/crates/byteorder/1.5.1",
+    "fingerprint": "731c8f4b053e97bc9bd7a57428db9b8ffb9d7005ec5850896840392e61b14403",
+    "license": "MIT",
+    "no_commercial_dual_license": true,
+    "sha256": "34fb07aac3b9f547c7af8dc897dfe73c10847b6c71130c364bdd7891d979c816"
+  },
+  "cargo:fnv@1.0.7": {
+    "archive": "https://static.crates.io/crates/fnv/fnv-1.0.7.crate",
+    "basis": "open-source",
+    "evidence": "https://crates.io/crates/fnv/1.0.7",
+    "fingerprint": "f5ecc28cfda66ba4b0a5e9cdddcf58c4af90f078498dd0906d92e12146fc56fb",
+    "license": "MIT",
+    "no_commercial_dual_license": true,
+    "sha256": "3f9eec918d3f24069decb9af1554cad7c880e2da24a9afd88aca000531ab82c1"
+  },
+  "cargo:memchr@2.8.4": {
+    "archive": "https://static.crates.io/crates/memchr/memchr-2.8.4.crate",
+    "basis": "open-source",
+    "evidence": "https://crates.io/crates/memchr/2.8.4",
+    "fingerprint": "79bba150107c28ee38fcf7fde24a4a06da2f017c9556dc9b756db2fdc9476ab6",
+    "license": "MIT",
+    "no_commercial_dual_license": true,
+    "sha256": "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
+  },
+  "cargo:miniz_oxide@0.8.9": {
+    "archive": "https://static.crates.io/crates/miniz_oxide/miniz_oxide-0.8.9.crate",
+    "basis": "open-source",
+    "evidence": "https://crates.io/crates/miniz_oxide/0.8.9",
+    "fingerprint": "0db8512dddc4b0695d10207c96a240d6af4f4f1457ca4def5f413e036ae3049d",
+    "license": "MIT",
+    "no_commercial_dual_license": true,
+    "sha256": "1fa76a2c86f704bdb222d66965fb3d63269ce38518b83cb0575fca855ebb6316"
+  },
+  "cargo:miniz_oxide@0.9.1": {
+    "archive": "https://static.crates.io/crates/miniz_oxide/miniz_oxide-0.9.1.crate",
+    "basis": "open-source",
+    "evidence": "https://crates.io/crates/miniz_oxide/0.9.1",
+    "fingerprint": "33b1fda399317ce6d22ef9db93d7732fbfa8b0b1dba2ba45527310f746f03c6f",
+    "license": "MIT",
+    "no_commercial_dual_license": true,
+    "sha256": "b63fbc4a50860e98e7b2aa7804ded1db5cbc3aff9193adaff57a6931bf7c4b4c"
+  },
+  "cargo:raw-window-handle@0.6.2": {
+    "archive": "https://static.crates.io/crates/raw-window-handle/raw-window-handle-0.6.2.crate",
+    "basis": "open-source",
+    "evidence": "https://crates.io/crates/raw-window-handle/0.6.2",
+    "fingerprint": "18ad9af923178dae582fc236265b1b4434356f4286fceccc3037923d4cdae73d",
+    "license": "MIT",
+    "no_commercial_dual_license": true,
+    "sha256": "20675572f6f24e9e76ef639bc5552774ed45f1c30e2951e1e99c59888861c539"
+  },
+  "cargo:same-file@1.0.6": {
+    "archive": "https://static.crates.io/crates/same-file/same-file-1.0.6.crate",
+    "basis": "open-source",
+    "evidence": "https://crates.io/crates/same-file/1.0.6",
+    "fingerprint": "f0ebde432be5a997ed3114590f00b3ad9b70da101802f90e7c3d762e4a8bfe13",
+    "license": "MIT",
+    "no_commercial_dual_license": true,
+    "sha256": "93fc1dc3aaa9bfed95e02e6eadabb4baf7e3078b0bd1b4d7b6b0b68378900502"
+  },
+  "cargo:static_vcruntime@3.0.0": {
+    "archive": "https://static.crates.io/crates/static_vcruntime/static_vcruntime-3.0.0.crate",
+    "basis": "open-source",
+    "evidence": "https://crates.io/crates/static_vcruntime/3.0.0",
+    "fingerprint": "276efceb1a4f06c3e23dabb773693ba9fb10e61b8f81f9be84a2958b1a5f890e",
+    "license": "MIT",
+    "no_commercial_dual_license": true,
+    "sha256": "ff7589a1859b09232522bb9edf076ca7fcf14ded96685d3fa629db73023ffbb7"
+  },
+  "cargo:unicode-ident@1.0.27": {
+    "archive": "https://static.crates.io/crates/unicode-ident/unicode-ident-1.0.27.crate",
+    "basis": "open-source",
+    "evidence": "https://crates.io/crates/unicode-ident/1.0.27",
+    "fingerprint": "2388c2158a2c0573a0dd90e2e77c6a414325385b4635b597b1c5cb65eadb0920",
+    "license": "MIT AND Unicode-3.0",
+    "no_commercial_dual_license": true,
+    "sha256": "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
+  },
+  "cargo:walkdir@2.5.1": {
+    "archive": "https://static.crates.io/crates/walkdir/walkdir-2.5.1.crate",
+    "basis": "open-source",
+    "evidence": "https://crates.io/crates/walkdir/2.5.1",
+    "fingerprint": "a99801adb8452df44f5a40baf2ce18f30972c3cfff91068fe9283ca571219603",
+    "license": "MIT",
+    "no_commercial_dual_license": true,
+    "sha256": "b42e295b7452c4604982280d8586001fcad9b8b201cac67bca9771e7a7475403"
+  },
+  "cargo:winapi-util@0.1.11": {
+    "archive": "https://static.crates.io/crates/winapi-util/winapi-util-0.1.11.crate",
+    "basis": "open-source",
+    "evidence": "https://crates.io/crates/winapi-util/0.1.11",
+    "fingerprint": "5833c20f702aa5f374ca754830b77646009a5bda9ddf827e1da4390fac8cf371",
+    "license": "MIT",
+    "no_commercial_dual_license": true,
+    "sha256": "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
+  },
+  "pypi:PySocks@1.7.1": {
+    "archive": "https://files.pythonhosted.org/packages/a2/4b/52123768624ae28d84c97515dd96c9958888e8c2d8f122074e31e2be878c/PySocks-1.7.1-py27-none-any.whl",
+    "basis": "open-source",
+    "evidence": "https://pypi.org/project/PySocks/1.7.1/",
+    "fingerprint": "0745193bde6b42d47a7591016e5e1e5cf033d7e9b53885441bbdbc1e32e51c84",
+    "license": "BSD-3-Clause",
+    "modules_sha256": "d22529a57c301d9869180f7771d70a6d3dac4118d5cc1613413ef91e0eb60aa8",
+    "no_commercial_dual_license": true,
+    "sha256": "08e69f092cc6dbe92a0fdd16eeb9b9ffbc13cadfe5ca4c7bd92ffb078b293299"
+  },
+  "pypi:backports.tarfile@1.2.0": {
+    "archive": "https://files.pythonhosted.org/packages/b9/fa/123043af240e49752f1c4bd24da5053b6bd00cad78c2be53c0d1e8b975bc/backports.tarfile-1.2.0-py3-none-any.whl",
+    "basis": "open-source",
+    "evidence": "https://pypi.org/project/backports.tarfile/1.2.0/",
+    "fingerprint": "ca794244a98f512e3a40ffec93440232c54197c134cf4556265fa0b4774a453b",
+    "license": "MIT",
+    "modules_sha256": "1da1295502666cb17a56c22a7fd69f297ed48f7f8ecf170419789976a897c8e5",
+    "no_commercial_dual_license": true,
+    "sha256": "77e284d754527b01fb1e6fa8a1afe577858ebe4e9dad8919e34c862cb399bc34"
+  },
+  "pypi:beautifulsoup4@4.15.0": {
+    "archive": "https://files.pythonhosted.org/packages/88/c6/92fcd42f1ba33e1184263f25bfabf3d27c383410470f169e4b8163bf9c17/beautifulsoup4-4.15.0-py3-none-any.whl",
+    "basis": "open-source",
+    "evidence": "https://pypi.org/project/beautifulsoup4/4.15.0/",
+    "fingerprint": "2ce324963809ced9153b268bd84fb2b29b58143621670465e3b7734c6facbec4",
+    "license": "MIT",
+    "modules_sha256": "cf52c96673ffab532aa35357b281cee105a39be06118121fe33fb51d954287e1",
+    "no_commercial_dual_license": true,
+    "sha256": "d6f88de62e1d4e38ecb1077eb9724cd0eff29d2a08ca16a401e9b9e93f117cf9"
+  },
+  "pypi:colorama@0.4.6": {
+    "archive": "https://files.pythonhosted.org/packages/d1/d6/3965ed04c63042e047cb6a3e6ed1a63a35087b6a609aa3a15ed8ac56c221/colorama-0.4.6-py2.py3-none-any.whl",
+    "basis": "open-source",
+    "evidence": "https://pypi.org/project/colorama/0.4.6/",
+    "fingerprint": "78887c29f704640c89b3d4d2bd16ace53006df0d299a59b4516c58802b96910f",
+    "license": "BSD-3-Clause",
+    "modules_sha256": "e592ae47344fc13fefc6fbe7d7cda8b39cec93e7db2ac3278afe184cac16585c",
+    "no_commercial_dual_license": true,
+    "sha256": "4f1d9991f5acc0ca119f9d443620b77f9d6b33703e51011c16baf57afb285fc6"
+  },
+  "pypi:exceptiongroup@1.3.2": {
+    "archive": "https://files.pythonhosted.org/packages/a0/7d/0fb19ccdf794c448141461180d5992c50402f69f8515a801bfac7ad65f45/exceptiongroup-1.3.2-py3-none-any.whl",
+    "basis": "open-source",
+    "evidence": "https://pypi.org/project/exceptiongroup/1.3.2/",
+    "fingerprint": "89e9f45d0c12b8faffb4f0e66840d79132cda0140f3a9f4b4351e495f9886736",
+    "license": "MIT AND PSF-2.0",
+    "modules_sha256": "f8f2d04a476c0f9cf688be31cf73b2984c8f1391336c22f108957ffc40d36c42",
+    "no_commercial_dual_license": true,
+    "sha256": "41c6a70dfec22050d3d8b43386b059a4dc0bca3f3d40a40971cb206fff1785af"
+  },
+  "pypi:google-auth@2.63.7": {
+    "archive": "https://files.pythonhosted.org/packages/7a/f0/f735cbd6be62225e1ad0672eb96840dee2513dbe3ade2b69d69050abf0de/google_auth-2.63.7-py3-none-any.whl",
+    "basis": "open-source",
+    "evidence": "https://pypi.org/project/google-auth/2.63.7/",
+    "fingerprint": "f7a725c800df91ffc5ef1c1033f1a77c3ff43bf9cae78e53ce2e98b90cbeef88",
+    "license": "Apache-2.0",
+    "modules_sha256": "f9cdf668cf30f8230d03ac147e59b79e4fbc015a8454964bb1a7441855066dcc",
+    "no_commercial_dual_license": true,
+    "sha256": "f16b9bebc3ce358cbc1196d2ce052c8aad0742a0ab869ec07f85de586abb6058"
+  },
+  "pypi:greenlet@3.5.6": {
+    "archive": "https://files.pythonhosted.org/packages/ce/6c/019d2ef898f4b9ac845167f1c6f73229e9a4e2439362a5e2ce50205a19b0/greenlet-3.5.6-cp311-cp311-win_amd64.whl",
+    "basis": "open-source",
+    "evidence": "https://pypi.org/project/greenlet/3.5.6/",
+    "fingerprint": "16200e0fc5e744e60cfa4efc25272990ef2712182a549522b8bc73888b70c7ac",
+    "license": "MIT AND PSF-2.0",
+    "modules_sha256": "1d341910b3c94760577e3be18f579437fccf2214b3a3cd8375d7abccdb41a7a6",
+    "no_commercial_dual_license": true,
+    "sha256": "a6b4ff33f7e011bbaa148238d131c4fd4f8afbab3c104ddfbdb2b12b74ff7016"
+  },
+  "pypi:jaraco.classes@3.4.0": {
+    "archive": "https://files.pythonhosted.org/packages/7f/66/b15ce62552d84bbfcec9a4873ab79d993a1dd4edb922cbfccae192bd5b5f/jaraco.classes-3.4.0-py3-none-any.whl",
+    "basis": "open-source",
+    "evidence": "https://pypi.org/project/jaraco.classes/3.4.0/",
+    "fingerprint": "c1ed704197735b1df4d5578d2ff37e58e98de8293c178d68c7a96b1cd22d20da",
+    "license": "MIT",
+    "modules_sha256": "386b3610a9c5f373c132e811bfe766afea5d298d979d19877a24ce142926512d",
+    "no_commercial_dual_license": true,
+    "sha256": "f662826b6bed8cace05e7ff873ce0f9283b5c924470fe664fff1c2f00f581790"
+  },
+  "pypi:markdown-it-py@4.2.0": {
+    "archive": "https://files.pythonhosted.org/packages/b3/81/4da04ced5a082363ecfa159c010d200ecbd959ae410c10c0264a38cac0f5/markdown_it_py-4.2.0-py3-none-any.whl",
+    "basis": "open-source",
+    "evidence": "https://pypi.org/project/markdown-it-py/4.2.0/",
+    "fingerprint": "bb2f4a73276a80dd9fb5ee786bcb78ce6a4df19908674e36e597fb1028738da7",
+    "license": "MIT",
+    "modules_sha256": "eff37d0259e6685ad74199ab828185e18725d189c522e7a9e03be8f720bb1922",
+    "no_commercial_dual_license": true,
+    "sha256": "9f7ebbcd14fe59494226453aed97c1070d83f8d24b6fc3a3bcf9a38092641c4a"
+  },
+  "pypi:mdurl@0.1.2": {
+    "archive": "https://files.pythonhosted.org/packages/b3/38/89ba8ad64ae25be8de66a6d463314cf1eb366222074cfda9ee839c56a4b4/mdurl-0.1.2-py3-none-any.whl",
+    "basis": "open-source",
+    "evidence": "https://pypi.org/project/mdurl/0.1.2/",
+    "fingerprint": "1aa3c95844b41e74c61f86d60665c6e09f6735accea7fc23b11dfc2fa285aea2",
+    "license": "MIT",
+    "modules_sha256": "8aaf4b31e559fe86d74abdab74a78c24c99ff61311bfab8a6a6db10ed54faa60",
+    "no_commercial_dual_license": true,
+    "sha256": "84008a41e51615a49fc9966191ff91509e3c40b939176e643fd50a5c2196b8f8"
+  },
+  "pypi:packaging@26.4": {
+    "archive": "https://files.pythonhosted.org/packages/ba/7b/5504f91c9c2733f693d7759e50ede5d27119d4da7e5836c46d3b5ff81d56/packaging-26.4-py3-none-any.whl",
+    "basis": "open-source",
+    "evidence": "https://pypi.org/project/packaging/26.4/",
+    "fingerprint": "0fa8175b50b5cea006d9b1c0b093cfd5f5c0233e0f030efc0d94a231c463335f",
+    "license": "BSD-2-Clause",
+    "modules_sha256": "e3c055942ed36188c8a0083083c146bbafef90d08e322452f9574a6395f08cac",
+    "no_commercial_dual_license": true,
+    "sha256": "81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2"
+  },
+  "pypi:pdbp@1.9.0": {
+    "archive": "https://files.pythonhosted.org/packages/7f/75/8fc9fe1c135ada492258fda71cc6c5c555bc26db461387cfb824768ff0a1/pdbp-1.9.0-py3-none-any.whl",
+    "basis": "open-source",
+    "evidence": "https://pypi.org/project/pdbp/1.9.0/",
+    "fingerprint": "f94107c7e8efa3181ad0aa19c3ee6af8d87d1e72efa5cb7c10bad6f536ee8985",
+    "license": "PSF-2.0",
+    "modules_sha256": "e1268165538cb878cbae3b59509fd052af08c0d4426b5f85e46f3e463fdb8e47",
+    "no_commercial_dual_license": true,
+    "sha256": "f119ac192ee4d4a1194a8bebac366b1e5fd0e8cdb08ccc225e03a5ee8867fb0d"
+  },
+  "pypi:pyasn1_modules@0.4.2": {
+    "archive": "https://files.pythonhosted.org/packages/47/8d/d529b5d697919ba8c11ad626e835d4039be708a35b0d22de83a269a6682c/pyasn1_modules-0.4.2-py3-none-any.whl",
+    "basis": "open-source",
+    "evidence": "https://pypi.org/project/pyasn1_modules/0.4.2/",
+    "fingerprint": "71bcd46632482f7a7ce6aabbce9a75ce70384d98097d230ed23002b5f6abbf27",
+    "license": "BSD-2-Clause",
+    "modules_sha256": "28fff14a7f8aef667d54495af00acd0a32ebd918a53fec432ae3d4b2c7fae835",
+    "no_commercial_dual_license": true,
+    "sha256": "29253a9207ce32b64c3ac6600edc75368f98473906e8fd1043bd6b5b1de2c14a"
+  },
+  "pypi:tabcompleter@1.4.1": {
+    "archive": "https://files.pythonhosted.org/packages/cb/fc/8c82be70b8f96d09943360f34cfb2ecdd3035294c51bce4131eeabe56645/tabcompleter-1.4.1-py3-none-any.whl",
+    "basis": "open-source",
+    "evidence": "https://pypi.org/project/tabcompleter/1.4.1/",
+    "fingerprint": "d87a9e66077cb3f259cbbe96f914d9149c39f1f606d716168bcc9c909dee15ab",
+    "license": "BSD-3-Clause",
+    "modules_sha256": "8c7be91fb317491520229801778b235ce1f29e37176e52b9a1c4476ab7954966",
+    "no_commercial_dual_license": true,
+    "sha256": "26b5cf330a48f32625b00e1664aa589f67c8e98275b6d9c2b85d19917dac1601"
+  },
+  "pypi:tenacity@9.1.4": {
+    "archive": "https://files.pythonhosted.org/packages/d7/c1/eb8f9debc45d3b7918a32ab756658a0904732f75e555402972246b0b8e71/tenacity-9.1.4-py3-none-any.whl",
+    "basis": "open-source",
+    "evidence": "https://pypi.org/project/tenacity/9.1.4/",
+    "fingerprint": "7a96dd971cb778d27472029698ea7a81fa2c068c1d0acde8edbbe044fd9265ce",
+    "license": "Apache-2.0",
+    "modules_sha256": "8f0b00db790dc679bc09a02aa964c87459a193110b50b421bd3093e533706855",
+    "no_commercial_dual_license": true,
+    "sha256": "6095a360c919085f28c6527de529e76a06ad89b23659fa881ae0649b867a9d55"
+  }
+}

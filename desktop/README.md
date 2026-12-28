@@ -34,6 +34,23 @@ The fingerprint covers the declaration, notice hashes and directly attributed
 files. Recheck embedded dependencies when changing toolchains. Metadata alone
 cannot establish legal eligibility. No exceptions are granted by default.
 
+For Cargo and PyPI, specify the license choice, exact archive URL and archive
+SHA-256. Review upstream license and notice files before adding a record.
+For alternative licenses record the chosen terms. For cumulative licenses
+retain all required texts. Check commercial dual licensing separately.
+The offline verifier compares the Cargo checksum with the locked crate.
+For a Python wheel it compares the installed package's Python and native
+modules with the reviewed wheel using `modules_sha256` (SHA-256 of the
+canonical JSON map of wheel-relative paths to SHA-256 values for .py and
+.pyd files). The wheel archive hash documents the original review. Builds
+do not download the archive again. A new wheel or platform may need review.
+
+The generated inventory retains original flags under `components`, matched
+decisions under `reviewed` and outstanding fingerprints under `review_keys`.
+Review records can resolve only the license flag for these packages. Missing
+notices, separate native binaries and system-library questions remain blocking.
+The notice file includes the selected licenses along with the upstream texts.
+
 Only the exact versioned CareerOS installer whose SHA-256 matches the package
 job can enter the Windows signing step. Do not sign third-party executables
 or individual libraries. A manual branch rehearsal never signs or publishes.
