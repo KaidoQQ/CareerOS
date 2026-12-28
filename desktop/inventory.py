@@ -413,7 +413,39 @@ def audit(report, strict=False, approvals=None):
     return accepted
 
 
+def supplement(report, text, folder):
+    """Attach upstream texts only to the exact original payload they document."""
+    manifest = folder / "supplements.json"
+    if not manifest.exists():
+        return text
+    entries = json.loads(safe_file(manifest).read_text("utf8"))
+    chunks = [text]
+    emitted = set()
+    for key, entry in sorted(entries.items()):
+        if key not in report["components"] or fingerprint(report, key) != entry["fingerprint"]:
+            continue
+        part = report["components"][key]
+        chunks.append(f"\n{key} | {entry['origin']}\n".encode())
+        for name, checksum in sorted(entry["documents"].items()):
+            if not re.fullmatch(r"[a-zA-Z0-9_.-]+\.txt", name):
+                raise ValueError("Invalid notice filename")
+            data = safe_file(folder / name).read_bytes()
+            if not data.decode("utf8").strip() or hashlib.sha256(data).hexdigest() != checksum:
+                raise ValueError(f"Invalid notice: {name}")
+            if checksum not in emitted:
+                chunks.extend([f"--- {checksum} ---\n".encode(), data, b"\n"])
+                emitted.add(checksum)
+            else:
+                chunks.append(f"See notice {checksum}\n".encode())
+        if entry["documents"]:
+            part["supplement"] = entry["origin"]
+            part["notices"] = sorted(set(part["notices"]) | set(entry["documents"].values()))
+            part["review"] = [r for r in part["review"] if r != "notice"] or ["license-review"]
+    return b"".join(chunks)
+
+
 def apply_reviews(report, text, decisions, *, strict=False):
+    text = supplement(report, text, ROOT / "desktop/notices")
     accepted = audit(report, strict=strict, approvals=decisions)
     report["reviewed"] = accepted
     report["review_keys"] = {k: fingerprint(report, k) for k, v in report["components"].items()

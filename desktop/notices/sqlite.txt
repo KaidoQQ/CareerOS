@@ -1,0 +1,1 @@
+SQLite core 3.45.1 is dedicated to the public domain. See https://sqlite.org/copyright.html for scope and exclusions.

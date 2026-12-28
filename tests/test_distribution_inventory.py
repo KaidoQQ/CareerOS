@@ -9,6 +9,35 @@ from desktop import inventory as inv
 
 
 class DistributionTests(unittest.TestCase):
+    def test_supplement_is_pinned_and_does_not_grant_approval(self):
+        part = self.report["components"][self.key]
+        part.update(notices=[], review=["notice"])
+        doc = self.root / "license.txt"
+        doc.write_bytes(b"fixture")
+        entry = dict(origin="https://example.org", documents={doc.name: inv.digest(doc)},
+                     fingerprint=inv.fingerprint(self.report, self.key))
+        (self.root / "supplements.json").write_text(json.dumps({self.key: entry}))
+        doc.write_bytes(b"changed")
+        with self.assertRaisesRegex(ValueError, "Invalid notice"):
+            inv.supplement(self.report, b"", self.root)
+        doc.write_bytes(b"fixture")
+        self.report["files"]["runtime/example.dll"] = "b" * 64
+        self.assertEqual(inv.supplement(self.report, b"", self.root), b"")
+        self.assertEqual(part["review"], ["notice"])
+        self.report["files"]["runtime/example.dll"] = "a" * 64
+        self.assertIn(b"fixture", inv.supplement(self.report, b"", self.root))
+        self.assertEqual(part["review"], ["license-review"])
+        with self.assertRaisesRegex(ValueError, "Unresolved"):
+            inv.audit(self.report, strict=True)
+
+    def test_all_supplement_documents_match_manifest(self):
+        folder = inv.ROOT / "desktop/notices"
+        entries = json.loads((folder / "supplements.json").read_bytes())
+        for key, entry in entries.items():
+            self.assertTrue(entry["documents"], key)
+            for name, checksum in entry["documents"].items():
+                self.assertEqual(inv.digest(folder / name), checksum, key)
+
     def test_webview_notices_only_apply_to_exact_nuget_loader(self):
         sha = "86545b66cdb0603bc26b626fb9ad610cb6e71f28d468f5ea66df23b03dda96d5"
         def part(version, checksum):

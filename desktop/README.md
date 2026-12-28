@@ -24,7 +24,15 @@ rights, any source obligations and absence of commercial dual licensing.
 Do not assume that a DLL qualifies as a system library based on its name.
 See the [SignPath Foundation terms](https://signpath.org/terms).
 
-Prefer fixing missing metadata and supplying notices at the source. For cases
+Prefer fixing missing metadata and supplying notices at the source.
+For missing upstream texts, add the original UTF-8 documents under
+`desktop/notices/`. In `supplements.json` record their SHA-256 digests,
+public origin and the component fingerprint **before** supplementation.
+Build again and review the **new** fingerprint before recording a decision.
+A changed payload skips the supplement. A changed document fails the build.
+Supplying a notice never grants approval on its own.
+
+For cases
 requiring a documented exception, approved records in
 `desktop/distribution-review.json` are keyed by the exact component ID.
 Each value needs `fingerprint` from the generated `review_keys`, `basis`

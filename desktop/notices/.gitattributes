@@ -1,1 +1,2 @@
-*.txt -text
+# Preserve upstream bytes, including whitespace covered by the manifest.
+*.txt -text whitespace=-trailing-space,-space-before-tab
