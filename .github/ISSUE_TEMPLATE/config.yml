@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Feedback and student experiences
+    url: https://github.com/KaidoQQ/CareerOS/discussions/new?category=general
+    about: Tell us about a real session with the app or demo.
+  - name: Feature ideas
+    url: https://github.com/KaidoQQ/CareerOS/discussions/new?category=ideas
+    about: Describe a workflow you would like to improve.
+  - name: Share a story
+    url: https://github.com/KaidoQQ/CareerOS/discussions/new?category=show-and-tell
+    about: Share an outcome or lesson from your search.

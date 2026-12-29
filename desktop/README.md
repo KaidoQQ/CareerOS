@@ -229,10 +229,15 @@ profile crossover, unexpected network submissions or a package mismatch.
 
 ## Verify the installer on a disposable Windows x64 VM
 
-Use a fresh snapshot with WebView2 and an ordinary local user. Keep the VM
-offline during this check. Do not use a personal profile. Copy the verified
-installer as `setup.exe` and `standard-user.ps1` into an otherwise empty
-directory. Open Windows PowerShell there and run the following command.
+Use a fresh Windows 10 or 11 x64 snapshot with WebView2 and an ordinary
+local user. Do not use a personal profile. Before disconnecting the VM,
+install the Microsoft Visual C++ x64 prerequisite if prompted by setup.
+Keep the VM offline during the application check. To prepare a test kit on
+the host, download the unsigned Windows test artifact and run
+`./desktop/prepare-vm.ps1 -Artifact <folder> -Destination <new-folder>`
+from the matching checkout. Compare the printed SHA-256 with the workflow
+manifest. Transfer the resulting folder to the guest. Open Windows PowerShell
+there and run the following command.
 
 ```powershell
 powershell.exe -NoProfile -File .\standard-user.ps1 -CleanVM

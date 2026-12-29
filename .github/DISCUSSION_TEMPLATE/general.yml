@@ -1,0 +1,32 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Share your own experience, positive or negative. This is public.
+        Leave out names, contact details, CVs, messages, credentials and private links.
+        Posting here does not give permission to quote you on the website.
+  - type: dropdown
+    id: experience
+    attributes:
+      label: What did you try?
+      options:
+        - Windows app
+        - Online demo
+        - Running from source
+        - Other
+  - type: textarea
+    id: experience_details
+    attributes:
+      label: How did it go?
+      description: What were you trying to do? Which part helped or got in your way?
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: What would you change first?
+  - type: checkboxes
+    id: context
+    attributes:
+      label: Optional context
+      options:
+        - label: I tried CareerOS as a student or first-time job seeker.
+        - label: I was invited to test it by someone on the project.

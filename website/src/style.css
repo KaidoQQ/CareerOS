@@ -74,6 +74,19 @@ li::marker{color:var(--orange)}
 #privacy{display:grid;grid-template-columns:repeat(3,1fr);gap:40px}
 #privacy h2{font-size:27px;margin-top:12px}
 #faq h2{margin-bottom:26px}
+#feedback{border-top:1px solid var(--line);display:grid;grid-template-columns:1.1fr 1fr;gap:8vw;padding:clamp(44px,6vw,88px) 0}
+#feedback h2{margin:12px 0 18px;max-width:14ch;font-size:clamp(36px,4.6vw,68px);text-wrap:balance}
+#feedback p{max-width:46ch;line-height:1.6}
+#feedback .button{margin-top:24px}
+.feedback-links{align-self:center}
+.feedback-links a{border-bottom:1px solid var(--line);padding:17px 0;display:flex;justify-content:space-between;font-size:clamp(18px,1.7vw,24px)}
+.feedback-links span{color:var(--orange)}
+.feedback-links p{margin-top:20px;font-size:14px}
+@media(prefers-reduced-motion:no-preference){
+ .feedback-links span{transition:transform .24s}
+ .feedback-links a:is(:hover,:focus-visible) span{transform:translate(3px,-3px)}
+}
+@media(max-width:740px){#feedback{grid-template-columns:1fr;gap:24px}}
 details{border-bottom:1px solid var(--line);padding:16px 0;overflow-wrap:anywhere}
 summary::marker{color:var(--orange)}
 #privacy-notice{border-top:1px solid var(--line);border-bottom:0}

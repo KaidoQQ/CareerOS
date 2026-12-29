@@ -6,6 +6,23 @@ CareerOS is a local-first job search and application tracker for Windows. Collec
 
 [Windows desktop](#windows-desktop) · [Run from source](#windows-setup) · [First search](#first-search) · [AI providers](#configure-ai-providers) · [MCP tools](#mcp-tool-reference) · [Development](#development)
 
+## Windows requirements
+
+Use Windows 10 or 11 (x64), [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)
+and [Microsoft Visual C++ v14 Redistributable for x64](https://aka.ms/vc14/vc_redist.x64.exe)
+version 14.38.33126 or later. If setup reports a missing or outdated runtime,
+install or repair the Microsoft x64 package, restart Windows if prompted, then
+run CareerOS setup again. The installer checks both DLLs before changing your workspace.
+The desktop package includes Python and Node. Browser automation and PDF export
+also require Edge, Chrome or a compatible Chromium browser.
+
+## Community
+
+[Share feedback](https://github.com/KaidoQQ/CareerOS/discussions/new?category=general),
+[suggest a feature](https://github.com/KaidoQQ/CareerOS/discussions/new?category=ideas)
+or [report a bug](https://github.com/KaidoQQ/CareerOS/issues/new/choose).
+Posts are public. Use fictional examples and omit CVs, private messages, contact information and credentials.
+
 ## Choose a workflow
 
 | Goal | Where to start |
