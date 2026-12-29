@@ -46,6 +46,7 @@ function snapshot({ owner, tab, filters, discovery, selected, edit }) {
 }
 
 export function Recovery(props) {
+  const desktop = document.documentElement.dataset.desktop === "true";
   const dialog = useRef(null);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -96,7 +97,9 @@ export function Recovery(props) {
       >
         <h2>{tr("Нет соединения с CareerOS")}</h2>
         <p>
-          {tr("Оставьте вкладку открытой. Запустите start_job_studio.bat. В новой вкладке откройте «Система → Восстановить вкладку» и скопируйте код.")}
+          {desktop
+            ? tr("Скопируйте несохранённый текст из старого окна. Полностью закройте CareerOS и откройте приложение снова.")
+            : tr("Оставьте вкладку открытой. Запустите start_job_studio.bat. В новой вкладке откройте «Система → Восстановить вкладку» и скопируйте код.")}
         </p>
         <p>
           {tr("Запросы остановлены. Результат прерванной отправки неизвестен. Проверьте историю перед повтором.")}
