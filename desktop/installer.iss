@@ -2,14 +2,19 @@
 #ifndef BuildVersion
   #define BuildVersion "0.1.0"
 #endif
+#ifdef ClosedBeta
+  #define DisplayVersion BuildVersion + "-beta.1"
+#else
+  #define DisplayVersion BuildVersion
+#endif
 [Setup]
 AppId=CareerOS.Desktop
 AppName={#Product}
-AppVersion={#BuildVersion}
+AppVersion={#DisplayVersion}
 VersionInfoVersion={#BuildVersion}.0
-VersionInfoTextVersion={#BuildVersion}
+VersionInfoTextVersion={#DisplayVersion}
 VersionInfoProductVersion={#BuildVersion}.0
-VersionInfoProductTextVersion={#BuildVersion}
+VersionInfoProductTextVersion={#DisplayVersion}
 AppPublisher=CareerOS
 AppPublisherURL=https://github.com/KaidoQQ/CareerOS
 DefaultDirName={localappdata}\Programs\CareerOS
