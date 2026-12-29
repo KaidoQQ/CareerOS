@@ -6,6 +6,16 @@
     "license": "MIT with bundled notices",
     "no_commercial_dual_license": true
   },
+  "Node.js:node.exe@24.24.0": {
+    "basis": "open-source",
+    "evidence": "https://nodejs.org/dist/v24.24.0/SHASUMS256.txt",
+    "fingerprint": "18ef1c1c23173d04aab93de1da60bfa00fb6dbdd18f810433eb4e5eb994b1a03",
+    "license": "MIT with bundled notices",
+    "no_commercial_dual_license": true,
+    "verified_variants": {
+      "windows-crlf-license": "2482d6b808553071e52134c924d7cb06e4c7182ab7cce29aa451271a873c2e95"
+    }
+  },
   "Node.js:playwright/driver/node.exe@26.15.1": {
     "basis": "open-source",
     "evidence": "https://nodejs.org/dist/v26.15.1/SHASUMS256.txt",
@@ -331,7 +341,10 @@
     "license": "BSD-3-Clause",
     "modules_sha256": "8baaab8fc6423c757f54881dce7598b6b073aca9a5bf0aefce59e6b9a57d5208",
     "no_commercial_dual_license": true,
-    "sha256": "4cff43c6fde29acf0466adca952a9be5832e08fc4486d2e2bc500578b15c4854"
+    "sha256": "4cff43c6fde29acf0466adca952a9be5832e08fc4486d2e2bc500578b15c4854",
+    "verified_variants": {
+      "windows-pip-metadata": "14e2687d3ab6c6438809aa009dff0277e3099b81e4f4045e3822d3963707e42b"
+    }
   },
   "pypi:exceptiongroup@1.3.2": {
     "archive": "https://files.pythonhosted.org/packages/a0/7d/0fb19ccdf794c448141461180d5992c50402f69f8515a801bfac7ad65f45/exceptiongroup-1.3.2-py3-none-any.whl",

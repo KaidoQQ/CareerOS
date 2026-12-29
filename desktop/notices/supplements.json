@@ -1,10 +1,12 @@
 {
   "Codicons@0f1d5219934e96e83b8db162d60b4d8c09b5de1e7d38031cbafe4a3c0f2889c9": {
     "documents": {
-      "codicons.txt": "af5e030844efddbc7ab00dcfea8b019703753d4d9f5172d727c533a492aec665"
+      "codicons.txt": "af5e030844efddbc7ab00dcfea8b019703753d4d9f5172d727c533a492aec665",
+      "playwright-vscode.txt": "20535828272932407c2f5172aeb714ac7b374a34e5ecb1825af509f2902cde54"
     },
     "fingerprint": "eb43530e8055b405109ab2f145bd759081159384faa43fb0366958b029938c41",
-    "origin": "Microsoft Codicons, unchanged font, CC BY 4.0 https://github.com/microsoft/playwright/blob/v1.66.1/packages/web/src/third_party/vscode/codicon.ttf https://github.com/microsoft/vscode-codicons/blob/main/LICENSE"
+    "origin": "Microsoft Codicons, unchanged font, CC BY 4.0 https://github.com/microsoft/playwright/blob/v1.66.1/packages/web/src/third_party/vscode/codicon.ttf https://github.com/microsoft/vscode-codicons/blob/main/LICENSE",
+    "provenance": "Playwright 1.66.1, packages/web/src/third_party/vscode/codicon.ttf. Unmodified Microsoft font. VS Code directory license and Codicons attribution included."
   },
   "Node.js:node.exe@24.15.0": {
     "documents": {
@@ -12,6 +14,16 @@
     },
     "fingerprint": "2260eb48b8763d4e85ba6a95d3b5d5d3ffffea98537a65e1af5e9c8e1276c83a",
     "origin": "https://raw.githubusercontent.com/nodejs/node/v24.15.0/LICENSE https://nodejs.org/dist/v24.15.0/SHASUMS256.txt"
+  },
+  "Node.js:node.exe@24.24.0": {
+    "documents": {
+      "node24.24.0.txt": "0d3371e921ea91519c5fb046f169eb2fb3ac3a9cee53d06a7e87604425dc491b"
+    },
+    "fingerprint": "cd4c8f8500dea349214e0f351ddf979fd22a52872187b2fd8dd25039aed54298",
+    "origin": "https://raw.githubusercontent.com/nodejs/node/v24.24.0/LICENSE https://nodejs.org/dist/v24.24.0/SHASUMS256.txt",
+    "verified_variants": {
+      "windows-crlf-license": "4da9b7195ad6ef6f8172790724b1fd1e5d38e6a6d02704ab1c579b1637bf34e3"
+    }
   },
   "Node.js:playwright/driver/node.exe@26.15.1": {
     "documents": {
@@ -32,15 +44,25 @@
       "sqlite.txt": "575a44925996e99fbddcf3e01c43e111ac0b91e9bfb7e4d2e3706c30be3e0115"
     },
     "fingerprint": "6fdf9beb2bed2e7fc0142d1ca0971cc88fcda5468ce30ca28b7afae8c98c5e77",
-    "origin": "https://www.python.org/ftp/python/3.11.9/python-3.11.9-embed-amd64.zip https://raw.githubusercontent.com/python/cpython/v3.11.9/PCbuild/get_externals.bat https://sqlite.org/copyright.html"
+    "origin": "https://www.python.org/ftp/python/3.11.9/python-3.11.9-embed-amd64.zip https://raw.githubusercontent.com/python/cpython/v3.11.9/PCbuild/get_externals.bat https://sqlite.org/copyright.html",
+    "provenance": "SQLite 3.45.1, identical to sqlite3.dll from CPython 3.11.9 Windows x64 embedded distribution. Archive SHA256 009d6bf7e3b2ddca3d784fa09f90fe54336d5b60f0e0f305c37f400bf83cfd3b"
   },
   "Selenium Manager@unknown": {
     "documents": {
       "apache.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "selenium-sources.txt": "ba164897c17a34226f80e22a908b76bcb50488303d8acd0b523a9d98f5814d0d",
       "selenium.txt": "0967977ac7278caa64ddd9369e831f4edc7baaca60b35efdfa9edb1e328455d2"
     },
     "fingerprint": "1e6d4ec9abd035c28ba0a35d9ecec7838f3f0d7dbe249841bb6cca13071d4b07",
-    "origin": "https://pypi.org/pypi/selenium/4.49.0/json See selenium-manager.cdx.json and selenium-manager-THIRD-PARTY-NOTICES.txt in the runtime."
+    "origin": "https://pypi.org/pypi/selenium/4.49.0/json See selenium-manager.cdx.json and selenium-manager-THIRD-PARTY-NOTICES.txt in the runtime.",
+    "provenance": "Selenium Manager 0.4.49-nightly per upstream SBOM (310 components). Selenium 4.49.0 wheel SHA256 0d1de9ec6977aa2d5f766d923d5076fdffa91681a8d4ffc9e3381a36839a20f2",
+    "related": {
+      "runtime/_internal/selenium/webdriver/common/linux-arm64/selenium-manager": "272680d28bdf99c8156dabced17a78b1f8f4830e74e97a59028ed8eb16b5f1e7",
+      "runtime/_internal/selenium/webdriver/common/linux-x86_64/selenium-manager": "a46114d1e60aef9d53551469e835f20d691ce1ac598c070efaf2aacd749a526e",
+      "runtime/_internal/selenium/webdriver/common/macos/selenium-manager": "0ccf2faa4a86d7ec625b54a90e5cea2bb44aba67bd13a769cc33444c1243d1dc",
+      "runtime/_internal/selenium/webdriver/common/selenium-manager-THIRD-PARTY-NOTICES.txt": "91fc4421bdbe9e10ffe5b5d7447bc81b672d62aacbb1c4590d62c851146d22c7",
+      "runtime/_internal/selenium/webdriver/common/selenium-manager.cdx.json": "05d4fb1456364b16ea3739e117fe28115d161a5139f55b7cc21e151f4aba7eb8"
+    }
   },
   "cargo:alloc-stdlib@0.3.0": {
     "documents": {
@@ -134,7 +156,10 @@
       "openssl411.txt": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a"
     },
     "fingerprint": "6b06db2bda59a0337ba1b42643365fc06ca127474644c4e91be45117ddb20459",
-    "origin": "https://pypi.org/pypi/cryptography/51.0.1/json https://github.com/openssl/openssl/blob/openssl-4.1.1/LICENSE.txt"
+    "origin": "https://pypi.org/pypi/cryptography/51.0.1/json https://github.com/openssl/openssl/blob/openssl-4.1.1/LICENSE.txt",
+    "verified_variants": {
+      "windows-pip-metadata": "7bdca77021109d862b180a48d76a44b522d2ad5283953fcde8e3b10502350006"
+    }
   },
   "pypi:pynose@1.5.6": {
     "documents": {
@@ -155,13 +180,15 @@
       "tcl.txt": "41613eabfc08921a7da9c4bfd7f3ce5d5406f55214b253d89f392ed86eebeb8f"
     },
     "fingerprint": "534a438e02972bae6232fd029f4ee0999a8294767a88b0214a72530abc2ca831",
-    "origin": "https://codeload.github.com/python/cpython-bin-deps/zip/refs/tags/tcltk-8.6.12.1"
+    "origin": "https://codeload.github.com/python/cpython-bin-deps/zip/refs/tags/tcltk-8.6.12.1",
+    "provenance": "tcl 8.6.12, CPython amd64 binary dependencies tcltk-8.6.12.1. Upstream archive SHA256 ddf39230b49b5751a2e899cf30623f2d618ac5b9cb863578f827132a53d3c001"
   },
   "tk@8.6": {
     "documents": {
       "tk.txt": "0d1e4405f6273f091732764ed89b57066be63ce64869be6c71ea337dc4f2f9b5"
     },
     "fingerprint": "0f7c958c4d459f8e8f3ea5a7731fcae5297ea834cbe7677557b90812eac3159d",
-    "origin": "https://codeload.github.com/python/cpython-bin-deps/zip/refs/tags/tcltk-8.6.12.1"
+    "origin": "https://codeload.github.com/python/cpython-bin-deps/zip/refs/tags/tcltk-8.6.12.1",
+    "provenance": "tk 8.6.12, CPython amd64 binary dependencies tcltk-8.6.12.1. Upstream archive SHA256 ddf39230b49b5751a2e899cf30623f2d618ac5b9cb863578f827132a53d3c001"
   }
 }

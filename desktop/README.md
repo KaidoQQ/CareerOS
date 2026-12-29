@@ -47,6 +47,20 @@ Windows origin labels describe where the packager found a file, without
 recording build-machine paths. They do not establish redistribution rights.
 Files copied from unrelated Windows app packages cannot be approved.
 
+Use Node.js 24.24.0 for parity with Windows CI. To supply an isolated copy
+for packaging, pass its absolute path to the build script via `-NodeBinary`.
+Download the Windows-build-inventory artifact from the installer workflow.
+Run `python -m desktop.compare_inventory desktop/out/compliance/components.json path/to/ci/components.json`.
+Compare the same commit, Python version and build target. MSVC and GNU Rust
+builds may include different build dependencies. Each reviewed variant
+pins an entire fingerprint, including installer metadata and notice bytes.
+
+The Windows installer uses Inno Setup by Jordan Russell and Martijn Laan.
+Keep upstream copyright notices and website addresses intact. See the
+[Inno Setup license](https://jrsoftware.org/files/is/license.txt).
+Verified provenance does not imply SignPath eligibility. Unresolved policy
+questions still block strict verification.
+
 Windows 10/11 supplies the Universal CRT and API sets. Install or repair the
 [Microsoft Visual C++ v14 x64 runtime](https://aka.ms/vc14/vc_redist.x64.exe)
 before setup if either system VCRuntime DLL is missing or older than
@@ -90,8 +104,7 @@ or individual libraries. A manual branch rehearsal never signs or publishes.
 Build on Windows x64 with WebView2, Rust MSVC and the C++ build tools, Node 24, and an isolated Python 3.11 environment. From the repository root run
 
 ```powershell
-python -m pip install -r requirements.txt
-python -m pip install pyinstaller==6.22.3 psutil
+python -m pip install -c desktop/constraints-win.txt -r requirements.txt pyinstaller==6.22.3 psutil
 npm ci --prefix frontend
 ./desktop/build_full.ps1
 python -m tests.desktop_runtime desktop/out/runtime/runtime.exe

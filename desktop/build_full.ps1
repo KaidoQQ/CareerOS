@@ -1,11 +1,12 @@
-param([string]$Python="python", [switch]$BackendOnly)
+param([string]$Python="python", [switch]$BackendOnly, [string]$NodeBinary)
 $ErrorActionPreference="Stop"
 Push-Location "$PSScriptRoot/.."
 try {
     New-Item -ItemType Directory -Force desktop/target | Out-Null
     npm run build --prefix frontend -- --metafile=../desktop/target/frontend-inputs.json
     if ($LASTEXITCODE) {throw "Frontend build failed"}
-    $node=(Get-Command node.exe).Source
+    $node=if ($NodeBinary) { (Get-Item -LiteralPath $NodeBinary -ErrorAction Stop).FullName } else { (Get-Command node.exe).Source }
+    if ((Split-Path -Leaf $node) -ne 'node.exe') {throw 'Expected node.exe'}
     $manifest=@{}
     foreach ($path in @("job_studio/static/index.html","job_studio/static/studio.js","job_studio/static/studio.css",
         "job_studio/static/launch.js","job_studio/static/recovery.js","job_studio/mcp_server.py",

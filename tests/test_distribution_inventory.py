@@ -9,6 +9,58 @@ from desktop import inventory as inv
 
 
 class DistributionTests(unittest.TestCase):
+    def test_inno_zero_resource_requires_versioned_banner(self):
+        with patch.object(inv, "pe_version", return_value="0.0.0.0"), patch.object(inv.subprocess, "run") as run:
+            run.return_value.stdout = b"Compiler engine version: Inno Setup 6.7.1"
+            run.return_value.stderr = b""
+            self.assertEqual(inv.compiler_version(self.notice), "6.7.1")
+            self.assertEqual(run.call_args.args[0][-1], "-")
+            self.assertIn(b"Output=no", run.call_args.kwargs["input"])
+            run.return_value.stdout = b"Unrelated program 6.7.1"
+            self.assertEqual(inv.compiler_version(self.notice), "unknown")
+
+    def test_variants_reject_a_third_payload(self):
+        primary = inv.fingerprint(self.report, self.key)
+        self.report["files"]["runtime/example.dll"] = "b" * 64
+        entry = dict(fingerprint=primary, verified_variants={"ci": inv.fingerprint(self.report, self.key)})
+        self.assertTrue(inv.pinned(self.report, self.key, entry))
+        self.report["files"]["runtime/example.dll"] = "c" * 64
+        self.assertFalse(inv.pinned(self.report, self.key, entry))
+
+    def test_inventory_comparison_groups_files_without_paths(self):
+        from copy import deepcopy
+        from desktop.compare_inventory import compare
+        self.report["review_keys"] = {}
+        ci = deepcopy(self.report)
+        ci["files"]["runtime/example.dll"] = "b" * 64
+        ci["files"]["another.dll"] = "c" * 64
+        ci["attribution"]["another.dll"] = self.key
+        ci["review_keys"][self.key] = "d" * 64
+        diff = compare(self.report, ci)
+        self.assertEqual(diff["changed_files_by_owner"], {self.key: 1})
+        self.assertEqual(diff["only_ci_files_by_owner"], {self.key: 1})
+        self.assertEqual(diff["pending"]["ci_only"], [self.key])
+        self.assertNotIn("another.dll", json.dumps(diff))
+
+    def test_changed_sidecar_reopens_identity_review(self):
+        from copy import deepcopy
+        doc = self.root / "source.txt"
+        doc.write_bytes(b"fixture")
+        key = self.key
+        report = self.report
+        report["files"]["sbom"] = "b" * 64
+        entry = dict(origin="https://example.org", documents={doc.name: inv.digest(doc)},
+                     related={"sbom": "b" * 64}, provenance="Example 1.0",
+                     fingerprint=inv.fingerprint(report, key))
+        (self.root / "supplements.json").write_text(json.dumps({key: entry}))
+        changed = deepcopy(report)
+        changed["files"]["sbom"] = "c" * 64
+        self.assertEqual(inv.supplement(changed, b"", self.root), b"")
+        self.assertIn(b"Example 1.0", inv.supplement(report, b"", self.root))
+        self.assertIn("signpath-eligibility", report["components"][key]["review"])
+        with self.assertRaisesRegex(ValueError, "Unresolved"):
+            inv.audit(report, strict=True)
+
     def test_windows_dependencies_are_filtered_before_collect(self):
         from desktop.windows_runtime import prepare_spec
         from types import SimpleNamespace

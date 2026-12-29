@@ -40,7 +40,7 @@ jobs:
           cache: pip
       - uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: '24.24.0'
       - uses: actions/cache@v4
         with:
           path: desktop/target/release
@@ -50,10 +50,16 @@ jobs:
           if (!(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
             choco install innosetup -y --no-progress
           }
-      - run: python -m pip install -r requirements.txt pyinstaller==6.22.3 psutil
+      - run: python -m pip install -c desktop/constraints-win.txt -r requirements.txt pyinstaller==6.22.3 psutil
       - run: npm ci --prefix frontend
       - run: ./desktop/build_full.ps1
       - run: python -m desktop.inventory verify
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows-build-inventory
+          path: desktop/out/compliance/components.json
+          if-no-files-found: error
+          retention-days: 7
       - uses: actions/download-artifact@v4
         with:
           name: synthetic-transfer
