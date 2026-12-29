@@ -6,6 +6,10 @@
 AppId=CareerOS.Desktop
 AppName={#Product}
 AppVersion={#BuildVersion}
+VersionInfoVersion={#BuildVersion}.0
+VersionInfoTextVersion={#BuildVersion}
+VersionInfoProductVersion={#BuildVersion}.0
+VersionInfoProductTextVersion={#BuildVersion}
 AppPublisher=CareerOS
 AppPublisherURL=https://github.com/KaidoQQ/CareerOS
 DefaultDirName={localappdata}\Programs\CareerOS

@@ -21,3 +21,5 @@ The workflow creates a draft on GitHub Releases. Before publication the owner mu
 ## What if a signature is suspect?
 
 Stop installation and record the release URL, version and file digest. Open a GitHub issue with those public details only. The owner must pause signing, investigate workflow logs and artifact provenance, withdraw affected downloads, contact the signing provider for revocation where necessary and publish remediation instructions before resuming releases.
+
+See [Windows installer signing](desktop/SIGNPATH.md) for provider configuration, approval and certificate rotation.

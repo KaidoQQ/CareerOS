@@ -13,6 +13,8 @@
     sessionStorage.setItem("studioToken", session);
     location.replace("/");
   } catch {
-    document.body.textContent = "Launch expired. Run start_job_studio.bat again.";
+    document.body.textContent = navigator.language.startsWith("ru")
+      ? "Не удалось открыть сессию. Полностью закройте CareerOS и запустите снова."
+      : "Could not open the session. Quit CareerOS completely and start it again.";
   }
 })();

@@ -10,7 +10,11 @@ if (launch) {
 const headers = () => ({ "X-Studio-Token": sessionStorage.getItem("studioToken") || "" });
 export const PAGE_SIZE = 20;
 const POLL = 3000;
-const READ_TIMEOUT = 8000;
+// A cold desktop may take longer than the normal UI deadline. Keep the
+// original GET in flight: never probe a replacement listener or replay a POST.
+const desktop = !managed && document.documentElement.dataset.desktop === "true";
+const SLOW_READ = 8000;
+const READ_TIMEOUT = desktop ? 120000 : SLOW_READ;
 
 async function decode(response) {
   const data = await response.json();
@@ -77,6 +81,13 @@ function useRead(path, version, { poll = false, focus = false } = {}) {
       clearTimeout(retry);
       pending = new AbortController();
       const controller = pending;
+      const slow = desktop && setTimeout(() => {
+        if (!active || controller.signal.aborted || disconnected) return;
+        setSnapshot(previous => ({
+          ...(previous?.path === path ? previous : {}), path,
+          error: tr("Ожидаем ответ CareerOS…"),
+        }));
+      }, SLOW_READ);
       const timeout = setTimeout(() => {
         if (active && !controller.signal.aborted) { freeze(); controller.abort(); }
       }, READ_TIMEOUT);
@@ -98,6 +109,7 @@ function useRead(path, version, { poll = false, focus = false } = {}) {
           }));
         }
       } finally {
+        if (slow) clearTimeout(slow);
         clearTimeout(timeout);
         pending = null;
         if (!disconnected && active && !document.hidden) {

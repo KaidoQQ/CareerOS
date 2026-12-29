@@ -151,9 +151,47 @@ def second_profile(browser):
         ctx.close()
 
 
+def slow_desktop(browser):
+    """An eight-second read is not a lost connection. No duplicate request."""
+    with tempfile.TemporaryDirectory() as folder, patch.object(core, "DATA", Path(folder)), patch.dict(os.environ, JOB_STUDIO_DATA=folder):
+        core.put(dict(title="Delayed Engineer", company="Fixture", location="Remote",
+                      url="https://example.invalid/slow", source="Fixture", description="Test"))
+        with instance(folder) as (url, token):
+            context = browser.new_context()
+            def desktop(route):
+                response = route.fetch()
+                html = response.text().replace("<html ", "<html data-desktop=true ", 1)
+                route.fulfill(response=response, body=html)
+            context.route(url + "/", desktop)
+            context.add_init_script("""
+                const send = window.fetch;
+                window.calls = 0;
+                window.fetch = async (path, opts) => {
+                    if (String(path).includes('/api/ui/vacancies?')) {
+                        window.calls++;
+                        await new Promise(resolve => setTimeout(resolve, 9200));
+                    }
+                    return send(path, opts);
+                };
+            """)
+            page = context.new_page()
+            page.goto(launch_url(url, token))
+            page.wait_for_function("window.calls === 1")
+            expect(page.get_by_text("Delayed Engineer", exact=True).first).to_be_visible(timeout=20000)
+            assert page.evaluate("window.calls") == 1
+            expect(page.locator("dialog.recovery")).not_to_be_visible()
+            expired = context.new_page()
+            expired.goto(url + "/launch#invalid")
+            expect(expired.locator("body")).to_contain_text("CareerOS")
+            expired.wait_for_function("!document.body.innerText.includes('Opening')")
+            assert ".bat" not in expired.locator("body").inner_text()
+            context.close()
+
+
 if __name__ == "__main__":
     with sync_playwright() as pw:
         browser = launch_browser(pw)
+        slow_desktop(browser)
         scenario(browser, False)
         scenario(browser, True)
         scenario(browser, True, lost_send=True)

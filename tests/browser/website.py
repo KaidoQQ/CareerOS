@@ -53,6 +53,19 @@ def run():
         expect(page.locator("a[href$='.exe']")).to_have_count(0)
         page.keyboard.press("Tab")
         expect(page.locator(".skip")).to_be_focused()
+        requirement = page.locator('#download a[href="#requirements"]')
+        requirement.focus()
+        page.keyboard.press("Enter")
+        expect(page.locator("#requirements p").first).to_be_visible()
+        expect(page.locator("#requirements")).to_contain_text("14.38.33126")
+        feedback = page.locator("#feedback")
+        expect(feedback.get_by_role("link")).to_have_count(4)
+        expect(feedback).to_contain_text("Posts are public")
+        for link in feedback.get_by_role("link").all():
+            assert link.get_attribute("href").startswith(build.BASE + "/")
+        feedback.get_by_role("link", name="Share feedback").focus()
+        page.keyboard.press("Tab")
+        expect(feedback.get_by_role("link", name="Read feedback")).to_be_focused()
         notice = page.locator("#privacy-notice summary")
         notice.focus()
         page.keyboard.press("Enter")
@@ -76,7 +89,10 @@ def run():
             elif target.startswith("demo.html"):
                 expect(link).to_have_attribute("target", "_blank")
             else:
-                assert target.startswith(build.BASE)
+                assert target.startswith(build.BASE + "/") or target == build.BASE or target in {
+                    "https://developer.microsoft.com/microsoft-edge/webview2/",
+                    "https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist",
+                }
         page.emulate_media(reduced_motion="no-preference")
         page.evaluate("window.scrollTo({top:300,behavior:'instant'})")
         expect(page.locator("#scene")).to_have_attribute("style", re.compile(r"--p:\s*0\.[3-9]"))

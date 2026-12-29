@@ -1,4 +1,10 @@
 const $ = selector => document.querySelector(selector);
+function openRequirements() {
+  if (location.hash === "#requirements") $("#requirements").open = true;
+}
+openRequirements();
+window.addEventListener("hashchange", openRequirements);
+$('a[href="#requirements"]').addEventListener("click", () => { $("#requirements").open = true; });
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const scene = $("#scene"), dial = $("#dial");
 let frame, draw;
@@ -41,5 +47,5 @@ if ("IntersectionObserver" in window && !reduced.matches) {
       reveal.unobserve(target);
     }
   });
-  document.querySelectorAll("#workflow, #download, #privacy > div, #faq").forEach(el => reveal.observe(el));
+  document.querySelectorAll("#workflow, #download, #privacy > div, #faq, #feedback").forEach(el => reveal.observe(el));
 }

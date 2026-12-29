@@ -161,7 +161,9 @@ fn external(url: &Url) -> bool {
 
 #[cfg(feature = "desktop")]
 fn localized(ru: &'static str, en: &'static str) -> &'static str {
-    let Some(base) = std::env::var_os("LOCALAPPDATA") else { return ru };
+    let Some(base) = std::env::var_os("LOCALAPPDATA") else {
+        return ru;
+    };
     let path = std::path::PathBuf::from(base).join("CareerOS/workspace/language.json");
     match std::fs::read_to_string(path) {
         Ok(value) if value.trim() == "\"en\"" => en,
@@ -180,14 +182,20 @@ fn tray(app: &tauri::App) -> tauri::Result<()> {
     tauri::tray::TrayIconBuilder::with_id("status")
         .icon(app.default_window_icon().expect("application icon").clone())
         .menu(&menu)
-        .tooltip(localized("CareerOS · окно открыто", "CareerOS · window open"))
+        .tooltip(localized(
+            "CareerOS · окно открыто",
+            "CareerOS · window open",
+        ))
         .on_menu_event(|app, event| {
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.show();
                 let _ = window.unminimize();
                 let _ = window.set_focus();
                 if let Some(icon) = app.tray_by_id("status") {
-                    let _ = icon.set_tooltip(Some(localized("CareerOS · окно открыто", "CareerOS · window open")));
+                    let _ = icon.set_tooltip(Some(localized(
+                        "CareerOS · окно открыто",
+                        "CareerOS · window open",
+                    )));
                 }
                 if event.id().as_ref() == "quit" {
                     let _ = window.close();
@@ -212,7 +220,9 @@ fn close_choice(window: &tauri::Window) -> i32 {
         "No — minimize to the tray and keep running.\n",
         "Cancel — return to the window.\0"
     )).encode_utf16().collect();
-    let title: Vec<u16> = localized("CareerOS · Выход\0", "CareerOS · Quit\0").encode_utf16().collect();
+    let title: Vec<u16> = localized("CareerOS · Выход\0", "CareerOS · Quit\0")
+        .encode_utf16()
+        .collect();
     let Ok(handle) = window.hwnd() else {
         return IDCANCEL;
     };
@@ -227,7 +237,60 @@ fn close_choice(window: &tauri::Window) -> i32 {
     }
 }
 
+// The plugin derives its mutex AND its activation window from the identifier.
+// A shared interactive session (Run as) can contain different Windows accounts.
+#[cfg(feature = "desktop")]
+fn account_suffix() -> io::Result<String> {
+    use windows_sys::Win32::{
+        Security::{GetLengthSid, GetTokenInformation, TokenUser, TOKEN_QUERY, TOKEN_USER},
+        System::Threading::{GetCurrentProcess, OpenProcessToken},
+    };
+    // SAFETY: the token is owned until this scope ends. TOKEN_USER and its SID
+    // are read only after success, while the aligned backing buffer is alive.
+    unsafe {
+        let mut handle = std::ptr::null_mut();
+        if OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut handle) == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        let token = OwnedHandle::from_raw_handle(handle);
+        let mut storage = [0usize; 32];
+        let mut size = 0;
+        if GetTokenInformation(
+            token.as_raw_handle(),
+            TokenUser,
+            storage.as_mut_ptr().cast(),
+            std::mem::size_of_val(&storage) as u32,
+            &mut size,
+        ) == 0
+        {
+            return Err(io::Error::last_os_error());
+        }
+        let sid = (*storage.as_ptr().cast::<TOKEN_USER>()).User.Sid;
+        let bytes = std::slice::from_raw_parts(sid.cast::<u8>(), GetLengthSid(sid) as usize);
+        Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
+    }
+}
+
+fn allowed_navigation(origin: Option<&tauri::Url>, url: &Url) -> bool {
+    match origin {
+        None => url.as_str() == "about:blank",
+        Some(base) => url.origin() == base.origin() && matches!(url.path(), "/" | "/launch"),
+    }
+}
+
 fn main() {
+    let context = tauri::generate_context!();
+    let storage_id = context.config().identifier.clone();
+    #[cfg(feature = "desktop")]
+    let context = {
+        let mut context = context;
+        let suffix = account_suffix().expect("Cannot identify Windows account");
+        context
+            .config_mut()
+            .identifier
+            .push_str(&format!(".u{suffix}"));
+        context
+    };
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             if let Some(window) = app.get_webview_window("main") {
@@ -236,35 +299,51 @@ fn main() {
                 let _ = window.set_focus();
                 #[cfg(feature = "desktop")]
                 if let Some(icon) = app.tray_by_id("status") {
-                    let _ = icon.set_tooltip(Some(localized("CareerOS · окно открыто", "CareerOS · window open")));
+                    let _ = icon.set_tooltip(Some(localized(
+                        "CareerOS · окно открыто",
+                        "CareerOS · window open",
+                    )));
                 }
             }
         }))
-        .setup(|app| {
+        .setup(move |app| {
+            // Bootstrap WebView2 before the backend issues its 60-second ticket.
+            // No app data or credentials are loaded in the blank document.
+            let origin = std::sync::Arc::new(std::sync::OnceLock::<Url>::new());
+            let policy = origin.clone();
+            let window = WebviewWindowBuilder::new(
+                app,
+                "main",
+                WebviewUrl::External(Url::parse("about:blank")?),
+            )
+            // Preserve the existing per-user WebView profile across upgrades.
+            .data_directory(app.path().local_data_dir()?.join(storage_id))
+            .visible(false)
+            .title(if DESKTOP {
+                "CareerOS"
+            } else {
+                "CareerOS Preview · Demo"
+            })
+            .inner_size(1280.0, 840.0)
+            .min_inner_size(if DESKTOP { 480.0 } else { 800.0 }, 540.0)
+            .zoom_hotkeys_enabled(DESKTOP)
+            .on_navigation(move |url| allowed_navigation(policy.get(), url))
+            .on_new_window(|url, _| {
+                if external(&url) {
+                    let _ = open::that_detached(url.as_str());
+                }
+                NewWindowResponse::Deny
+            })
+            .build()?;
             let (backend, launch) = Backend::start()?;
+            origin
+                .set(launch.join("/")?)
+                .expect("Origin already pinned");
+            app.manage(std::sync::Mutex::new(Some(backend)));
             #[cfg(feature = "desktop")]
             tray(app)?;
-            let origin = launch.origin();
-            app.manage(std::sync::Mutex::new(Some(backend)));
-            WebviewWindowBuilder::new(app, "main", WebviewUrl::External(launch))
-                .title(if DESKTOP {
-                    "CareerOS"
-                } else {
-                    "CareerOS Preview · Demo"
-                })
-                .inner_size(1280.0, 840.0)
-                .min_inner_size(if DESKTOP { 480.0 } else { 800.0 }, 540.0)
-                .zoom_hotkeys_enabled(DESKTOP)
-                .on_navigation(move |url| {
-                    url.origin() == origin && matches!(url.path(), "/" | "/launch")
-                })
-                .on_new_window(|url, _| {
-                    if external(&url) {
-                        let _ = open::that_detached(url.as_str());
-                    }
-                    NewWindowResponse::Deny
-                })
-                .build()?;
+            window.navigate(launch)?;
+            window.show()?;
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -277,7 +356,10 @@ fn main() {
                         api.prevent_close();
                         if window.hide().is_ok() {
                             if let Some(icon) = window.app_handle().tray_by_id("status") {
-                                let _ = icon.set_tooltip(Some(localized("CareerOS · работает в фоне", "CareerOS · running in background")));
+                                let _ = icon.set_tooltip(Some(localized(
+                                    "CareerOS · работает в фоне",
+                                    "CareerOS · running in background",
+                                )));
                             }
                         }
                     }
@@ -289,13 +371,42 @@ fn main() {
                 let _ = state.lock().unwrap().take();
             }
         })
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("CareerOS failed to start");
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn bootstrap_navigation_is_one_way() {
+        let base = Url::parse("http://127.0.0.1:53121/").unwrap();
+        let blank = Url::parse("about:blank").unwrap();
+        assert!(allowed_navigation(None, &blank));
+        assert!(!allowed_navigation(None, &base));
+        assert!(!allowed_navigation(Some(&base), &blank));
+        assert!(allowed_navigation(
+            Some(&base),
+            &base.join("launch#ticket").unwrap()
+        ));
+        assert!(!allowed_navigation(
+            Some(&base),
+            &Url::parse("http://127.0.0.1:53122/").unwrap()
+        ));
+        assert!(!allowed_navigation(
+            Some(&base),
+            &base.join("api/state").unwrap()
+        ));
+    }
+
+    #[cfg(feature = "desktop")]
+    #[test]
+    fn stable_account_scope() {
+        let suffix = account_suffix().unwrap();
+        assert!(!suffix.is_empty() && suffix.bytes().all(|b| b.is_ascii_hexdigit()));
+        assert_eq!(suffix, account_suffix().unwrap());
+    }
+
     #[test]
     fn only_child_loopback_launch_is_accepted() {
         for (addr, valid) in [

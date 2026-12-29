@@ -1,0 +1,12 @@
+body:
+  - type: markdown
+    attributes:
+      value: Use a fictional example. Keep personal data and secrets out of public discussions.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do today?
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would make this easier?

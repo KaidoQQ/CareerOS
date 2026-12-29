@@ -20,6 +20,13 @@ foreach ($version in '0.0.9',$TargetVersion) {
     & $compiler /Qp "/DBuildVersion=$version" "$PSScriptRoot\installer.iss"
     if ($LASTEXITCODE) {throw 'ISCC failed'}
     $setup = "$PSScriptRoot\out\CareerOS-$version-windows-x64.exe"
+    $info = (Get-Item -LiteralPath $setup).VersionInfo
+    $numeric = "$($info.FileMajorPart).$($info.FileMinorPart).$($info.FileBuildPart).$($info.FilePrivatePart)"
+    if ($info.FileVersion.Trim() -cne $version -or $numeric -cne "$version.0" -or
+        $info.ProductVersion.Trim() -cne $version -or $info.ProductName.Trim() -cne 'CareerOS') {
+        throw "Unexpected installer version resource for $version"
+    }
+    Write-Host "Installer FileVersion $version ($numeric)"
     if ($version -eq $TargetVersion) {
         Copy-Item "$env:windir\System32\vcruntime140.dll" "$app\runtime\_internal\vcruntime140.dll"
         Copy-Item "$env:windir\System32\ucrtbase.dll" "$app\runtime\_internal\ucrtbase.dll"

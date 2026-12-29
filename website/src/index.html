@@ -66,7 +66,7 @@
     </div>
   </div>
 </section>
-<section id="download"><div><h2>CareerOS for Windows</h2><p>Windows 10 or 11 · x64 · WebView2</p></div><div>@ACTION@<p>@VERSION@</p></div></section>
+<section id="download"><div><h2>CareerOS for Windows</h2><p>Windows 10 or 11 · x64 · WebView2 · <a href="#requirements">Visual C++ v14 x64</a></p></div><div>@ACTION@<p>@VERSION@</p></div></section>
 <section id="privacy">
   <div><small>Storage</small><h2>On your PC</h2><p>Your workspace, drafts and application history live in a local database. This download page uses no analytics or cookies.</p></div>
   <div><small>Connections</small><h2>Your providers</h2><p>Add your own Gemini or Infercom key to generate drafts. Selected job and profile data goes to that provider. Gmail access is optional.</p></div>
@@ -85,11 +85,25 @@
   <details><summary>Can I use CareerOS without an AI key?</summary><p>Yes. Save vacancies, write letters and track applications locally. Connect a provider when you want generated drafts. Live search and external forms still need internet access.</p></details>
   <details><summary>What happens if a form stops responding?</summary><p>Check the application history and your inbox before trying again. A connection failure after you click Apply can leave the outcome unknown. Verify it with the employer before resubmitting.</p></details>
   <details><summary>Can I try the workflow without sharing a CV?</summary><p>Open the live demo to work through a fictional application. It runs in your browser and never contacts an employer.</p></details>
-  <details><summary>What do I need to install?</summary><p>Windows x64 with WebView2. Install Edge, Chrome or a compatible Chromium browser for web forms and PDF export. The desktop bundle includes Python and Node.</p></details>
+  <details id="requirements"><summary>What do I need to install?</summary><p>Use Windows 10 or 11 (x64) with <a href="https://developer.microsoft.com/microsoft-edge/webview2/">WebView2</a> and Microsoft Visual C++ v14 x64 (14.38.33126 or newer). If setup stops, install or repair the <a href="https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist">x64 package from Microsoft</a>. Restart Windows if prompted, then run CareerOS setup again.</p><p>Use Edge, Chrome or a compatible Chromium browser for web forms and PDF export. Python and Node are included.</p></details>
   <details><summary>How do I connect a provider?</summary><p>Open the installation folder in a terminal and run <code>runtime\runtime.exe --credentials</code>. Enter your own keys. Check Diagnostics to confirm setup. Third-party providers may charge for use.</p></details>
   <details><summary>How do I set up MCP?</summary><p>Finish the first launch. In your MCP client, choose stdio and enter the full path to <code>runtime\runtime.exe</code> as the command. Add <code>--mcp</code> as its only argument.</p></details>
   <details><summary>Can I keep my existing data?</summary><p>Close the previous service before importing its workspace. Keep a backup and review the imported records before resuming submissions. Uninstalling keeps your data by default.</p></details>
 </section>
+<section id="feedback" aria-labelledby="feedback-title">
+  <div>
+    <small>Community</small>
+    <h2 id="feedback-title">How did your search go?</h2>
+    <p>Tell us which step saved you time and where you got stuck. Feedback from a first try is welcome, including the demo.</p>
+    <a class="button" href="https://github.com/KaidoQQ/CareerOS/discussions/new?category=general">Share feedback <span aria-hidden="true">↗</span></a>
+  </div>
+  <div class="feedback-links">
+    <a href="https://github.com/KaidoQQ/CareerOS/discussions/categories/general">Read feedback<span aria-hidden="true">↗</span></a>
+    <a href="https://github.com/KaidoQQ/CareerOS/discussions/new?category=ideas">Suggest a feature<span aria-hidden="true">↗</span></a>
+    <a href="https://github.com/KaidoQQ/CareerOS/issues/new/choose">Report a bug<span aria-hidden="true">↗</span></a>
+    <p>Posts are public on GitHub. Leave out your CV, messages, contact details and keys.</p>
+  </div>
+</section>
 </main>
-<footer><span>CareerOS</span><a href="https://github.com/KaidoQQ/CareerOS/blob/main/LICENSE">MIT license</a><a href="https://github.com/KaidoQQ/CareerOS/releases">Release history ↗</a></footer>
+<footer><span>CareerOS</span><a href="#feedback">Feedback</a><a href="https://github.com/KaidoQQ/CareerOS/blob/main/LICENSE">MIT license</a><a href="https://github.com/KaidoQQ/CareerOS/releases">Release history ↗</a></footer>
 </body></html>

@@ -1,0 +1,13 @@
+body:
+  - type: markdown
+    attributes:
+      value: Share a real experience without identifying an employer or applicant. Omit private conversations, documents and links.
+  - type: textarea
+    id: workflow
+    attributes:
+      label: How did you use CareerOS?
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened next?
+      description: Describe your outcome and anything you would do differently.
