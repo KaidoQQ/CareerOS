@@ -2,18 +2,25 @@
 #ifndef BuildVersion
   #define BuildVersion "0.1.0"
 #endif
-#ifdef ClosedBeta
-  #define DisplayVersion BuildVersion + "-beta.1"
+#ifdef BetaNumber
+  #define DisplayVersion BuildVersion + "-beta." + BetaNumber
+  #define PackageVersion DisplayVersion
 #else
-  #define DisplayVersion BuildVersion
+  #define BetaNumber "0"
+  #define PackageVersion BuildVersion
+  #ifdef ClosedBeta
+    #define DisplayVersion BuildVersion + "-beta.1"
+  #else
+    #define DisplayVersion BuildVersion
+  #endif
 #endif
 [Setup]
 AppId=CareerOS.Desktop
 AppName={#Product}
 AppVersion={#DisplayVersion}
-VersionInfoVersion={#BuildVersion}.0
+VersionInfoVersion={#BuildVersion}.{#BetaNumber}
 VersionInfoTextVersion={#DisplayVersion}
-VersionInfoProductVersion={#BuildVersion}.0
+VersionInfoProductVersion={#BuildVersion}.{#BetaNumber}
 VersionInfoProductTextVersion={#DisplayVersion}
 AppPublisher=CareerOS
 AppPublisherURL=https://github.com/KaidoQQ/CareerOS
@@ -27,7 +34,7 @@ MinVersion=10.0
 SetupIconFile=icons\icon.ico
 UninstallDisplayIcon={app}\CareerOS.exe
 OutputDir=out
-OutputBaseFilename=CareerOS-{#BuildVersion}-windows-x64
+OutputBaseFilename=CareerOS-{#PackageVersion}-windows-x64
 Compression=lzma2/fast
 SolidCompression=yes
 WizardStyle=modern
@@ -160,7 +167,7 @@ begin
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
-var Code: Integer; Runtime: String;
+var Code: Integer; Runtime, Target: String; MS, LS: Cardinal;
 begin
   Result := '';
   if not RuntimeReady('vcruntime140.dll') or not RuntimeReady('vcruntime140_1.dll') then begin
@@ -187,9 +194,17 @@ begin
   end;
 #endif
 #endif
-  if FileExists(Runtime) and FileExists(ExpandConstant('{localappdata}\CareerOS\workspace\desktop.json')) then
-    if not Exec(Runtime, '--prepare-upgrade {#BuildVersion}', '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
+  Target := '{#PackageVersion}';
+  // Older runtimes accept numeric versions only. Full beta runtimes carry the iteration in LS.
+  if FileExists(Runtime) and FileExists(ExpandConstant('{localappdata}\CareerOS\workspace\desktop.json')) then begin
+    if not GetVersionNumbers(Runtime, MS, LS) then begin
+      Result := 'Cannot determine installed runtime version.';
+      exit;
+    end;
+    if (LS and $FFFF) = 0 then Target := '{#BuildVersion}';
+    if not Exec(Runtime, '--prepare-upgrade ' + Target, '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
       Result := 'Cannot verify the workspace backup. Close CareerOS, check available space and review pending sends.';
+  end;
 #ifdef InterruptUpdate
   ExtractTemporaryFile('acceptance-probe.ico');
   Result := 'Simulated interruption during staging';

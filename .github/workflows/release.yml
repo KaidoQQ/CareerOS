@@ -5,6 +5,11 @@ on:
     branches: [codex/e6-release]
     paths: ['.github/workflows/release.yml']
   workflow_dispatch:
+    inputs:
+      beta_number:
+        description: Optional beta iteration for a rehearsal with disposable keys
+        type: string
+        required: false
 permissions:
   contents: read
 jobs:
@@ -22,22 +27,33 @@ jobs:
         shell: bash
         env:
           PROVIDER: ${{ vars.DESKTOP_SIGNING_PROVIDER }}
+          REHEARSAL: ${{ inputs.beta_number }}
           PROTECTED: ${{ github.ref_protected }}
         run: |
           set -eu
           provider="${PROVIDER:-pfx}"
           [[ "$provider" == pfx || "$provider" == signpath ]]
-          echo "provider=$provider" >> "$GITHUB_OUTPUT"
           python -c 'from pathlib import Path; import base64; key=base64.b64decode(Path("desktop/update.pub").read_text().strip(), validate=True); assert len(key)==32 and any(key)'
           number=$(python -c 'import json;print(json.load(open("desktop/tauri.conf.json"))["version"])')
           [[ "$number" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" == "careeros-v$number-beta."* ]]; then
+            REHEARSAL="${GITHUB_REF_NAME##*.}"
+          fi
+          if [[ -n "$REHEARSAL" ]]; then
+            [[ "$REHEARSAL" =~ ^[1-9][0-9]{0,4}$ && "$REHEARSAL" -le 65535 ]]
+            number="$number-beta.$REHEARSAL"
+            provider=beta
+          fi
+          echo "provider=$provider" >> "$GITHUB_OUTPUT"
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
             test "$PROTECTED" = true
             test "$GITHUB_REF_NAME" = "careeros-v$number"
             git merge-base --is-ancestor HEAD origin/main
             test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
-            test -f desktop/publisher.sha256 || { echo "::error::Missing pinned Windows publisher"; exit 1; }
-            [[ "$(tr -d '\r\n' < desktop/publisher.sha256)" =~ ^[[:xdigit:]]{64}$ ]]
+            if [[ "$provider" != beta ]]; then
+              test -f desktop/publisher.sha256 || { echo "::error::Missing pinned Windows publisher"; exit 1; }
+              [[ "$(tr -d '\r\n' < desktop/publisher.sha256)" =~ ^[[:xdigit:]]{64}$ ]]
+            fi
           fi
           echo "number=$number" >> "$GITHUB_OUTPUT"
   checks:
@@ -70,6 +86,8 @@ jobs:
           }
       - run: python -m pip install -c desktop/constraints-win.txt -r requirements.txt pyinstaller==6.22.3 psutil
       - run: npm ci --prefix frontend
+      - if: needs.gate.outputs.provider == 'beta'
+        run: python -m desktop.release configure-beta desktop/tauri.conf.json
       - run: ./desktop/build_full.ps1
       - run: python -m desktop.release inspect desktop/out
       - run: python -m desktop.inventory verify
@@ -150,7 +168,8 @@ jobs:
     if: >-
       !cancelled() && github.ref_type == 'tag' && github.ref_protected && github.event_name == 'push' &&
       needs.package.result == 'success' && needs.gate.result == 'success' &&
-      ((needs.gate.outputs.provider == 'pfx' && needs.signpath.result == 'skipped') ||
+      ((needs.gate.outputs.provider == 'beta' && needs.signpath.result == 'skipped') ||
+       (needs.gate.outputs.provider == 'pfx' && needs.signpath.result == 'skipped') ||
        (needs.gate.outputs.provider == 'signpath' && needs.signpath.result == 'success'))
     environment: desktop-signing
     runs-on: windows-latest
@@ -162,7 +181,7 @@ jobs:
         with:
           artifact-ids: ${{ needs.package.outputs.artifact_id }}
           merge-multiple: true
-          path: ${{ needs.gate.outputs.provider == 'pfx' && 'dist' || 'unsigned' }}
+          path: ${{ needs.gate.outputs.provider != 'signpath' && 'dist' || 'unsigned' }}
       - if: needs.gate.outputs.provider == 'signpath'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
@@ -188,6 +207,15 @@ jobs:
           PFX: ${{ secrets.WINDOWS_SIGNING_PFX_BASE64 }}
           PFX_PASSWORD: ${{ secrets.WINDOWS_SIGNING_PASSWORD }}
           CERT_SHA256: ${{ vars.WINDOWS_CERT_SHA256 }}
+      - if: needs.gate.outputs.provider == 'beta'
+        env:
+          VERSION: ${{ needs.gate.outputs.version }}
+          EXPECTED: ${{ needs.package.outputs.installer_sha256 }}
+        run: |
+          if (!$env:EXPECTED -or (Get-FileHash "dist/CareerOS-$env:VERSION-windows-x64.exe").Hash -cne $env:EXPECTED) {
+            throw 'Unexpected beta installer'
+          }
+          python -m desktop.release configure-beta desktop/tauri.conf.json
       - run: python -m desktop.release sign dist
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
@@ -220,4 +248,8 @@ jobs:
         run: |
           set -eu
           (cd dist && sha256sum --strict --check SHA256SUMS)
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "CareerOS ${GITHUB_REF_NAME#careeros-v}" --notes-file dist/CHANGELOG.md dist/*
+          flags=()
+          if [[ "$GITHUB_REF_NAME" == *-beta.* ]]; then
+            flags+=(--prerelease --latest=false)
+          fi
+          gh release create "${flags[@]}" "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "CareerOS ${GITHUB_REF_NAME#careeros-v}" --notes-file dist/CHANGELOG.md dist/*

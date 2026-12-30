@@ -1,5 +1,5 @@
 # Run only on a fresh, disposable Windows runner. Never uninstall a developer's copy.
-param([ValidatePattern('^[0-9]+[.][0-9]+[.][0-9]+$')][string]$TargetVersion='0.1.0')
+param([ValidatePattern('^[0-9]+[.][0-9]+[.][0-9]+(-beta[.][1-9][0-9]{0,4})?$')][string]$TargetVersion='0.1.0')
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Requires hosted Windows runner' }
 $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
@@ -19,17 +19,24 @@ function Invoke-SetupCheck([string]$Path) {
 foreach ($version in '0.0.9',$TargetVersion) {
     $flags = @()
     $display = $version
+    $baseVersion = $version
+    $revision = '0'
+    if ($version -match '^(.+)-beta[.]([0-9]+)$') {
+        $baseVersion = $Matches[1]
+        $revision = $Matches[2]
+        $flags += "/DBetaNumber=$revision"
+    }
     if ($env:CAREEROS_BETA_ONE -eq 'true' -and $version -eq $TargetVersion) {
         if ($version -ne '0.1.0') { throw 'Unexpected beta base version' }
         $flags += '/DClosedBeta'
         $display = "$version-beta.1"
     }
-    & $compiler /Qp @flags "/DBuildVersion=$version" "$PSScriptRoot\installer.iss"
+    & $compiler /Qp @flags "/DBuildVersion=$baseVersion" "$PSScriptRoot\installer.iss"
     if ($LASTEXITCODE) {throw 'ISCC failed'}
     $setup = "$PSScriptRoot\out\CareerOS-$version-windows-x64.exe"
     $info = (Get-Item -LiteralPath $setup).VersionInfo
     $numeric = "$($info.FileMajorPart).$($info.FileMinorPart).$($info.FileBuildPart).$($info.FilePrivatePart)"
-    if ($info.FileVersion.Trim() -cne $display -or $numeric -cne "$version.0" -or
+    if ($info.FileVersion.Trim() -cne $display -or $numeric -cne "$baseVersion.$revision" -or
         $info.ProductVersion.Trim() -cne $display -or $info.ProductName.Trim() -cne 'CareerOS') {
         throw "Unexpected installer version resource for $version"
     }

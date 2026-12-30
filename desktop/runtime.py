@@ -195,14 +195,14 @@ def main():
             with httpx.Client(timeout=20, trust_env=False, follow_redirects=False) as client:
                 print(json.dumps(desktop_updates.fetch(client, public, current, destination, pin)))
             return
-        if not pin:
-            raise ValueError("This build has no trusted Windows publisher")
+        desktop_updates.require_publisher(current, pin)
+        publisher = None if update_package.is_beta(current) else lambda path: desktop_updates.check_publisher(path, pin)
         if args.rollback_package:
             from job_studio import upgrade
             if input("Verify previous installer and restore data only? Type RESTORE: ") != "RESTORE":
                 raise ValueError("Cancelled")
             print(upgrade.rollback(data, signed_package=(args.rollback_package, public, current),
-                                   publisher_check=lambda path: desktop_updates.check_publisher(path, pin)))
+                                   publisher_check=publisher))
             return
         raw = (folder / "update.json").read_bytes()
         signature = (folder / "update.sig").read_bytes()
@@ -210,7 +210,8 @@ def main():
         path = folder / info["file"]
         if path.is_symlink() or path.stat().st_size != info["size"] or update_package.digest(path) != info["sha256"]:
             raise ValueError("Installer content mismatch")
-        desktop_updates.check_publisher(path, pin)
+        if publisher:
+            publisher(path)
         print("Verified package", info["version"])
         return
     if args.prepare_upgrade or args.restore_upgrade:

@@ -63,17 +63,24 @@ def check_publisher(path, pin):
         raise ValueError("Invalid Windows publisher or timestamp")
 
 
+def require_publisher(current, pin):
+    # The installed channel determines policy, never a flag supplied by a server.
+    if not package.is_beta(current) and (not pin or not re.fullmatch("[0-9a-fA-F]{64}", pin)):
+        raise ValueError("Windows publisher identity unavailable")
+
+
 def fetch(client, public, current, destination=None, pin=None):
-    raw = small(client, RELEASES + "/latest/download/update.json", 4096)
-    sig = small(client, RELEASES + "/latest/download/update.sig", 128)
+    feed = RELEASES + ("/download/careeros-beta/" if package.is_beta(current) else "/latest/download/")
+    raw = small(client, feed + "update.json", 4096)
+    sig = small(client, feed + "update.sig", 128)
     info = package.signed_manifest(raw, sig, public)
+    package.require_channel(current, info["version"])
     if package.version(info["version"]) <= package.version(current):
         return {"available": False, "version": current}
     result = {"available": True, "version": info["version"], "size": info["size"]}
     if destination is None:
         return result
-    if not pin or not re.fullmatch("[0-9a-fA-F]{64}", pin):
-        raise ValueError("Windows publisher identity unavailable")
+    require_publisher(current, pin)
     destination.mkdir(parents=True, exist_ok=True)
     target = destination / info["version"]
     if target.exists() or target.is_symlink():
@@ -92,7 +99,8 @@ def fetch(client, public, current, destination=None, pin=None):
                     return next(chunks, b"")
 
             installer = package.stage(Reader(), stage, raw, sig, public, current)
-        check_publisher(installer, pin)
+        if not package.is_beta(current):
+            check_publisher(installer, pin)
         (stage / "update.json").write_bytes(raw)
         (stage / "update.sig").write_bytes(sig)
         stage.rename(target)

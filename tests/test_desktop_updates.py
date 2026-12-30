@@ -39,6 +39,60 @@ class DesktopUpdates(unittest.TestCase):
     def download(self, pin="a"*64):
         return updates.fetch(self.client, self.public, "1.1.0", self.root, pin)
 
+    def beta_fixture(self):
+        from desktop import release
+        folder = self.root.parent / "release"
+        folder.mkdir()
+        number = "1.2.0-beta.10"
+        key = Ed25519PrivateKey.generate()
+        self.public = base64.b64encode(key.public_key().public_bytes_raw())
+        self.name = update_package.name(number)
+        (folder / self.name).write_bytes(self.payload)
+        release.sign(folder, number, base64.b64encode(key.private_bytes_raw()), self.public)
+        self.files = {p.name: p.read_bytes() for p in folder.iterdir()}
+
+    def test_beta_signed_without_windows_publisher(self):
+        self.beta_fixture()
+        result = updates.fetch(self.client, self.public, "1.2.0-beta.9", self.root)
+        self.assertEqual((Path(result["folder"]) / self.name).read_bytes(), self.payload)
+        self.assertIn("/download/careeros-beta/update.json", self.calls[0])
+        self.assertIn("/download/careeros-v1.2.0-beta.10/", self.calls[-1])
+        self.publisher.assert_not_called()
+        for current in ("1.2.0-beta.10", "1.2.0-beta.11", "1.3.0-beta.1"):
+            self.assertFalse(updates.fetch(self.client, self.public, current)["available"])
+
+    def test_beta_requires_authentic_metadata_and_payload(self):
+        self.beta_fixture()
+        self.files[self.name] = b"x" * len(self.payload)
+        with self.assertRaises(ValueError):
+            updates.fetch(self.client, self.public, "1.2.0-beta.9", self.root)
+        self.assertEqual(list(self.root.iterdir()), [])
+        self.files["update.json"] += b" "
+        with self.assertRaises(InvalidSignature):
+            updates.fetch(self.client, self.public, "1.2.0-beta.9", self.root)
+
+    def test_channels_cannot_cross_even_with_valid_signatures(self):
+        with self.assertRaisesRegex(ValueError, "channel"):
+            updates.fetch(self.client, self.public, "1.1.0-beta.2", self.root)
+        self.beta_fixture()
+        with self.assertRaisesRegex(ValueError, "channel"):
+            self.download()
+        self.assertFalse(any(url.endswith(".exe") for url in self.calls))
+
+    def test_windows_version_and_beta_configuration(self):
+        from desktop.release import configure_beta
+        from desktop.runtime_version import resource
+        config = self.root.parent / "config.json"
+        config.write_text('{"version":"1.2.0"}')
+        for bad in ["1.2.0-beta.0", "1.2.0-beta.01", "1.2.0-beta.65536",
+                    "1.2.0-beta.1/..", "1.2.1-beta.1", "1.2.0", "1.2.0-beta.1+build"]:
+            with self.assertRaises(ValueError):
+                configure_beta(config, bad)
+        configure_beta(config, "1.2.0-beta.11")
+        self.assertEqual(json.loads(config.read_text())["version"], "1.2.0-beta.11")
+        self.assertIn("filevers=(1, 2, 0, 11)", resource("1.2.0-beta.11"))
+        self.assertLess(update_package.version("1.2.0-beta.11"), update_package.version("1.2.0"))
+
     def test_check_does_not_download(self):
         for current, expected in (("1.1.0", True), ("1.2.0", False), ("2.0.0", False)):
             self.assertEqual(updates.fetch(self.client, self.public, current)["available"], expected)
