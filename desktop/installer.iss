@@ -78,6 +78,8 @@ Source: "out\compliance\THIRD_PARTY_NOTICES.txt"; DestDir: "{app}\compliance"; F
 [Icons]
 Name: "{userprograms}\CareerOS"; Filename: "{app}\CareerOS.exe"
 Name: "{userdesktop}\CareerOS"; Filename: "{app}\CareerOS.exe"; Tasks: desktopicon
+[Run]
+Filename: "{app}\CareerOS.exe"; Flags: postinstall nowait skipifsilent unchecked
 [Registry]
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "CareerOS"; ValueData: """{app}\CareerOS.exe"""; Tasks: startup; Flags: uninsdeletevalue
 [Code]

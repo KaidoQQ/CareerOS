@@ -18,7 +18,7 @@ export default function About() {
           className="btn"
           href="https://github.com/KaidoQQ/CareerOS/archive/refs/heads/main.zip"
         >
-          {tr("Скачать CareerOS")}
+          {tr("Скачать исходный код (ZIP)")}
         </a>{" "}
         <a
           className="btn secondary"

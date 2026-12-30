@@ -47,7 +47,15 @@ def signed_manifest(raw, signature, public_key):
     key = Ed25519PublicKey.from_public_bytes(base64.b64decode(public_key, validate=True))
     key.verify(base64.b64decode(signature, validate=True), raw)
     info = json.loads(raw)
-    if (set(info) != {"version", "file", "size", "sha256"}
+    if not isinstance(info, dict):
+        raise ValueError("Invalid manifest")
+    if "notes" in info:
+        notes = info["notes"]
+        if (not isinstance(notes, dict) or set(notes) != {"ru", "en"}
+                or any(not isinstance(text, str) or not text.strip() or len(text) > 900
+                       for text in notes.values())):
+            raise ValueError("Invalid release notes")
+    if (set(info) - {"notes"} != {"version", "file", "size", "sha256"}
             or info["file"] != name(info["version"]) or type(info["size"]) is not int
             or not 0 < info["size"] <= 2**31 or not re.fullmatch("[a-f0-9]{64}", info["sha256"])):
         raise ValueError("Invalid or outdated update")
@@ -78,7 +86,7 @@ def verify_rollback(folder, public_key, current, checkpoint, *, publisher_check=
     return info["version"]
 
 
-def stage(stream, folder, raw, signature, public_key, current):
+def stage(stream, folder, raw, signature, public_key, current, *, progress=None):
     """Promote only a complete signed download in an application-owned directory."""
     info = verify(raw, signature, public_key, current)
     folder = Path(folder)
@@ -95,6 +103,8 @@ def stage(stream, folder, raw, signature, public_key, current):
                     raise ValueError("Interrupted download")
                 out.write(chunk)
                 remaining -= len(chunk)
+                if progress:
+                    progress(info["size"] - remaining, info["size"])
         if stream.read(1) or digest(path) != info["sha256"]:
             raise ValueError("Installer content mismatch")
         target = folder / info["file"]

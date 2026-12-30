@@ -127,6 +127,7 @@ def main():
     actions.add_argument("--import-from", type=Path)
     actions.add_argument("--reinstate", type=Path)
     actions.add_argument("--prepare-upgrade")
+    actions.add_argument("--install-approved", action="store_true")
     actions.add_argument("--restore-upgrade", action="store_true")
     actions.add_argument("--verify-update", type=Path)
     actions.add_argument("--check-update", action="store_true")
@@ -139,6 +140,11 @@ def main():
     args = parser.parse_args()
     data = configure()
     from job_studio import desktop_workspace as workspace
+    if args.install_approved:
+        verify_bundle()
+        from job_studio.update_center import install_approved
+        install_approved(data)
+        return
     if args.erase_local_data:
         from tkinter import Tk, messagebox
         root = Tk()
@@ -293,7 +299,8 @@ def main():
         if not (data / "desktop.json").exists():
             return
     from job_studio.desktop_service import run
-    run()
+    if run():
+        raise SystemExit(42)  # Normal GUI exit with a one-shot, verified update request.
 
 
 if __name__ == "__main__":
@@ -301,7 +308,7 @@ if __name__ == "__main__":
     try:
         main()
     except Exception as exc:
-        if len(sys.argv) == 1 and getattr(sys, "frozen", False):
+        if (len(sys.argv) == 1 or sys.argv[1:] == ["--install-approved"]) and getattr(sys, "frozen", False):
             import ctypes
             ctypes.windll.user32.MessageBoxW(None, f"CareerOS: {exc}", "CareerOS", 16)
         raise

@@ -159,14 +159,34 @@ against the actual release workflow and package contents.
 
 The installed version selects the channel. A stable build (`X.Y.Z`) reads
 `latest/download/update.json` and `update.sig` on GitHub Releases. A beta
-(`X.Y.Z-beta.N`, N from 1 to 65535) uses the separate `careeros-beta` feed.
-A draft does not publish this feed. Private delivery is a separate step.
-The client rejects cross-channel updates, including correctly signed ones.
-No polling, implicit downloads or automatic installer execution.
+(`X.Y.Z-beta.N`, N from 1 to 65535) reads signed metadata from
+`https://kaidoqq.github.io/CareerOS/beta-update.json`. A draft alone does
+not enable downloads. The client rejects cross-channel updates, including
+correctly signed ones.
+
+Open **About CareerOS → Updates** for a manual check, release notes and
+the last ten observed versions. Background checks are off by default.
+Opt in to daily or weekly checks while the desktop app is running.
+Checks send no profile data and never download an installer. Hiding a
+version clears its badge until a manual check or a newer release.
+
+Use **Download** on stable. For the private beta, open the beta link, sign
+in with the invited Google account in your browser and choose the downloaded
+installer in CareerOS. The app verifies the file against the signed manifest.
+Google credentials stay in the browser.
+
+Save work and disconnect MCP before choosing **Install → Install on quit**.
+You can cancel before quitting. Confirm the full exit from CareerOS to launch
+the installer. Minimizing to the tray, losing the backend or restarting the
+app cannot replay the approval. Launch requires a one-use handoff valid
+for 90 seconds, a fresh verification and an inactive workspace. Setup creates
+and verifies an encrypted checkpoint before replacing an existing version.
+If interrupted, reopen CareerOS to inspect the outcome. See **Returning to
+the previous version** before attempting recovery.
 
 * `runtime.exe --check-update` verifies the manifest against the embedded
   Ed25519 public key and compares numeric versions.
-* `runtime.exe --download-update` stages a newer package in
+* On stable, `runtime.exe --download-update` stages a newer package in
   `%LOCALAPPDATA%\CareerOS\updates\<version>` after verifying the signature,
   canonical filename, byte count and SHA-256. Stable also requires a trusted
   Authenticode signature, timestamp and pinned publisher. Beta installers

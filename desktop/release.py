@@ -29,8 +29,13 @@ def sign(root, number, secret, public):
     installer = root / package.name(number)
     if set(root.iterdir()) != {installer} or installer.is_symlink():
         raise ValueError("Only one regular installer is expected")
-    raw = json.dumps(dict(version=number, file=installer.name, size=installer.stat().st_size,
-                          sha256=package.digest(installer)), sort_keys=True).encode()
+    from job_studio.release_notes import notes_for
+    info = dict(version=number, file=installer.name, size=installer.stat().st_size,
+                sha256=package.digest(installer))
+    notes = notes_for(number)
+    if notes:
+        info["notes"] = notes
+    raw = json.dumps(info, ensure_ascii=False, sort_keys=True).encode()
     key = Ed25519PrivateKey.from_private_bytes(base64.b64decode(secret, validate=True))
     signature = base64.b64encode(key.sign(raw))
     package.verify(raw, signature, public, "0.0.0-beta.1" if package.is_beta(number) else "0.0.0")

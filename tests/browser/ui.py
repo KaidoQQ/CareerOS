@@ -178,6 +178,27 @@ def check_private_feedback(page, url, token):
             view.update(route.request.post_data_json)
         route.fulfill(json={"view":view})
 
+    changes = []
+    update_state = dict(version="0.1.0-beta.2", auto=False, beta=True, job="", checked=0,
+                        history=[{"version": "0.1.0-beta.2"}])
+    def respond_update(route):
+        if route.request.method == "POST":
+            body = route.request.post_data_json
+            changes.append(body["action"])
+            if body["action"] == "check":
+                update_state["offer"] = dict(version="0.1.0-beta.3", size=50200000,
+                                             notes={"en": "Better setup and recovery"})
+            if body["action"] == "auto":
+                update_state["auto"] = body["enabled"]
+                update_state["days"] = body.get("days", 1)
+            if body["action"] == "download":
+                update_state["ready"] = True
+            if body["action"] in ("install", "cancel"):
+                update_state["queued"] = body["action"] == "install"
+            if body["action"] == "skip":
+                update_state["hidden"] = True
+        route.fulfill(json=update_state)
+    page.route("**/api/desktop/updates", respond_update)
     page.route("**/api/desktop/view", persist)
     page.route("**/api/desktop/connections", connections)
     page.route("**/api/desktop/diagnostics*", diagnostic)
@@ -252,6 +273,38 @@ def check_private_feedback(page, url, token):
     panel.get_by_text("Remove diagnostics", exact=True).click()
     assert "diagnostics" not in json.loads(preview.input_value())
     assert probes == ["GET"]
+    assert not changes
+    page.locator('[data-page="about"]').click()
+    panel = page.locator(".updates")
+    panel.get_by_role("checkbox").check()
+    expect(panel.get_by_role("checkbox")).to_be_enabled()
+    expect(panel.get_by_role("checkbox")).to_be_checked()
+    panel.get_by_role("combobox").select_option("7")
+    expect(panel.get_by_role("combobox")).to_be_enabled()
+    expect(panel.get_by_role("combobox")).to_have_value("7")
+    panel.get_by_role("button", name="What’s new").click()
+    expect(panel.get_by_role("dialog")).to_contain_text("0.1.0-beta.2")
+    page.keyboard.press("Escape")
+    expect(panel.get_by_role("dialog")).to_have_count(0)
+    panel.get_by_role("button", name="Check for updates").click()
+    expect(panel).to_contain_text("Better setup and recovery")
+    expect(panel.locator("a")).to_have_attribute("href", "https://kaidoqq.github.io/CareerOS/beta.html")
+    page.locator('[data-page="overview"]').click()
+    page.locator(".update-badge").click()
+    panel.get_by_role("button", name="Select installer").click()
+    panel.get_by_role("button", name="Install", exact=True).click()
+    assert changes == ["auto", "auto", "check", "download"]
+    panel.get_by_role("button", name="Install on quit").click()
+    expect(panel).to_contain_text("confirm quit")
+    panel.get_by_role("button", name="Cancel installation").click()
+    panel.locator("summary").click()
+    expect(panel.locator("article")).to_contain_text("0.1.0-beta.2")
+    page.set_viewport_size({"width": 480, "height": 720})
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    panel.get_by_role("button", name="Hide notification").click()
+    page.locator('[data-page="overview"]').click()
+    expect(page.locator(".update-badge")).to_have_count(0)
+    assert changes == ["auto", "auto", "check", "download", "install", "cancel", "skip"]
 
 
 def check_mail_review(page):

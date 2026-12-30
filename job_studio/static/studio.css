@@ -1291,3 +1291,30 @@ dialog.demo-workspace {
   .demo-workspace button { white-space:normal; padding:10px; }
   .demo-tabs { gap:5px; margin-bottom:12px; }
 }
+
+/* Desktop updates */
+aside .update-badge {
+  grid-column:1 / -1; display:flex; align-items:center; gap:8px; width:100%;
+  background:#ff8a1915; border:1px solid #ff8a194d; color:#ffb474;
+  line-height:1.4; font-size:12px; text-align:left; padding:10px; white-space:normal;
+}
+.updates { margin-bottom:22px; display:grid; gap:16px; }
+.updates-heading, .updates-auto, .updates-transfer { display:flex; align-items:center; gap:12px; }
+.updates-heading { flex-wrap:wrap; justify-content:space-between; }
+.updates-heading h2 { margin:0 0 6px; }
+.updates [role=status]:empty { display:none; }
+.updates [role=status], .updates p { line-height:1.6; margin:0; overflow-wrap:anywhere; }
+.updates-offer { border-inline-start:3px solid var(--primary); background:#ff8b180b; padding:16px; border-radius:4px 14px 14px 4px; }
+.updates-offer .icon { vertical-align:middle; margin-right:6px; }
+.updates-offer p, .updates-offer .actions { margin-top:12px; }
+.updates-offer .actions { flex-wrap:wrap; }
+.updates-auto { margin:0; font-size:14px; cursor:pointer; }
+.updates-auto input { width:18px; height:18px; flex-shrink:0; margin:0; accent-color:var(--primary); }
+.updates-transfer progress { min-width:0; width:100%; accent-color:var(--primary); }
+.updates > select { max-width:240px; }
+.updates .release-notes { width:min(500px,92vw); margin:auto; color:var(--ink); }
+.updates .release-notes::backdrop { background:rgb(0 0 0 / 70%); }
+.updates .release-notes p { margin:18px 0; }
+.updates summary { cursor:pointer; font-size:15px; font-weight:650; }
+.updates details article { padding-top:14px; }
+.updates details article p { color:var(--muted); margin-top:4px; }

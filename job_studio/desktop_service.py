@@ -38,10 +38,12 @@ class DesktopHandler(server.Handler):
         super().end_headers()
 
     def _get(self):
-        if self.path not in ("/api/desktop/view", "/api/desktop/diagnostics"):
+        if self.path not in ("/api/desktop/view", "/api/desktop/diagnostics", "/api/desktop/updates"):
             return super()._get()
         if self.headers.get_all("Host") != [self.server.recovery.origin[7:]] or not self.authorized():
             return self.reply({"error": "Forbidden"}, 403)
+        if self.path == "/api/desktop/updates":
+            return self.reply(self.server.updates.status())
         if self.path == "/api/desktop/diagnostics":
             return self.reply(desktop_tools.checks())
         with self.guard:
@@ -54,7 +56,7 @@ class DesktopHandler(server.Handler):
     def do_POST(self):
         from .http_rejection import discard_rejected_body
 
-        if self.path not in ("/api/desktop/view", "/api/desktop/pdf", "/api/desktop/language", "/api/desktop/connections"):
+        if self.path not in ("/api/desktop/view", "/api/desktop/pdf", "/api/desktop/language", "/api/desktop/connections", "/api/desktop/updates"):
             return super().do_POST()
         origin = self.server.recovery.origin
         if (self.headers.get_all("Host") != [origin[7:]] or self.headers.get_all("Origin") != [origin]
@@ -66,6 +68,11 @@ class DesktopHandler(server.Handler):
             if not 0 < length <= 200000:
                 raise ValueError()
             value = json.loads(self.rfile.read(length))
+            if self.path == "/api/desktop/updates":
+                try:
+                    return self.reply(self.server.updates.action(value))
+                except (ValueError, OSError):
+                    return self.reply({"error": "Update request rejected"}, 400)
             if self.path == "/api/desktop/connections":
                 from .desktop_connections import setup
                 try:
@@ -126,10 +133,10 @@ def wait_for_shell():
             available = wintypes.DWORD()
             while kernel.PeekNamedPipe(handle, None, 0, None, ctypes.byref(available), None):
                 if available.value:
-                    return
+                    return sys.stdin.buffer.readline(16).strip() == b"QUIT"
                 time.sleep(.2)
             return  # shell closed its write end
-    sys.stdin.buffer.readline(16)
+    return sys.stdin.buffer.readline(16).strip() == b"QUIT"
 
 
 def run(*, headless=False, stop=None, online=None):
@@ -158,13 +165,22 @@ def run(*, headless=False, stop=None, online=None):
             time.sleep(.1)
         raise TimeoutError("Workspace busy without a verified endpoint")
 
+    from .update_center import Center, installed
+    handoff = threading.Event()
+
     def ready(http, url):
+        http.updates = Center(data, installed(), headless=headless, busy=lambda: bool(
+            server.RUNNER.state.get("running") or server.APPLICATIONS.state.get("running")))
+        http.updates.schedule()
         def watch():
-            if headless:
-                stop.wait()
-            else:
-                wait_for_shell()
-            http.shutdown()
+            try:
+                if headless:
+                    stop.wait()
+                elif wait_for_shell() and http.updates.finish():
+                    handoff.set()
+            finally:
+                http.updates.stop.set()
+                http.shutdown()
         threading.Thread(target=watch, daemon=True).start()
         if headless:
             online.set()
@@ -174,6 +190,7 @@ def run(*, headless=False, stop=None, online=None):
     try:
         desktop_workspace.check_version(data / "jobs.sqlite3")
         server.serve(ready=ready, handler=DesktopHandler)
+        return handoff.is_set()
     finally:
         lock.release()
 
