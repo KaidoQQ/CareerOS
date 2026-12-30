@@ -157,18 +157,39 @@ against the actual release workflow and package contents.
 
 ## Checking for a Windows update
 
-Run `runtime.exe --check-update` from the installed runtime directory to read
-the latest public GitHub release metadata. The CLI verifies the Ed25519
-signature using the bundled public key. An unpublished release or missing
-metadata is reported as unavailable. No background polling is enabled.
+The installed version selects the channel. A stable build (`X.Y.Z`) reads
+`latest/download/update.json` and `update.sig` on GitHub Releases. A beta
+(`X.Y.Z-beta.N`, N from 1 to 65535) uses the separate `careeros-beta` feed.
+A draft does not publish this feed. Private delivery is a separate step.
+The client rejects cross-channel updates, including correctly signed ones.
+No polling, implicit downloads or automatic installer execution.
 
-Run `runtime.exe --download-update` to stage a newer installer under
-`%LOCALAPPDATA%\CareerOS\updates\<version>`. This requires a build with
-a trusted Windows publisher. CareerOS checks the size, SHA-256, Windows
-signature, timestamp and certificate fingerprint before the directory becomes
-available. Use `runtime.exe --verify-update <folder>` for an offline recheck.
-Close the app and MCP clients before manually running the verified installer.
-Never run files from a temporary directory.
+* `runtime.exe --check-update` verifies the manifest against the embedded
+  Ed25519 public key and compares numeric versions.
+* `runtime.exe --download-update` stages a newer package in
+  `%LOCALAPPDATA%\CareerOS\updates\<version>` after verifying the signature,
+  canonical filename, byte count and SHA-256. Stable also requires a trusted
+  Authenticode signature, timestamp and pinned publisher. Beta installers
+  can appear as an unknown publisher in Windows. Keep OS protections enabled.
+* `runtime.exe --verify-update <folder>` repeats verification offline before
+  a manual install. Close the app and MCP clients first.
+
+### Beta release rehearsal and approval
+
+Run Desktop release manually with `beta_number` (for example `2`). The
+workflow stamps a disposable checkout with the configured base version plus
+`-beta.2`, builds the Windows installer, runs acceptance tests and signs test
+metadata using an ephemeral key. It cannot publish a draft or use the real key.
+Legacy preview installers may display beta.1 while reporting a stable core
+internally. Do not expect those builds to discover beta updates automatically.
+
+For a real candidate, a protected tag `careeros-vX.Y.Z-beta.N` must point to
+the current main tip and match the configured base. Strict inventory review
+and the desktop-signing environment approval are mandatory. The signing job
+rechecks the installer hash, signs the manifest and creates a prerelease
+draft without marking it latest. Never use public workflow artifacts for
+confidential builds. Review distribution rights and access before sharing.
+Stable tags continue to require PFX or SignPath.
 
 For production, commit the SHA-256 fingerprint of the publisher certificate
 as a single 64-character hexadecimal line in `desktop/publisher.sha256`.
