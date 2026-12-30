@@ -15,6 +15,10 @@ const outcomes = {
 };
 const allowed = new Map([["Python", "python"], ["Драйвер Playwright", "driver"], ["Career-Ops", "scoring"]]);
 
+import { version } from "../../desktop/tauri.conf.json";
+
+const betaVersion = version.includes("-beta.") ? version : "0.1.0-beta.1";
+
 export default function BetaFeedback() {
   const en = currentLanguage() === "en";
   const t = (ru, english) => en ? english : ru;
@@ -28,7 +32,7 @@ export default function BetaFeedback() {
   const count = Object.keys(answers).length;
   const report = bug
     ? { format: 1, type: "bug", step, issue, ...(diag && { diagnostics: diag }) }
-    : { format: 1, version: "0.1.0-beta.1", checks: answers };
+    : { format: 1, version: betaVersion, checks: answers };
   const ready = bug || (confirmed && count === Object.keys(steps).length);
   const text = JSON.stringify(report, null, 2);
   async function inspect() {
@@ -73,7 +77,7 @@ export default function BetaFeedback() {
     </> : <>
       <h3>{t("Закрытая бета", "Closed beta")} · {count}/8</h3>
       <label><input type="checkbox" checked={confirmed} onChange={e => confirm(e.target.checked)}/>
-        {t("Я тестирую установщик 0.1.0-beta.1","I am testing installer 0.1.0-beta.1")}</label>
+        {t("Я тестирую установщик","I am testing installer")} {betaVersion}</label>
       <div className="beta-steps">{Object.entries(steps).map(([key,label]) =>
         <label key={key}>{t(...label)}
           <select value={answers[key] || ""} onChange={e => answer({...answers,[key]:e.target.value})}>

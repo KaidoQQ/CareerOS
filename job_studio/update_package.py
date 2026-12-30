@@ -11,9 +11,24 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 
 def version(value):
-    if not isinstance(value, str) or not re.fullmatch(r"(?:0|[1-9][0-9]{0,4})(?:\.(?:0|[1-9][0-9]{0,4})){2}", value):
-        raise ValueError("Invalid stable version")
-    return tuple(map(int, value.split(".")))
+    """Only final or beta.N versions. Stable sorts after all betas of the same core."""
+    if not isinstance(value, str) or not re.fullmatch(
+            r"(?:0|[1-9][0-9]{0,4})(?:\.(?:0|[1-9][0-9]{0,4})){2}(?:-beta\.[1-9][0-9]{0,4})?", value):
+        raise ValueError("Invalid release version")
+    core, _, beta = value.partition("-beta.")
+    fields = (*map(int, core.split(".")), int(beta or 0))
+    if max(fields) > 65535:
+        raise ValueError("Version exceeds Windows limits")
+    return (*fields[:3], not beta, fields[3])
+
+
+def is_beta(value):
+    return not version(value)[3]
+
+
+def require_channel(current, candidate):
+    if is_beta(current) != is_beta(candidate):
+        raise ValueError("Different release channel")
 
 
 def name(number):
@@ -41,6 +56,7 @@ def signed_manifest(raw, signature, public_key):
 
 def verify(raw, signature, public_key, current):
     info = signed_manifest(raw, signature, public_key)
+    require_channel(current, info["version"])
     if version(info["version"]) <= version(current):
         raise ValueError("Invalid or outdated update")
     return info
@@ -50,6 +66,7 @@ def verify_rollback(folder, public_key, current, checkpoint, *, publisher_check=
     """Verify an offline installer without authorizing execution or changing update policy."""
     info = signed_manifest((folder / "update.json").read_bytes(),
                             (folder / "update.sig").read_bytes(), public_key)
+    require_channel(current, info["version"])
     if (checkpoint["target"] != current or checkpoint["previous"] != info["version"]
             or version(info["version"]) >= version(current)):
         raise ValueError("Installer does not match the previous release")

@@ -31,7 +31,8 @@ def stable(release, fetch, public_key):
         raise ValueError("Not a stable release")
     tag = release["tag_name"]
     number = tag.removeprefix("careeros-v")
-    package.version(number)
+    if package.is_beta(number):
+        raise ValueError("Beta assets cannot be public stable downloads")
     if tag != "careeros-v" + number:
         raise ValueError("Unexpected tag")
     manifest = asset(release, "update.json")

@@ -33,7 +33,7 @@ def sign(root, number, secret, public):
                           sha256=package.digest(installer)), sort_keys=True).encode()
     key = Ed25519PrivateKey.from_private_bytes(base64.b64decode(secret, validate=True))
     signature = base64.b64encode(key.sign(raw))
-    package.verify(raw, signature, public, "0.0.0")
+    package.verify(raw, signature, public, "0.0.0-beta.1" if package.is_beta(number) else "0.0.0")
     (root / "update.json").write_bytes(raw)
     (root / "update.sig").write_bytes(signature)
     shutil.copyfile(Path(__file__).with_name("CHANGELOG.md"), root / "CHANGELOG.md")
@@ -41,12 +41,23 @@ def sign(root, number, secret, public):
     (root / "SHA256SUMS").write_bytes(sums.encode())
 
 
+def configure_beta(config, number):
+    """Stamp the disposable CI checkout before bundling the UI and runtime."""
+    data = json.loads(config.read_text("utf8"))
+    if not package.is_beta(number) or number.partition("-beta.")[0] != data["version"]:
+        raise ValueError("Beta must match the configured release base")
+    data["version"] = number
+    config.write_text(json.dumps(data, indent=2) + "\n", encoding="utf8")
+
+
 if __name__ == "__main__":
     cli = argparse.ArgumentParser()
-    cli.add_argument("command", choices=["inspect", "sign"])
+    cli.add_argument("command", choices=["inspect", "sign", "configure-beta"])
     cli.add_argument("root", type=Path)
     args = cli.parse_args()
-    if args.command == "inspect":
+    if args.command == "configure-beta":
+        configure_beta(args.root, os.environ["VERSION"])
+    elif args.command == "inspect":
         inspect(args.root)
     else:
         folder = Path(__file__).parent

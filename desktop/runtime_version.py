@@ -1,15 +1,12 @@
 """Generate PyInstaller's Windows version resource from the desktop version."""
 import json
 from pathlib import Path
-import re
+from job_studio.update_package import version as parse_version
 
 
 def resource(version):
-    if not re.fullmatch(r"(?:0|[1-9][0-9]{0,4})(?:\.(?:0|[1-9][0-9]{0,4})){2}", version):
-        raise ValueError("Expected major.minor.patch")
-    numbers = (*map(int, version.split(".")), 0)
-    if max(numbers) > 65535:
-        raise ValueError("Windows version fields must fit in 16 bits")
+    major, minor, patch, _, beta = parse_version(version)
+    numbers = (major, minor, patch, beta)
     fields = dict(ProductName="CareerOS", FileDescription="CareerOS desktop runtime",
                   OriginalFilename="runtime.exe", InternalName="runtime",
                   FileVersion=version, ProductVersion=version)

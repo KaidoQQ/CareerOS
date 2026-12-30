@@ -19,7 +19,7 @@ def rehearse(installer, number):
         public = base64.b64encode(key.public_key().public_bytes_raw())
         sign(folder, number, base64.b64encode(key.private_bytes_raw()), public)
         info = package.verify((folder / "update.json").read_bytes(),
-                              (folder / "update.sig").read_bytes(), public, "0.0.0")
+                              (folder / "update.sig").read_bytes(), public, "0.0.0-beta.1" if package.is_beta(number) else "0.0.0")
         if info["sha256"] != package.digest(installer) or info["size"] != installer.stat().st_size:
             raise ValueError("Rehearsal package changed")
         for line in (folder / "SHA256SUMS").read_text("ascii").splitlines():
