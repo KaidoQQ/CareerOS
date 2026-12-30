@@ -1,4 +1,4 @@
-// Revolve a machined cross-section around Z. The face and needle turn independently.
+// Revolve the original face and inlay together around Z before applying the scroll tilt.
 function createCompass(canvas, logo) {
   const gl = canvas.getContext("webgl", {alpha:true, antialias:true});
   if (!gl) return null;
@@ -13,14 +13,14 @@ function createCompass(canvas, logo) {
   shader(gl.VERTEX_SHADER, `
     attribute vec3 position, normal;
     attribute float metal;
-    uniform float t;
+    uniform float t, turn;
     varying vec3 local, n, point; varying vec2 radial;
     varying float material;
     mat2 rot(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
     void main(){
       local=position; material=metal;
       vec3 v=position, s=normal;
-      mat2 spin=rot(-.12-2.85*t+(metal==4.?4.8*t:0.));
+      mat2 spin=rot(-.12 + turn);
       mat2 tilt=rot(-.50+.59*t), yaw=rot(-.21+.38*t);
       v.xy=spin*v.xy; s.xy=spin*s.xy;
       v.yz=tilt*v.yz; s.yz=tilt*s.yz;
@@ -175,16 +175,19 @@ function createCompass(canvas, logo) {
   const time=gl.getUniformLocation(program,"t");
   const resolution=gl.getUniformLocation(program,"resolution");
   const limit=Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),2240);
-  let previous=-1;
-  return progress=>{
+  const rotation=gl.getUniformLocation(program,"turn");
+  const vertexCount=vertices.length/7;
+  let previous=-1, previousAngle=-1;
+  return (progress, angle=0)=>{
     const size=Math.min(limit, Math.round(canvas.clientWidth*Math.min(3,Math.max(2,devicePixelRatio*1.35))));
-    if(size===canvas.width && progress===previous)return;
-    previous=progress;
+    if(size===canvas.width && progress===previous && angle===previousAngle)return;
+    previous=progress; previousAngle=angle;
     if(size!==canvas.width)canvas.width=canvas.height=size;
     gl.viewport(0,0,size,size);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.uniform1f(resolution,size);
     gl.uniform1f(time,progress);
-    gl.drawArrays(gl.TRIANGLES,0,vertices.length/7);
+    gl.uniform1f(rotation,angle);
+    gl.drawArrays(gl.TRIANGLES,0,vertexCount);
   };
 }

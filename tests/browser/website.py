@@ -100,24 +100,48 @@ def run():
                     assert beta.evaluate("document.documentElement.scrollWidth <= innerWidth")
                 beta.close()
             elif target.startswith("demo.html"):
-                expect(link).to_have_attribute("target", "_blank")
+                assert link.get_attribute("target") is None
             else:
                 assert target.startswith(build.BASE + "/") or target == build.BASE or target in {
                     "https://developer.microsoft.com/microsoft-edge/webview2/",
                     "https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist",
                 }
+        page.evaluate("window.scrollTo({top:0,behavior:'instant'})")
         page.emulate_media(reduced_motion="no-preference")
+        page.wait_for_function("() => angle > 0")
         page.evaluate("window.scrollTo({top:300,behavior:'instant'})")
+        page.wait_for_function("() => boost > 0.05")
+        page.wait_for_function("() => angle > 0.3")
         expect(page.locator("#scene")).to_have_attribute("style", re.compile(r"--p:\s*0\.[3-9]"))
         page.locator("#tour").scroll_into_view_if_needed()
         expect(page.locator("#workspace")).to_have_count(0)
+        page.evaluate("window.scrollTo({top:document.body.scrollHeight,behavior:'instant'})")
+        page.wait_for_function("() => !visible && !frame")
         page.emulate_media(reduced_motion="reduce")
         page.evaluate("window.scrollTo(0,0)")
-        with page.expect_popup() as popup:
-            page.locator(".actions .button").click()
-        landing = page
-        page = popup.value
-        page.emulate_media(reduced_motion="reduce")
+        page.wait_for_function("() => angle === 0 && boost === 0 && !frame")
+        # Exercise the same motion and original brand artwork without a WebGL context.
+        fallback = browser.new_page(viewport={"width":390, "height":844}, device_scale_factor=2)
+        fallback.add_init_script("HTMLCanvasElement.prototype.getContext = () => null")
+        fallback.goto(url)
+        fallback.wait_for_function("() => document.querySelector('.fallback').style.transform.startsWith('rotate(-')")
+        assert fallback.locator(".fallback img").evaluate("img => img.src === document.querySelector('#brand').src")
+        fallback.emulate_media(reduced_motion="reduce")
+        fallback.wait_for_function("() => !frame && angle === 0")
+        fallback.close()
+        # Check all entry points and both return paths in a single tab.
+        assert not re.search("[↗→↓←↻]", page.locator("body").inner_text())
+        page.locator('nav a[href="demo.html"]').click()
+        expect(page.locator("#paths")).to_be_visible()
+        assert page.context.pages == [page]
+        page.go_back()
+        expect(page.locator("#scene")).to_be_visible()
+        page.locator('#tour a[href^="demo.html"]').click()
+        page.get_by_role("link", name="Back to site").click()
+        expect(page.locator("#scene")).to_be_visible()
+        assert page.context.pages == [page]
+        page.locator(".actions .button").click()
+        assert page.context.pages == [page]
         expect(page.locator("#sample h3")).to_have_text("What are you looking for?")
         assert page.evaluate("window.opener === null")
         check_fonts(page)
@@ -194,8 +218,10 @@ def run():
         advance("Sync sample inbox")
         expect(page.locator("#sample")).to_contain_text("One reply needs you")
         page.emulate_media(reduced_motion="reduce")
-        page.close()
-        page = landing
+        assert not re.search("[↗→↓←↻]", page.locator("body").inner_text())
+        page.locator(".back").click()
+        expect(page.locator("#scene")).to_be_visible()
+        assert page.context.pages == [page]
         release, data, key = sample()
         info = build.stable(release, lambda asset: data[asset["name"]], key)
         build.build(out, info)
