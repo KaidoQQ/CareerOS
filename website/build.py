@@ -79,14 +79,14 @@ def beta_access(record, key, pin, *, feed=None):
                 data = json.loads(record)
                 feed.update({field: data[field] for field in ("manifest", "signature")})
             return (f'<p>Version {info["version"]} · {info["size"] / 1048576:.1f} MiB</p>'
-                    f'<a class="button" rel="noreferrer" href="{url}">Open private download ↗</a>'
+                    f'<a class="button" rel="noreferrer" href="{url}">Open private download</a>'
                     f'<p>Choose {info["file"]}. The Windows publisher may be unknown. Before opening, check the file with Get-FileHash in PowerShell. Stop if the SHA-256 differs.</p>'
                     f'<code>{info["sha256"]}</code>')
         except (InvalidSignature, ValueError, TypeError, KeyError, AttributeError, RecursionError):
             print("Beta metadata rejected. Private link disabled.")
     return ('<button class="button" type="button" disabled aria-describedby="beta-wait">'
-            'Download for Windows ↓</button>'
-            '<p id="beta-wait">The next build is being prepared. Downloads will open here once it’s verified.</p>')
+            'Download for Windows · Coming soon</button>'
+            '<p id="beta-wait">We’re preparing the installer. Once it’s ready, invited testers can download it here.</p>')
 
 
 def build(out, release=None, *, beta_record="", beta_pin=""):
@@ -98,7 +98,7 @@ def build(out, release=None, *, beta_record="", beta_pin=""):
         version, url, checksum = release
         if url != f"{BASE}/releases/download/careeros-v{version}/{package.name(version)}":
             raise ValueError("Unexpected installer URL")
-        action = f'<a class="button" href="{url}">Download for Windows <span aria-hidden="true">↓</span></a>'
+        action = f'<a class="button" href="{url}">Download for Windows</a>'
         status = f'Version {version} · <a href="#verify">Verify download</a>'
         verification = f'<details id="verify"><summary>How can I verify the download?</summary><p>Run Get-FileHash on the installer in PowerShell. Its SHA-256 should match</p><code>{checksum}</code></details>'
     else:
@@ -117,7 +117,7 @@ def build(out, release=None, *, beta_record="", beta_pin=""):
     key = ROOT.parent / "desktop/update.pub"
     feed = {}
     access = beta_access(beta_record, key.read_text("ascii").strip() if key.is_file() else "", beta_pin, feed=feed)
-    beta_link = "Download the beta by invitation ↗" if feed else "Closed beta · Downloads not open yet ↗"
+    beta_link = "Download the beta by invitation" if feed else "Closed beta · Downloads not open yet"
     (out / "index.html").write_text(html.replace("@ACTION@", action).replace("@VERSION@", status)
                                     .replace("@BETA_LINK@", beta_link).replace("@VERIFY@", verification), "utf8")
     (out / "beta-update.json").write_text(json.dumps(feed), "ascii")

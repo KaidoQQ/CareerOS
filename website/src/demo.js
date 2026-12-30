@@ -1,4 +1,15 @@
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+// Only go back to a known CareerOS page. A direct link still has a safe home.
+document.querySelector(".back").addEventListener("click", event => {
+  if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.button) return;
+  event.preventDefault();
+  const nav = window.navigation;
+  const previous = nav?.entries()[nav.currentEntry?.index - 1]?.url;
+  const localPages = ["./", "index.html", "beta.html"].map(path => new URL(path, location.href).href);
+  if (previous && localPages.includes(previous.split(/[?#]/)[0])) history.back();
+  else location.replace(event.currentTarget.href);
+});
+
 function reveal(element) {
   if (reduced.matches || !element || !element.getClientRects().length) return;
   element.getAnimations().forEach(animation => animation.cancel());
@@ -116,11 +127,11 @@ function step(number, title, body, action, next) {
   const [name, ...labels] = scenarios[path];
   guide.innerHTML = `<small>Scenario 0${path} / 03</small><h3>${name}</h3>
     <ol>${labels.map((label,i)=>`<li class="${i<number?"done":i===number?"now":""}">${label}</li>`).join("")}</ol>
-    <button class="restart">↻ Restart scenario</button>`;
+    <button class="restart">Restart scenario</button>`;
   $(".restart").onclick = () => { switchPath(path); paths[path].focus({preventScroll:true}); };
   sample.innerHTML = `<small>${number===4 ? "Complete" : "Step "+(number+1)+" of 4"}</small>
     <h3 tabindex="-1">${title}</h3>${body}
-    <button class="button next">${action} <span aria-hidden="true">→</span></button>`;
+    <button class="button next">${action}</button>`;
   reveal(sample);
   $(".next").onclick = next;
   if (!paths.includes(document.activeElement)) $("#sample h3").focus({preventScroll:true});
