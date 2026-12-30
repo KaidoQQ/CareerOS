@@ -33,6 +33,12 @@ class BetaDelivery(unittest.TestCase):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.public, self.number, self.installer, self.record, self.pin = fixture(self.root)
 
+    def test_delivery_cli_argument_parsing(self):
+        with patch("sys.argv", ["beta_delivery", self.number, "folder", "out", "--verify-download", "copy"]):
+            with patch("sys.stderr"), self.assertRaises(SystemExit) as result:
+                beta_delivery.main()
+        self.assertEqual(result.exception.code, 2)
+
     def test_copy_from_invited_browser(self):
         import shutil
         copy = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()

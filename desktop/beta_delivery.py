@@ -65,15 +65,15 @@ def main():
     parser.add_argument("version")
     parser.add_argument("folder_id")
     parser.add_argument("destination", type=Path)
-    cli.add_argument("--verify-download", type=Path, help="Directory containing the three re-downloaded files")
-    cli.add_argument("--folder-pin", help="SHA-256 of the approved folder ID")
-    args = cli.parse_args()
+    parser.add_argument("--verify-download", type=Path, help="Directory containing the three re-downloaded files")
+    parser.add_argument("--folder-pin", help="SHA-256 of the approved folder ID")
+    args = parser.parse_args()
     if not package.is_beta(args.version):
         raise ValueError("Expected beta version")
     public = Path(__file__).with_name("update.pub").read_text("ascii").strip()
     if args.verify_download:
         if not args.folder_pin:
-            cli.error("--verify-download requires --folder-pin")
+            parser.error("--verify-download requires --folder-pin")
         original = (args.destination / "site-record.json").read_text("ascii")
         if json.loads(handoff(args.destination, args.folder_id, public, args.version)) != json.loads(original):
             raise ValueError("Local draft mismatch")
