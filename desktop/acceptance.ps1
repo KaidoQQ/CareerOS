@@ -35,6 +35,13 @@ foreach ($version in '0.0.9',$TargetVersion) {
     }
     Write-Host "Installer FileVersion $version ($numeric)"
     if ($version -eq $TargetVersion) {
+        # Silent upgrades must fail before modifying the installation and succeed once released.
+        $locked = [IO.File]::Open("$app\runtime\runtime.exe", 'Open', 'Read', 'None')
+        try {
+            $blocked = Start-Process -FilePath $setup -WindowStyle Hidden -PassThru -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-'
+            if (!$blocked.WaitForExit(60000) -or $blocked.ExitCode -ne 7) { throw 'Expected PrepareToInstall lock failure' }
+            if ((Get-FileHash $db).Hash -ne $before) { throw 'Blocked upgrade modified database' }
+        } finally { $locked.Dispose() }
         Copy-Item "$env:windir\System32\vcruntime140.dll" "$app\runtime\_internal\vcruntime140.dll"
         Copy-Item "$env:windir\System32\ucrtbase.dll" "$app\runtime\_internal\ucrtbase.dll"
         # The previous public test package did not include a version file or upgrade command.

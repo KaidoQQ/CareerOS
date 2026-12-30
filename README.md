@@ -52,9 +52,9 @@ Use **EN** or **RU** to switch languages. Job descriptions, saved letters and em
 
 ### Desktop quick setup
 
-Select **Try CareerOS** on the welcome screen or in Settings for a temporary demo. Search four sample roles, compare them with Alex’s resume, edit a sample letter and simulate a reply. The demo uses local templates and fictional records. It never calls an AI provider or sends an application. Reset or exit to discard your demo changes. Existing background jobs in the regular workspace keep running.
+Select **Try CareerOS** on the welcome screen or in Overview for a temporary demo. Search four sample roles, compare them with Alex’s resume, edit a sample letter and simulate a reply. The demo uses local templates and fictional records. It never calls an AI provider or sends an application. Reset or exit to discard your demo changes. Existing background jobs in the regular workspace keep running.
 
-A new desktop workspace offers a five-step tour. Skip it at any time or use **Settings → Replay tour**. Progress is stored locally with the desktop view. Navigation alone never starts a search, spends AI credits or submits an application.
+A new desktop workspace offers a five-step tour. Skip it at any time or use **Overview → Replay tour**. Progress is stored locally with the desktop view. Navigation alone never starts a search, spends AI credits or submits an application.
 
 Open **Settings → Connections**. All three services are optional.
 
