@@ -3,6 +3,7 @@ WORKDIR /app/frontend
 COPY frontend/package*.json ./
 RUN npm ci --no-audit --no-fund
 COPY frontend/src ./src
+COPY desktop/tauri.conf.json /app/desktop/tauri.conf.json
 COPY desktop/icons/icon.png /app/desktop/icons/icon.png
 RUN npm run build
 

@@ -3,6 +3,7 @@
 !requirements.txt
 !frontend/
 !desktop/
+!desktop/tauri.conf.json
 !desktop/icons/
 !desktop/icons/icon.png
 !frontend/package.json
