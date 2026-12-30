@@ -228,7 +228,17 @@ workflow or public release artifacts to deliver a closed candidate.
    Upload the verified installer, update.json and update.sig. Keep site-record.json
    local. Remove obsolete builds from this folder. Verify the uploaded SHA-256,
    check the link in an anonymous window and test with an invited account.
-3. After confirming access, use the site activation steps in website/README.md.
+3. Download all three files through an invited account into a new empty
+   directory. Before activation, compare the copy with the original export.
+   Use the approved repository variable for the pin, independently of the link.
+
+   ```powershell
+   $pin = gh variable get BETA_FOLDER_SHA256
+   python -m desktop.beta_delivery X.Y.Z-beta.N FOLDER_ID OUTPUT --verify-download COPY --folder-pin $pin
+   ```
+
+   A successful check only confirms the files. Confirm anonymous access
+   is denied separately. Use the site activation steps in website/README.md.
    The folder URL and hash are public after activation. Access control is on
    Drive. Revoking a grant cannot recall previously downloaded copies.
 
@@ -324,3 +334,13 @@ Run `python -m unittest tests.test_desktop_google tests.test_desktop_ai` and
 `python -m tests.desktop_runtime` from the repository root. Gmail and AI use
 test doubles. MCP uses a real stdio client and a temporary workspace.
 Pass a packaged runtime path to the second command to test the frozen build.
+
+## Closed beta acceptance
+
+Run the Windows beta upgrade workflow on a disposable hosted runner.
+It builds separate beta.2 and beta.3 installers from the selected source,
+checks the installed versions, probes a blocked upgrade with a live read-only
+MCP session, verifies the database and upgrade checkpoint after disconnect,
+and starts the installed desktop shell. It does not publish binaries or
+use the signing key. Run the release workflow separately for a real draft.
+Give invited users the [Windows testing guide](BETA_TESTING.md).
