@@ -1,3 +1,4 @@
+import Tour, { initialTour } from "./Tour";
 import BetaFeedback from "./BetaFeedback";
 import { tr, dateLocale, currentLanguage, subscribeLanguage, setLanguage } from "./locale";
 import Diagnostics, { isDesktop } from "./Desktop";
@@ -69,6 +70,7 @@ const navIcons = {
 
 function App({ user, desktop }) {
   const view = desktop?.view;
+  const [tour, setTour] = useState(() => initialTour(view));
   const [languageError, setLanguageError] = useState(false);
   useEffect(() => {
     if (!isDesktop) return;
@@ -138,11 +140,11 @@ function App({ user, desktop }) {
     if (!view || offline) return;
     const timer = setTimeout(() => {
       sequence = Math.max(Date.now(), sequence + 1);
-      post("desktop/view", { owner, selected, edit, filters, discovery: discovery.filters,
+      post("desktop/view", { owner, tour, selected, edit, filters, discovery: discovery.filters,
         tab: hash.slice(1), seq: sequence }).then(() => setSaveError(false), () => setSaveError(true));
     }, 180);
     return () => clearTimeout(timer);
-  }, [view, offline, owner, selected, edit, filters, discovery.filters, hash]);
+  }, [view, offline, owner, tour, selected, edit, filters, discovery.filters, hash]);
   const activeWorkspace = page === "discovery" ? discovery : page === "pipeline" ? board : null;
   const summary = page === "overview" || page === "pipeline";
   function quickSearch() {
@@ -268,6 +270,7 @@ function App({ user, desktop }) {
             </Button>
           </div>
         </header>
+        {isDesktop && state && <Tour step={tour} change={setTour} page={page} navigate={setPage}/>}
         {managed && page === "settings" && <p className="muted">{tr("У каждого пространства своя база. Ключи, файлы компьютера, почта и автоматическая отправка доступны только в локальном режиме.")}</p>}
         {managed && offline && <div role="alert" className="panel">{tr("Связь прервана. Сохраните изменения отдельно и откройте страницу входа заново.")}</div>}
         {!managed && offline && <Recovery owner={owner} selected={selected} edit={edit} filters={filters}
@@ -335,10 +338,14 @@ function App({ user, desktop }) {
                   busy,
                 }}
               />}
-            <div hidden={page !== "parseplus"}>
+            <div className="parse-guide" hidden={page !== "parseplus"}>
               <ParsePlus {...{ state, open, act, busy }} />
             </div>
             <div hidden={page !== "settings"}>
+              {isDesktop && tour < 0 && <button className="restart-tour" onClick={()=>{
+                setTour(0);
+                content.current?.scrollTo(0,0);
+              }}>{currentLanguage()==="en" ? "Replay tour" : "Повторить обучение"}</button>}
               <BetaFeedback key={owner} />
               <Settings active={page==="settings"} initial={["gmail","ai","mcp"].includes(sub)?sub:null} {...{ state, act, busy, collect, owner }} />
               <Button icon="check" onClick={() => setArchive(!archive)}>{tr("Проверка фильтра")}</Button>

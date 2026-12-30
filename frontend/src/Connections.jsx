@@ -72,6 +72,8 @@ export default function Connections({ owner, primary, activate, busy, initial })
       <p>{data.keys[provider] ? t("Ключ сохранён. Доступ к модели не проверялся.", "Key present. Model access has not been tested.") :
         provider==="gemini" ? t("Создайте ключ в Google AI Studio → API Keys.", "Create a key in Google AI Studio → API Keys.") :
           t("Скопируйте ключ из кабинета Infercom.", "Copy a key from your Infercom dashboard.")}</p>
+      <a href={provider==="gemini" ? "https://aistudio.google.com/apikey" : "https://infercom.ai/"}
+        target="_blank" rel="noopener noreferrer">{provider==="gemini" ? "Google AI Studio" : "Infercom"} ↗</a>
       {data.external.includes(provider) ? <p>{alerts.external}</p> :
         <form key={provider} onSubmit={e=>{e.preventDefault();save();}}>
           <label>API key · {provider}<input ref={key} type="password" autoComplete="new-password" maxLength={1024} required disabled={locked}/></label>
@@ -85,6 +87,10 @@ export default function Connections({ owner, primary, activate, busy, initial })
       {!data.google && <>
         <p>{t("В Google Cloud включите Gmail API. В Google Auth Platform → Clients создайте Desktop app и скачайте JSON. Выберите его здесь. Файл останется на компьютере.",
           "Enable Gmail API in Google Cloud. In Google Auth Platform → Clients create a Desktop app and download its JSON. Choose it here. The file stays on this computer.")}</p>
+        <div className="actions">
+          <a href="https://console.cloud.google.com/apis/library/gmail.googleapis.com" target="_blank" rel="noopener noreferrer">Gmail API ↗</a>
+          <a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noopener noreferrer">Google OAuth clients ↗</a>
+        </div>
         <label>{t("JSON клиента Google","Google client JSON")}<input type="file" accept=".json,application/json" disabled={locked}
           onChange={e=>{const file=e.target.files[0];e.target.value="";if(file) save(file);}}/></label>
       </>}

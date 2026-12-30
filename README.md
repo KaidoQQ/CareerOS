@@ -50,6 +50,18 @@ On first launch, create a workspace or import a trusted single-user installation
 
 Use **EN** or **RU** to switch languages. Job descriptions, saved letters and employer messages keep their original language.
 
+### Desktop quick setup
+
+A new desktop workspace offers a five-step tour. Skip it at any time or use **Settings → Replay tour**. Progress is stored locally with the desktop view. Navigation alone never starts a search, spends AI credits or submits an application.
+
+Open **Settings → Connections**. All three services are optional.
+
+- **AI** — Choose Gemini or Infercom, save a key in Windows credentials and select the default provider. A saved key indicates presence only. Setup does not make a paid test request.
+- **Gmail** — Enable Gmail API, create a Desktop app OAuth client in Google Cloud and select its downloaded JSON. CareerOS reads the client ID and secret locally. Choose **Open Gmail setup** and authorize the current profile in Google. Reply checks require additional metadata access.
+- **MCP** — Select a client, copy its configuration, run the local check and restart the client. Start with read-only access. The check does not verify that the external client has loaded its configuration.
+
+Provider keys and Google client credentials are shared across local profiles under the same Windows account. Gmail authorizations are profile-specific. Never share OAuth files, keys or your local MCP configuration.
+
 ## Windows setup
 
 For the browser-based app, run the local service from source. The Python package and launcher still use the project's former name, Job Studio.

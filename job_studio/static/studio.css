@@ -1232,3 +1232,15 @@ input:focus,textarea:focus,select:focus { box-shadow: 0 0 0 3px #ff84381c,0 0 20
 .connections [aria-pressed=true] { border-color:#ff943f; color:#ffac68; background:#ff8a2314; }
 .connections [role=status]:empty { display:none; }
 .connections .mcp-setup { padding:0; border:0; }
+
+.first-tour.panel { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:18px; margin-block:0 20px; padding:22px; background:linear-gradient(110deg,#352318,#1b1b1e 74%); border-color:#674029; }
+.first-tour div:first-child { flex:1 1 320px; }
+.first-tour small { color:#ffac68; font-weight:700; font-variant-numeric:tabular-nums; }
+.first-tour h2 { margin:6px 0; font-size:22px; }
+.first-tour p { line-height:1.55; margin:0; color:#e4d8cf; max-width:66ch; }
+.tour-highlight { outline:2px solid #ff984e; outline-offset:4px; border-radius:12px; }
+.restart-tour { margin-bottom:16px; }
+@media(prefers-reduced-motion:no-preference) {
+  .first-tour { animation:tour-in .25s ease-out; }
+  @keyframes tour-in { from { opacity:0; transform:translateY(6px) } }
+}

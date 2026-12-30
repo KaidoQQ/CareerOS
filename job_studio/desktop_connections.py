@@ -1,5 +1,4 @@
 """Local desktop setup. Return booleans only, never provider credentials."""
-from contextlib import closing
 import os
 import re
 import threading
@@ -20,7 +19,7 @@ def clean(value):
 
 
 def status(owner):
-    with closing(core.connect()) as db:
+    with core.connect() as db:
         exists = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='gmail_accounts'").fetchone()
         linked = bool(exists and db.execute("SELECT 1 FROM gmail_accounts WHERE owner=?", (owner,)).fetchone())
     return {

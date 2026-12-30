@@ -125,10 +125,40 @@ def check_private_feedback(page, url, token):
             writes.append(value)
             route.fulfill(json={"ok": True})
 
+    view = {}
+    def persist(route):
+        if route.request.method == "POST":
+            view.update(route.request.post_data_json)
+        route.fulfill(json={"view":view})
+
+    page.route("**/api/desktop/view", persist)
     page.route("**/api/desktop/connections", connections)
     page.route("**/api/desktop/diagnostics*", diagnostic)
     page.goto(url + "/#studio=" + token)
+    tour = page.locator(".first-tour")
+    tour.get_by_text("Start tour", exact=True).click()
+    expect(page.locator("#connections")).to_be_visible()
+    tour.get_by_text("Show me", exact=True).click()
+    expect(page.locator(".connection-tabs button").first).to_be_focused()
+    tour.get_by_text("Next", exact=True).click()
+    expect(page.locator(".search-profile")).to_be_visible()
+    tour.get_by_text("Next", exact=True).click()
+    tour.get_by_text("Show me", exact=True).click()
+    expect(page.locator(".discovery input[type=search]")).to_be_focused()
+    tour.get_by_text("Back", exact=True).click()
+    expect(tour).to_contain_text("2 / 5")
+    for step in (3, 4, 5):
+        tour.get_by_text("Next", exact=True).click()
+        expect(tour).to_contain_text(f"{step} / 5")
+    with page.expect_response(lambda r: r.url.endswith("/desktop/view") and
+                              r.request.method == "POST" and r.request.post_data_json.get("tour")==-1):
+        tour.get_by_text("Finish", exact=True).click()
+    page.reload()
     page.locator('[data-page="settings"]').click()
+    expect(tour).to_have_count(0)
+    page.get_by_text("Replay tour", exact=True).click()
+    tour.get_by_text("Skip tour", exact=True).click()
+    assert not writes
     setup = page.locator("#connections")
     setup.locator("select").select_option("gemini")
     setup.locator('input[type="password"]').fill("synthetic-key")

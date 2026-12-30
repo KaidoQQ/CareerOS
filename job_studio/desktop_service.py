@@ -91,6 +91,10 @@ class DesktopHandler(server.Handler):
             if not isinstance(value, dict) or type(value.get("seq")) is not int:
                 raise ValueError()
             state = {k: value[k] for k in ("owner", "tab", "selected", "filters", "edit", "discovery", "seq")}
+            if "tour" in value:
+                if type(value["tour"]) is not int or not -1 <= value["tour"] <= 5:
+                    raise ValueError()
+                state["tour"] = value["tour"]
             if (type(state["owner"]) is not int or state["owner"] < 1 or not isinstance(state["tab"], str)
                     or not isinstance(state["filters"], dict) or not isinstance(state["discovery"], dict)
                     or state["selected"] is not None and not isinstance(state["selected"], str)
