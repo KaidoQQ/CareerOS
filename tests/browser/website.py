@@ -86,6 +86,16 @@ def run():
             target = link.get_attribute("href")
             if target.startswith("#"):
                 expect(page.locator(target)).to_have_count(1)
+            elif target == "beta.html":
+                beta = browser.new_page(reduced_motion="reduce")
+                beta.goto((out / target).as_uri())
+                expect(beta.locator("main")).to_contain_text("no public beta download")
+                assert set(beta.locator("a").evaluate_all("links => links.map(a => a.getAttribute('href'))")) == {"index.html", "demo.html"}
+                assert beta.locator("script,form,[download]").count() == 0
+                for width in (360, 1280):
+                    beta.set_viewport_size({"width": width, "height": 800})
+                    assert beta.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                beta.close()
             elif target.startswith("demo.html"):
                 expect(link).to_have_attribute("target", "_blank")
             else:

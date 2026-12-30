@@ -1,3 +1,4 @@
+import BetaFeedback from "./BetaFeedback";
 import { tr, dateLocale, currentLanguage, subscribeLanguage, setLanguage } from "./locale";
 import Diagnostics, { isDesktop } from "./Desktop";
 import { CopperWave } from "./CopperWave";
@@ -338,6 +339,7 @@ function App({ user, desktop }) {
               <ParsePlus {...{ state, open, act, busy }} />
             </div>
             <div hidden={page !== "settings"}>
+              <BetaFeedback key={owner} />
               <Settings {...{ state, act, busy, collect }} />
               <Button icon="check" onClick={() => setArchive(!archive)}>{tr("Проверка фильтра")}</Button>
               {archive && page === "settings" && <FilterReview key={owner} owner={owner} />}
