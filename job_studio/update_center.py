@@ -50,7 +50,7 @@ def staged(root, info, public, current):
         raise ValueError("Package changed")
     path = folder / info["file"]
     if (path.is_symlink() or path.resolve() != path or not path.is_file()
-            or path.stat().st_size != info["size"]
+            or path.stat().st_nlink != 1 or path.stat().st_size != info["size"]
             or {p.name for p in folder.iterdir()} != {"update.json", "update.sig", path.name}):
         raise ValueError("Unexpected installer contents")
     return path
@@ -97,6 +97,7 @@ class Center:
         except (OSError, ValueError):
             saved = {}
         self.auto = saved.get("auto") is True
+        self.days = 7 if saved.get("days") == 7 else 1
         self.checked = saved.get("checked", 0)
         if type(self.checked) is not int or not 0 <= self.checked <= time.time():
             self.checked = 0
@@ -125,28 +126,39 @@ class Center:
 
     def save(self):
         storage(self.data)
-        values = dict(auto=self.auto, checked=self.checked, skip=self.skip, history=self.history, attempt=self.attempt)
+        values = dict(auto=self.auto, days=self.days, checked=self.checked, skip=self.skip, history=self.history, attempt=self.attempt)
         if self.offer:
             values.update(manifest=base64.b64encode(self.raw).decode("ascii"), signature=self.sig.decode("ascii"))
         core.write_config(self.path, values)
 
     def status(self):
         with self.lock:
-            return dict(version=self.current, beta=self.beta, auto=self.auto, checked=self.checked,
+            return dict(version=self.current, beta=self.beta, auto=self.auto, days=self.days, checked=self.checked,
                         offer=self.offer, hidden=bool(self.offer and self.skip == self.offer["version"]),
                         progress=self.progress, job=self.job, error=self.error, ready=self.ready,
                         queued=self.queued, result=self.result, headless=self.headless,
                         history=[dict(version=n, notes=notes_for(n)) for n in self.history])
 
+    def check_due(self):
+        with self.lock:
+            if (self.auto and not self.headless and not self.stop.is_set()
+                    and not self.job and not self.queued and not self.ready
+                    and time.time() - self.checked >= self.days * 86400):
+                self._start("check")
+
     def schedule(self):
         if self.headless:
             return
+        if self.attempt:
+            self.attempt = ""
+            try:
+                self.save()
+            except (OSError, ValueError):
+                self.error = "local"
+
         def loop():
             while not self.stop.wait(30):
-                with self.lock:
-                    if (self.auto and not self.job and not self.queued and not self.ready
-                            and time.time() - self.checked >= 86400):
-                        self._start("check")
+                self.check_due()
         threading.Thread(target=loop, daemon=True).start()
 
     def action(self, value):
@@ -154,13 +166,26 @@ class Center:
             if not isinstance(value, dict) or self.stop.is_set():
                 raise ValueError()
             action = value.get("action")
+            allowed = {"action", "version"}
+            if action == "auto":
+                allowed.update(("enabled", "days"))
+            if set(value) - allowed or action not in ("auto", "check", "cancel", "skip", "download", "install"):
+                raise ValueError("Invalid update action")
             if self.job:
                 if action == "cancel" and self.job == "download":
                     self.cancel.set()
                 return self.status()
             if action == "auto" and type(value.get("enabled")) is bool:
-                self.auto = value["enabled"]
-                self.save()
+                days = value.get("days", self.days)
+                if type(days) is not int or days not in (1, 7):
+                    raise ValueError("Invalid check interval")
+                previous = self.auto, self.days
+                self.auto, self.days = value["enabled"], days
+                try:
+                    self.save()
+                except (OSError, ValueError):
+                    self.auto, self.days = previous
+                    raise
             elif action == "check" and not self.queued:
                 self.skip = ""
                 self._start(action)
@@ -236,7 +261,7 @@ class Center:
                 self.error, self.job = error, ""
                 try:
                     self.save()
-                except OSError:
+                except (OSError, ValueError):
                     self.error = "local"
 
     def _download(self):
@@ -254,7 +279,7 @@ class Center:
                 self.ready = True
                 return
             except (OSError, ValueError, InvalidSignature):
-                if target.is_symlink() or target.resolve() != target:
+                if not target.is_dir() or target.is_symlink() or target.resolve() != target:
                     raise ValueError("Unexpected cache location")
                 target.rename(root / ("invalid-" + uuid4().hex))
         if self.beta:

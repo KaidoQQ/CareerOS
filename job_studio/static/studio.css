@@ -1311,6 +1311,10 @@ aside .update-badge {
 .updates-auto { margin:0; font-size:14px; cursor:pointer; }
 .updates-auto input { width:18px; height:18px; flex-shrink:0; margin:0; accent-color:var(--primary); }
 .updates-transfer progress { min-width:0; width:100%; accent-color:var(--primary); }
+.updates > select { max-width:240px; }
+.updates .release-notes { width:min(500px,92vw); margin:auto; color:var(--ink); }
+.updates .release-notes::backdrop { background:rgb(0 0 0 / 70%); }
+.updates .release-notes p { margin:18px 0; }
 .updates summary { cursor:pointer; font-size:15px; font-weight:650; }
 .updates details article { padding-top:14px; }
 .updates details article p { color:var(--muted); margin-top:4px; }

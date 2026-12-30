@@ -38,10 +38,14 @@ export function useUpdates(enabled, visible) {
     if (posting) return;
     ++serial.current;
     lock(true);
+    if (action === "auto") set({ ...data, auto: extra.enabled, days: extra.days ?? data.days });
     try {
       set(await post(endpoint, { action, version: data?.offer?.version, ...extra }));
       fail(false);
-    } catch { fail(true); }
+    } catch {
+      if (action === "auto") set(data);
+      fail(true);
+    }
     finally { lock(false); }
   }
   return { data, failed, posting, act };
@@ -52,6 +56,7 @@ export default function Updates({ updates }) {
   const lang = currentLanguage();
   const t = (ru, en) => lang === "en" ? en : ru;
   const [confirm, ask] = useState(null);
+  const notes = useRef(null);
   if (!data) return <p role="status">{failed ? t("Обновления недоступны", "Updates unavailable") : t("Загрузка…", "Loading…")}</p>;
   const { version, offer, ready, queued, job, result, beta } = data;
   const busy = posting || Boolean(job);
@@ -114,10 +119,21 @@ export default function Updates({ updates }) {
     </div>}
     <label className="updates-auto"><input type="checkbox" checked={data.auto} disabled={busy || data.headless}
       onChange={event => act("auto", {enabled:event.target.checked})}/>
-      {t("Проверять раз в сутки, пока приложение работает", "Check daily while the app is running")}
+      {t("Проверять обновления, пока приложение работает", "Check for updates while the app is running")}
     </label>
+    {data.auto && <select aria-label={t("Частота проверок", "Check frequency")} value={data.days || 1}
+      disabled={busy || data.headless} onChange={event => act("auto", {enabled: true, days: Number(event.target.value)})}>
+      <option value="1">{t("Раз в сутки", "Daily")}</option>
+      <option value="7">{t("Раз в неделю", "Weekly")}</option>
+    </select>}
     <small className="muted">{data.checked ? t("Последняя проверка", "Last check") + " · " + new Date(data.checked * 1000).toLocaleString(dateLocale()) :
       t("Проверка обращается к GitHub. Загрузка только по запросу.", "Checks contact GitHub. Downloads only start on request.")}</small>
+    <div><button onClick={() => notes.current.showModal()}>{t("Что нового", "What’s new")}</button></div>
+    <dialog ref={notes} className="panel release-notes" aria-labelledby="release-title">
+      <h2 id="release-title">{t("Что нового", "What’s new")} · {version}</h2>
+      <p>{data.history[0]?.notes?.[lang] || t("Нет описания выпуска", "No release notes")}</p>
+      <button onClick={() => notes.current.close()}>{t("Закрыть", "Close")}</button>
+    </dialog>
     <details>
       <summary>{t("История версий", "Version history")}</summary>
       {data.history.map(item => <article key={item.version}><strong>{item.version}</strong>

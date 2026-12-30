@@ -141,6 +141,7 @@ def main():
     data = configure()
     from job_studio import desktop_workspace as workspace
     if args.install_approved:
+        verify_bundle()
         from job_studio.update_center import install_approved
         install_approved(data)
         return
