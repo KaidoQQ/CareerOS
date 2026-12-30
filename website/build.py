@@ -3,6 +3,9 @@ import argparse
 import base64
 from html import escape
 import json
+import os
+import hashlib
+from desktop import beta_delivery
 from pathlib import Path
 import shutil
 import subprocess
@@ -66,7 +69,23 @@ PUBLIC = {
 }
 
 
-def build(out, release=None):
+def beta_access(record, key, pin):
+    if record:
+        try:
+            info, url = beta_delivery.validate(record, key)
+            if hashlib.sha256(url.rsplit("/", 1)[1].encode("ascii")).hexdigest() != pin:
+                raise ValueError("Unexpected beta destination")
+            return (f'<p>Windows x64 · {info["version"]} · {info["size"] / 1048576:.1f} MiB</p>'
+                    f'<a class="button" rel="noreferrer" href="{url}">Open private download ↗</a>'
+                    f'<p>Choose {info["file"]}. Compare its SHA-256 with this value before opening.</p>'
+                    f'<code>{info["sha256"]}</code>')
+        except (InvalidSignature, ValueError, TypeError, KeyError, AttributeError, RecursionError):
+            print("Beta metadata rejected. Private link disabled.")
+    return '<p class="beta-wait">The next Windows build is being prepared.</p>'
+
+
+def build(out, release=None, *, beta_record="", beta_pin=""):
+
     out.mkdir(exist_ok=True, parents=True)
     if set(p.name for p in out.iterdir()) - PUBLIC:
         raise ValueError("Build directory must contain public assets only")
@@ -94,6 +113,10 @@ def build(out, release=None):
                                     .replace("@VERIFY@", verification), "utf8")
     for page in ("demo.html", "beta.html"):
         source = (ROOT / "src" / page).read_text("utf8")
+        if page == "beta.html":
+            key = ROOT.parent / "desktop/update.pub"
+            source = source.replace("@BETA_ACCESS@", beta_access(
+                beta_record, key.read_text("ascii").strip() if key.is_file() else "", beta_pin))
         (out / page).write_text(source.replace("@LOGO@", "data:image/png;base64," +
                                             base64.b64encode(logo).decode("ascii")), "utf8")
     for name in PUBLIC - {"index.html", "demo.html", "beta.html"}:
@@ -112,4 +135,6 @@ if __name__ == "__main__":
                 release = latest(key.read_text("ascii").strip())
             except (InvalidSignature, ValueError, TypeError, KeyError, OSError, subprocess.SubprocessError):
                 print("Stable release unavailable or unverified. Download disabled.")
-    build(ROOT / "dist", release)
+    build(ROOT / "dist", release,
+          beta_record=os.environ.get("BETA_HANDOFF", "") if args.latest else "",
+          beta_pin=os.environ.get("BETA_FOLDER_SHA256", ""))

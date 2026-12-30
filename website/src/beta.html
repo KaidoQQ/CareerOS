@@ -13,16 +13,17 @@
 <nav><a class="brand" href="index.html"><img src="@LOGO@" alt="">CareerOS</a><a href="demo.html">Try the demo ↗</a></nav>
 <div class="beta-intro">
 <small>Closed beta · Windows x64</small>
-<h1>Take CareerOS for a test drive.</h1>
-<p>Set aside 20–30 minutes. Use the sample jobs to check that your work survives a restart. No email account, API key or real application is needed.</p>
+<h1>Test CareerOS on Windows.</h1>
+<p>Access is by invitation. There is no public beta download. Sign in to Google Drive with the address you used for your invitation.</p>
+@BETA_ACCESS@
 </div>
 <div class="beta-notes">
-<h2>Before you start</h2>
-<p>Access is by invitation. There is no public beta download. Wait for the organizer to confirm the signed installer, publisher and SHA-256. Stop if Windows cannot verify the publisher. Keep security settings enabled.</p>
-<h2>Try the workflow</h2>
-<p>Use a fresh Windows profile or disposable virtual machine. Check navigation and search. Save a draft on a sample job and restart. Only test recovery in a separate empty profile. Never send an application.</p>
+<h2>Check the installer</h2>
+<p>Use Windows 10 or 11 x64. In PowerShell, run Get-FileHash with the path to the downloaded file. Check the full hash above. A beta may lack a Windows publisher signature. Stop if Windows blocks installation or the hash differs. Keep security settings enabled.</p>
+<h2>Try a real vacancy</h2>
+<p>Open Parse Plus, paste a public job link and check the title, location and salary. Save a draft, restart CareerOS and find it again. Skip AI and Gmail setup if you prefer. You do not need to submit an application.</p>
 <h2>Share your results</h2>
-<p>Open Settings → Feedback and bug reports if available. Use the offline form from your invitation to record the uninstall step. Send one final JSON file privately to the organizer. Leave out personal documents, logs and screenshots.</p>
+<p>Open Settings → Feedback and bug reports. Send your results privately to the organizer. Leave out personal documents, logs, contact details and screenshots.</p>
 </div>
 <a class="button" href="index.html">Back to CareerOS</a>
 </main>

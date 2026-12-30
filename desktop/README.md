@@ -184,12 +184,33 @@ Legacy preview installers may display beta.1 while reporting a stable core
 internally. Do not expect those builds to discover beta updates automatically.
 
 For a real candidate, a protected tag `careeros-vX.Y.Z-beta.N` must point to
-the current main tip and match the configured base. Strict inventory review
-and the desktop-signing environment approval are mandatory. The signing job
-rechecks the installer hash, signs the manifest and creates a prerelease
-draft without marking it latest. Never use public workflow artifacts for
-confidential builds. Review distribution rights and access before sharing.
-Stable tags continue to require PFX or SignPath.
+the current main tip and match the configured base. A Windows job verifies
+the full payload, embedded notices and six exact beta redistribution
+decisions in `desktop/beta-distribution.json`. These decisions apply only to
+the pinned binaries and notices. A new component or changed fingerprint
+requires separate review. They do not constitute SignPath approval.
+Stable tags retain the original strict inventory and PFX or SignPath checks.
+
+The beta package goes directly to a draft prerelease accessible to repository
+writers. The desktop-signing environment requires owner approval. Its job
+checks the draft ID, prerelease status and build digest before signing the
+manifest. Leave this draft unpublished. Do not use the public Windows smoke
+workflow or public release artifacts to deliver a closed candidate.
+
+### Hand off a private Windows beta
+
+1. After approval, run `python -m desktop.beta_delivery X.Y.Z-beta.N FOLDER_ID OUTPUT`
+   with authenticated GitHub CLI access and a new local directory outside
+   the repository. This exports only the expected files and checks Ed25519,
+   version, name, size and digest. Never execute the installer in CI.
+2. Use a dedicated restricted Drive folder. Confirm general access is Restricted,
+   disable resharing by editors and grant Viewer only to invited accounts.
+   Upload the verified installer, update.json and update.sig. Keep site-record.json
+   local. Remove obsolete builds from this folder. Verify the uploaded SHA-256,
+   check the link in an anonymous window and test with an invited account.
+3. After confirming access, use the site activation steps in website/README.md.
+   The folder URL and hash are public after activation. Access control is on
+   Drive. Revoking a grant cannot recall previously downloaded copies.
 
 For production, commit the SHA-256 fingerprint of the publisher certificate
 as a single 64-character hexadecimal line in `desktop/publisher.sha256`.
