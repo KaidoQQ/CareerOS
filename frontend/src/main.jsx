@@ -1,4 +1,5 @@
 import Tour, { initialTour } from "./Tour";
+import DemoWorkspace from "./DemoWorkspace";
 import BetaFeedback from "./BetaFeedback";
 import { tr, dateLocale, currentLanguage, subscribeLanguage, setLanguage } from "./locale";
 import Diagnostics, { isDesktop } from "./Desktop";
@@ -71,6 +72,8 @@ const navIcons = {
 function App({ user, desktop }) {
   const view = desktop?.view;
   const [tour, setTour] = useState(() => initialTour(view));
+  const [demo, setDemo] = useState(false);
+  const tryDemo = () => setDemo(true);
   const [languageError, setLanguageError] = useState(false);
   useEffect(() => {
     if (!isDesktop) return;
@@ -161,6 +164,11 @@ function App({ user, desktop }) {
   const [focusSearch, setFocusSearch] = useState(false);
   useEffect(() => {
     function shortcut(event) {
+      if (document.querySelector(".demo-workspace[open]")) {
+        if ((event.altKey && ["ArrowLeft","ArrowRight"].includes(event.key)) ||
+            ((event.ctrlKey || event.metaKey) && event.code === "KeyK")) event.preventDefault();
+        return;
+      }
       if (isDesktop && event.altKey && ["ArrowLeft", "ArrowRight"].includes(event.key)) {
         event.preventDefault();
         history.go(event.key === "ArrowLeft" ? -1 : 1);
@@ -222,6 +230,7 @@ function App({ user, desktop }) {
   }
   return (
     <>
+      {isDesktop && demo && <DemoWorkspace exit={()=>setDemo(false)}/>}
       <div className={"shell view-" + page}>
       <aside>
         <Brand />
@@ -270,7 +279,7 @@ function App({ user, desktop }) {
             </Button>
           </div>
         </header>
-        {isDesktop && state && <Tour step={tour} change={setTour} page={page} navigate={setPage}/>}
+        {isDesktop && state && <Tour step={tour} change={setTour} page={page} navigate={setPage} tryDemo={tryDemo}/>}
         {managed && page === "settings" && <p className="muted">{tr("У каждого пространства своя база. Ключи, файлы компьютера, почта и автоматическая отправка доступны только в локальном режиме.")}</p>}
         {managed && offline && <div role="alert" className="panel">{tr("Связь прервана. Сохраните изменения отдельно и откройте страницу входа заново.")}</div>}
         {!managed && offline && <Recovery owner={owner} selected={selected} edit={edit} filters={filters}
@@ -342,6 +351,9 @@ function App({ user, desktop }) {
               <ParsePlus {...{ state, open, act, busy }} />
             </div>
             <div hidden={page !== "settings"}>
+              {isDesktop && tour !== 0 && <Button icon="spark" className="restart-tour demo-launch" onClick={tryDemo}>
+                {currentLanguage()==="en" ? "Try CareerOS" : "Попробовать CareerOS"}
+              </Button>}
               {isDesktop && tour < 0 && <button className="restart-tour" onClick={()=>{
                 setTour(0);
                 content.current?.scrollTo(0,0);
