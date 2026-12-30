@@ -85,6 +85,7 @@ def run_session(core, data):
             page.get_by_text("Отменить импорт",exact=True).click()
             expect(page.get_by_text("Удалено карточек · 1")).to_be_visible()
             assert not errors, errors
+            check_private_feedback(browser.new_page(), url, token)
             browser.close()
     finally:
         process.terminate()
@@ -95,6 +96,39 @@ def run_session(core, data):
             process.wait()
         finally:
             process.stdout.close()
+
+
+def check_private_feedback(page, url, token):
+    def desktop(route):
+        response = route.fetch()
+        html = response.text().replace("<html ", '<html data-desktop="true" ', 1)
+        route.fulfill(response=response, body=html)
+
+    page.route(url + "/", desktop)
+    page.add_init_script("localStorage.setItem('careeros.language','en')")
+    probes = []
+
+    def diagnostic(route):
+        probes.append(route.request.method)
+        route.fulfill(json={"checks": [["Python", True, "private path"], ["Career-Ops", False, "private message"],
+                                       ["Google OAuth", True, "private account"]]})
+
+    page.route("**/api/desktop/diagnostics*", diagnostic)
+    page.goto(url + "/#studio=" + token)
+    page.locator('[data-page="settings"]').click()
+    panel = page.locator(".beta-feedback")
+    panel.locator("summary").click()
+    panel.get_by_text("Report a bug", exact=True).click()
+    assert not probes
+    panel.get_by_text("Include Python", exact=False).click()
+    panel.get_by_text("Remove diagnostics", exact=True).wait_for()
+    preview = panel.locator("textarea")
+    assert json.loads(preview.input_value()) == {
+        "format": 1, "type": "bug", "step": "launch", "issue": "error",
+        "diagnostics": {"python": True, "scoring": False}}
+    panel.get_by_text("Remove diagnostics", exact=True).click()
+    assert "diagnostics" not in json.loads(preview.input_value())
+    assert probes == ["GET"]
 
 
 def check_mail_review(page):
@@ -215,6 +249,19 @@ def check_workspace(page, url, token, core):
     page.keyboard.press("Control+k")
     expect(page.locator("#inbox .toolbar input")).to_be_focused()
     page.get_by_role("button", name="Настройки", exact=True).click()
+    feedback = page.locator(".beta-feedback")
+    feedback.locator("summary").click()
+    feedback.locator('input[type="checkbox"]').check()
+    for result in feedback.locator("select").all():
+        result.select_option("passed")
+    preview = feedback.locator("textarea")
+    from job_studio.beta import STEPS
+    assert json.loads(preview.input_value()) == {
+        "format": 1, "version": "0.1.0-beta.1", "checks": dict.fromkeys(STEPS, "passed")}
+    feedback.locator("button").first.click()
+    assert json.loads(preview.input_value()) == {
+        "format": 1, "type": "bug", "step": "launch", "issue": "error"}
+    feedback.locator("summary").click()
     panel = page.locator(".mcp-setup")
     panel.locator("summary").click()
     snippet = panel.locator("textarea")

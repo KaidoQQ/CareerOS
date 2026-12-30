@@ -1214,3 +1214,11 @@ input:focus,textarea:focus,select:focus { box-shadow: 0 0 0 3px #ff84381c,0 0 20
 .mcp-body ol {padding-left:1.4rem;line-height:1.65}
 .mcp-body .mcp-warning {border-left:3px solid #e69458;padding-left:12px}
 @media (max-width:560px) {.mcp-body {padding:0 16px 18px}.mcp-setup summary {padding:18px 16px}}
+
+.beta-feedback { margin-block: 0 20px; padding: 18px 22px; }
+.beta-feedback summary { cursor: pointer; font-weight: 650; }
+.beta-feedback :is(p,h3,label,textarea) { display:block; margin-block:14px; }
+.beta-feedback input[type=checkbox] { width:auto; margin-inline-end:8px; }
+.beta-feedback :is(select,textarea) { width:100%; margin-top:6px; }
+.beta-feedback .beta-steps { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:0 18px; }
+.beta-feedback [role=status] { margin-inline-start:10px; }

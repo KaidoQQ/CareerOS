@@ -58,7 +58,7 @@ def latest(key):
 
 
 PUBLIC = {
-    "index.html", "style.css", "compass.js", "site.js", "demo.html", "demo.js", "tour.mp4", "tour.jpg", "tour.en.vtt",
+    "index.html", "style.css", "compass.js", "site.js", "beta.html", "demo.html", "demo.js", "tour.mp4", "tour.jpg", "tour.en.vtt",
     "bricolage-grotesque.woff2", "bricolage-grotesque-OFL.txt",
     "manrope.woff2", "manrope-OFL.txt",
     "unbounded.woff2", "unbounded-OFL.txt",
@@ -91,10 +91,11 @@ def build(out, release=None):
     html = html.replace("@LOGO@", "data:image/png;base64," + base64.b64encode(logo).decode("ascii"))
     (out / "index.html").write_text(html.replace("@ACTION@", action).replace("@VERSION@", status)
                                     .replace("@VERIFY@", verification), "utf8")
-    demo = (ROOT / "src/demo.html").read_text("utf8")
-    (out / "demo.html").write_text(demo.replace("@LOGO@", "data:image/png;base64," +
-                                                  base64.b64encode(logo).decode("ascii")), "utf8")
-    for name in PUBLIC - {"index.html", "demo.html"}:
+    for page in ("demo.html", "beta.html"):
+        source = (ROOT / "src" / page).read_text("utf8")
+        (out / page).write_text(source.replace("@LOGO@", "data:image/png;base64," +
+                                            base64.b64encode(logo).decode("ascii")), "utf8")
+    for name in PUBLIC - {"index.html", "demo.html", "beta.html"}:
         shutil.copyfile(ROOT / "src" / name, out / name)
 
 
