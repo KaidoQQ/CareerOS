@@ -54,7 +54,7 @@ class DesktopHandler(server.Handler):
     def do_POST(self):
         from .http_rejection import discard_rejected_body
 
-        if self.path not in ("/api/desktop/view", "/api/desktop/pdf", "/api/desktop/language"):
+        if self.path not in ("/api/desktop/view", "/api/desktop/pdf", "/api/desktop/language", "/api/desktop/connections"):
             return super().do_POST()
         origin = self.server.recovery.origin
         if (self.headers.get_all("Host") != [origin[7:]] or self.headers.get_all("Origin") != [origin]
@@ -66,6 +66,16 @@ class DesktopHandler(server.Handler):
             if not 0 < length <= 200000:
                 raise ValueError()
             value = json.loads(self.rfile.read(length))
+            if self.path == "/api/desktop/connections":
+                from .desktop_connections import setup
+                try:
+                    result = setup(value)
+                except (KeyError, TypeError, ValueError) as exc:
+                    code = str(exc) if str(exc) in ("external", "exists", "local") else "invalid"
+                    return self.reply({"error": "Check connection settings", "code": code}, 400)
+                except Exception:
+                    return self.reply({"error": "Connection setup unavailable", "code": "vault"}, 500)
+                return self.reply(result)
             if self.path == "/api/desktop/language":
                 with self.guard:
                     try:

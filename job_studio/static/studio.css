@@ -1222,3 +1222,13 @@ input:focus,textarea:focus,select:focus { box-shadow: 0 0 0 3px #ff84381c,0 0 20
 .beta-feedback :is(select,textarea) { width:100%; margin-top:6px; }
 .beta-feedback .beta-steps { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:0 18px; }
 .beta-feedback [role=status] { margin-inline-start:10px; }
+
+.connections { display:grid; gap:16px; }
+.connections h2,.connections h3,.connections p { margin:0; }
+.connections .actions { justify-content:space-between; }
+.connections :is(form,label) { display:grid; gap:8px; max-width:640px; }
+.connections button { justify-self:start; }
+.connections .connection-tabs { display:flex; flex-wrap:wrap; gap:8px; }
+.connections [aria-pressed=true] { border-color:#ff943f; color:#ffac68; background:#ff8a2314; }
+.connections [role=status]:empty { display:none; }
+.connections .mcp-setup { padding:0; border:0; }

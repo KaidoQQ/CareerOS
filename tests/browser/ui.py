@@ -113,9 +113,42 @@ def check_private_feedback(page, url, token):
         route.fulfill(json={"checks": [["Python", True, "private path"], ["Career-Ops", False, "private message"],
                                        ["Google OAuth", True, "private account"]]})
 
+    writes = []
+
+    def connections(route):
+        value = route.request.post_data_json
+        if value["action"] == "status":
+            route.fulfill(json={"keys": {"gemini": any(v["action"] == "ai" for v in writes),
+                                         "infercom": False}, "external": [],
+                                "google": any(v["action"] == "google" for v in writes), "linked": False})
+        else:
+            writes.append(value)
+            route.fulfill(json={"ok": True})
+
+    page.route("**/api/desktop/connections", connections)
     page.route("**/api/desktop/diagnostics*", diagnostic)
     page.goto(url + "/#studio=" + token)
     page.locator('[data-page="settings"]').click()
+    setup = page.locator("#connections")
+    setup.locator("select").select_option("gemini")
+    setup.locator('input[type="password"]').fill("synthetic-key")
+    setup.get_by_role("button", name="Save key").click()
+    expect(setup.locator('input[type="password"]')).to_have_value("")
+    expect(setup).to_contain_text("Key present")
+    assert writes[0]["provider"] == "gemini"
+    setup.get_by_role("button", name="Gmail", exact=True).click()
+    upload = setup.locator('input[type="file"]')
+    upload.set_input_files(dict(name="wrong.json", mimeType="application/json", buffer=b'{"web":{}}'))
+    expect(setup.get_by_role("alert")).to_be_visible()
+    assert len(writes) == 1
+    page.once("dialog", lambda dialog: dialog.accept())
+    upload.set_input_files(dict(name="client.json", mimeType="application/json", buffer=json.dumps({
+        "installed":{"client_id":"test.apps.googleusercontent.com","client_secret":"demo","other":"ignore"}
+    }).encode()))
+    expect(setup).to_contain_text("Google client configured")
+    assert set(writes[-1]) == {"action","owner","clientId","secret"}
+    setup.get_by_role("button", name="MCP", exact=True).click()
+    expect(setup.locator("textarea")).to_be_visible()
     panel = page.locator(".beta-feedback")
     panel.locator("summary").click()
     panel.get_by_text("Report a bug", exact=True).click()

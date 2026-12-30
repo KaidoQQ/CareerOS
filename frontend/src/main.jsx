@@ -340,7 +340,7 @@ function App({ user, desktop }) {
             </div>
             <div hidden={page !== "settings"}>
               <BetaFeedback key={owner} />
-              <Settings {...{ state, act, busy, collect }} />
+              <Settings active={page==="settings"} initial={["gmail","ai","mcp"].includes(sub)?sub:null} {...{ state, act, busy, collect, owner }} />
               <Button icon="check" onClick={() => setArchive(!archive)}>{tr("Проверка фильтра")}</Button>
               {archive && page === "settings" && <FilterReview key={owner} owner={owner} />}
             </div>
