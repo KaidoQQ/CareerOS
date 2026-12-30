@@ -147,7 +147,7 @@ def javascript(inv):
     entries = {}
     for key, info in output["inputs"].items():
         if not key.startswith("node_modules/"):
-            if not key.startswith("src/") and key != "../desktop/icons/icon.png":
+            if not key.startswith("src/") and key not in {"../desktop/icons/icon.png", "../desktop/tauri.conf.json"}:
                 raise ValueError("Unrecognized frontend input")
             continue
         path = (ROOT / "frontend" / key).parent
