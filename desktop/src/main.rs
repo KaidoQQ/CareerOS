@@ -18,6 +18,7 @@ const DESKTOP: bool = cfg!(feature = "desktop");
 
 struct Backend {
     child: Child,
+    normal_exit: bool,
     // Closing the last handle also cleans up on an unexpected shell exit.
     _job: OwnedHandle,
 }
@@ -92,7 +93,11 @@ impl Backend {
             let _ = child.wait();
             return Err(error);
         }
-        let mut backend = Backend { child, _job: group };
+        let mut backend = Backend {
+            child,
+            normal_exit: false,
+            _job: group,
+        };
         let output = backend.child.stdout.take().unwrap();
         let pid = backend.child.id();
         let (tx, rx) = mpsc::channel();
@@ -137,10 +142,31 @@ impl Backend {
 
 impl Drop for Backend {
     fn drop(&mut self) {
+        if DESKTOP && self.normal_exit {
+            if let Some(mut input) = self.child.stdin.take() {
+                let _ = input.write_all(b"QUIT\n");
+            }
+        }
         drop(self.child.stdin.take());
         let deadline = Instant::now() + Duration::from_secs(3);
         while Instant::now() < deadline {
-            if let Ok(Some(_)) = self.child.try_wait() {
+            if let Ok(Some(status)) = self.child.try_wait() {
+                // Spawn outside the backend kill-on-close job. No network-supplied path or args.
+                if DESKTOP && self.normal_exit && status.code() == Some(42) {
+                    if let Ok(exe) = std::env::current_exe() {
+                        if let Some(dir) = exe.parent() {
+                            let runtime = dir.join("runtime");
+                            let _ = Command::new(runtime.join("runtime.exe"))
+                                .current_dir(runtime)
+                                .arg("--install-approved")
+                                .creation_flags(0x08000000)
+                                .stdin(Stdio::null())
+                                .stdout(Stdio::null())
+                                .stderr(Stdio::null())
+                                .spawn();
+                        }
+                    }
+                }
                 return;
             }
             thread::sleep(Duration::from_millis(40));
@@ -351,7 +377,12 @@ fn main() {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 use windows_sys::Win32::UI::WindowsAndMessaging::{IDNO, IDYES};
                 match close_choice(window) {
-                    IDYES => {}
+                    IDYES => {
+                        let state = window.state::<std::sync::Mutex<Option<Backend>>>();
+                        if let Some(backend) = state.lock().unwrap().as_mut() {
+                            backend.normal_exit = true;
+                        };
+                    }
                     IDNO => {
                         api.prevent_close();
                         if window.hide().is_ok() {

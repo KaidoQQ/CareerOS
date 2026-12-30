@@ -62,19 +62,22 @@ def latest(key):
 
 
 PUBLIC = {
-    "index.html", "style.css", "compass.js", "site.js", "beta.html", "demo.html", "demo.js", "tour.mp4", "tour.jpg", "tour.en.vtt",
+    "index.html", "style.css", "compass.js", "site.js", "beta.html", "demo.html", "demo.js", "beta-update.json", "tour.mp4", "tour.jpg", "tour.en.vtt",
     "bricolage-grotesque.woff2", "bricolage-grotesque-OFL.txt",
     "manrope.woff2", "manrope-OFL.txt",
     "unbounded.woff2", "unbounded-OFL.txt",
 }
 
 
-def beta_access(record, key, pin):
+def beta_access(record, key, pin, *, feed=None):
     if record:
         try:
             info, url = beta_delivery.validate(record, key)
             if hashlib.sha256(url.rsplit("/", 1)[1].encode("ascii")).hexdigest() != pin:
                 raise ValueError("Unexpected beta destination")
+            if feed is not None:
+                data = json.loads(record)
+                feed.update({field: data[field] for field in ("manifest", "signature")})
             return (f'<p>Windows x64 · {info["version"]} · {info["size"] / 1048576:.1f} MiB</p>'
                     f'<a class="button" rel="noreferrer" href="{url}">Open private download ↗</a>'
                     f'<p>Choose {info["file"]}. Compare its SHA-256 with this value before opening.</p>'
@@ -97,7 +100,7 @@ def build(out, release=None, *, beta_record="", beta_pin=""):
         status = f'Version {version} · <a href="#verify">Verify download</a>'
         verification = f'<details id="verify"><summary>How can I verify the download?</summary><p>Run Get-FileHash on the installer in PowerShell. Its SHA-256 should match</p><code>{checksum}</code></details>'
     else:
-        action = '<span class="button waiting"><i></i> Windows release in preparation</span>'
+        action = '<span class="waiting"><i></i> Windows release in preparation</span>'
         status = 'No stable download available yet'
         verification = ''
     html = (ROOT / "src/index.html").read_text("utf8")
@@ -115,11 +118,13 @@ def build(out, release=None, *, beta_record="", beta_pin=""):
         source = (ROOT / "src" / page).read_text("utf8")
         if page == "beta.html":
             key = ROOT.parent / "desktop/update.pub"
+            feed = {}
             source = source.replace("@BETA_ACCESS@", beta_access(
-                beta_record, key.read_text("ascii").strip() if key.is_file() else "", beta_pin))
+                beta_record, key.read_text("ascii").strip() if key.is_file() else "", beta_pin, feed=feed))
+            (out / "beta-update.json").write_text(json.dumps(feed), "ascii")
         (out / page).write_text(source.replace("@LOGO@", "data:image/png;base64," +
                                             base64.b64encode(logo).decode("ascii")), "utf8")
-    for name in PUBLIC - {"index.html", "demo.html", "beta.html"}:
+    for name in PUBLIC - {"index.html", "demo.html", "beta.html", "beta-update.json"}:
         shutil.copyfile(ROOT / "src" / name, out / name)
 
 

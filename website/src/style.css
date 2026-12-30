@@ -71,6 +71,10 @@ li::marker{color:var(--orange)}
 #download{gap:24px;flex-wrap:wrap}
 #download p,#privacy p,details p{margin-top:12px}
 #download p a{color:var(--orange)}
+#download .waiting{display:flex;gap:10px;align-items:center;font-weight:650}
+#download .waiting i{width:8px;height:8px;border-radius:50%;background:var(--orange)}
+#download a[href="beta.html"]{display:inline-block;margin-top:14px;color:var(--orange);font-weight:650}
+#download a[href="beta.html"]:hover{text-decoration:underline}
 #privacy{display:grid;grid-template-columns:repeat(3,1fr);gap:40px}
 #privacy h2{font-size:27px;margin-top:12px}
 #faq h2{margin-bottom:26px}

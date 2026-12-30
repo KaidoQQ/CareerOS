@@ -1,4 +1,5 @@
 import { tr } from "./locale";
+import { isDesktop } from "./Desktop";
 import React from "react";
 
 export default function About() {
@@ -14,12 +15,12 @@ export default function About() {
         <p>
           {tr("Поиск вакансий, анализ рынка, подготовка резюме и отслеживание откликов в одном месте.")}
         </p>
-        <a
+        {!isDesktop && <a
           className="btn"
           href="https://github.com/KaidoQQ/CareerOS/archive/refs/heads/main.zip"
         >
           {tr("Скачать CareerOS")}
-        </a>{" "}
+        </a>}{" "}
         <a
           className="btn secondary"
           href="https://github.com/KaidoQQ/CareerOS"

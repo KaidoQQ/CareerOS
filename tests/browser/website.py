@@ -208,8 +208,10 @@ def run():
         with TemporaryDirectory() as tmp_beta:
             public, version, _, record, pin = fixture(Path(tmp_beta))
             render = build.beta_access
-            with patch.object(build, "beta_access", wraps=lambda data, key, digest: render(data, public, digest)):
+            with patch.object(build, "beta_access", wraps=lambda data, key, digest, **kw: render(data, public, digest, **kw)):
                 build.build(out, beta_record=record, beta_pin=pin)
+            feed = (out / "beta-update.json").read_text()
+            assert "manifest" in feed and "signature" in feed and "folder" not in feed
             page.goto((out / "beta.html").as_uri())
             expect(page.locator("main")).to_contain_text(version)
             expect(page.get_by_role("link", name="Open private download")).to_have_attribute(

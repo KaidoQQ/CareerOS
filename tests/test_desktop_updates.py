@@ -34,6 +34,10 @@ class DesktopUpdates(unittest.TestCase):
         self.calls.append(str(request.url))
         if self.redirect:
             return httpx.Response(302, headers={"Location": self.redirect})
+        if str(request.url) == updates.BETA_FEED:
+            return httpx.Response(200, json={
+                "manifest": base64.b64encode(self.files["update.json"]).decode(),
+                "signature": self.files["update.sig"].decode()})
         return httpx.Response(200, content=self.files[request.url.path.split("/")[-1]])
 
     def download(self, pin="a"*64):
@@ -53,19 +57,25 @@ class DesktopUpdates(unittest.TestCase):
 
     def test_beta_signed_without_windows_publisher(self):
         self.beta_fixture()
-        result = updates.fetch(self.client, self.public, "1.2.0-beta.9", self.root)
-        self.assertEqual((Path(result["folder"]) / self.name).read_bytes(), self.payload)
-        self.assertIn("/download/careeros-beta/update.json", self.calls[0])
-        self.assertIn("/download/careeros-v1.2.0-beta.10/", self.calls[-1])
+        from io import BytesIO
+        current = "1.2.0-beta.9"
+        info, raw, sig = updates.discover(self.client, self.public, current)
+        self.assertEqual(self.calls, [updates.BETA_FEED])
+        with self.assertRaisesRegex(ValueError, "invited"):
+            updates.fetch(self.client, self.public, current, self.root)
+        folder = updates.stage_verified(BytesIO(self.payload), self.root, raw, sig, self.public, current, None)
+        self.assertEqual((folder / self.name).read_bytes(), self.payload)
+        self.assertFalse(any(url.endswith(".exe") for url in self.calls))
         self.publisher.assert_not_called()
         for current in ("1.2.0-beta.10", "1.2.0-beta.11", "1.3.0-beta.1"):
             self.assertFalse(updates.fetch(self.client, self.public, current)["available"])
 
     def test_beta_requires_authentic_metadata_and_payload(self):
         self.beta_fixture()
-        self.files[self.name] = b"x" * len(self.payload)
+        from io import BytesIO
         with self.assertRaises(ValueError):
-            updates.fetch(self.client, self.public, "1.2.0-beta.9", self.root)
+            updates.stage_verified(BytesIO(b"x" * len(self.payload)), self.root, self.files["update.json"],
+                                   self.files["update.sig"], self.public, "1.2.0-beta.9", None)
         self.assertEqual(list(self.root.iterdir()), [])
         self.files["update.json"] += b" "
         with self.assertRaises(InvalidSignature):

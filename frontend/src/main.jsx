@@ -1,3 +1,4 @@
+import Updates, { useUpdates } from "./Updates";
 import Tour, { initialTour } from "./Tour";
 import DemoWorkspace from "./DemoWorkspace";
 import BetaFeedback from "./BetaFeedback";
@@ -102,6 +103,7 @@ function App({ user, desktop }) {
   const [route, sub] = hash.slice(1).split("/");
   const pages = getPages();
   const page = pages.some(([id]) => id === route) ? route : route === "review" ? "settings" : "inbox";
+  const updates = useUpdates(isDesktop && !offline, page === "about");
   const content = React.useRef(null);
   const navigation = React.useRef(null);
   React.useLayoutEffect(() => {
@@ -234,6 +236,11 @@ function App({ user, desktop }) {
       <div className={"shell view-" + page}>
       <aside>
         <Brand />
+        {updates.data?.offer && (!updates.data.hidden || updates.data.queued) && page !== "about" &&
+          <Button className="update-badge" icon="download" onClick={() => setPage("about")}>
+            {updates.data.queued ? (currentLanguage()==="en" ? "Install on quit" : "При выходе") :
+              (currentLanguage()==="en" ? "Update" : "Обновление")} · {updates.data.offer.version}
+          </Button>}
         <Button className="quick" icon="search" onClick={quickSearch}>{tr("Быстрый поиск")}<span className="shortcut">· Ctrl K</span></Button>
         <nav ref={navigation} aria-label={tr("Основная навигация")}>
           {pages.map(([id, label, group]) => (
@@ -333,6 +340,7 @@ function App({ user, desktop }) {
               ...["companies","review","sent","gmail","calendar","stats","csv"].map(id=>"outreach/"+id)
             ]}/>}
             {isDesktop && page === "diagnostics" && <Diagnostics/>}
+            {isDesktop && page === "about" && <Updates updates={updates}/>}
             {page === "about" && <About/>}
             {page === "overview" && <Overview state={state} open={open} />}
             {page === "pipeline" && <Pipeline showStatus={status => {
