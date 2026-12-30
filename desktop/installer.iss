@@ -47,6 +47,10 @@ english.AutoStart=Start CareerOS when I sign in
 russian.AutoStart=Запускать CareerOS при входе в Windows
 english.Busy=Close CareerOS and its MCP clients before continuing.
 russian.Busy=Закройте CareerOS и его клиенты MCP перед продолжением.
+english.RetryLock=Finish any active tasks and close CareerOS, including its tray window. If connected, disconnect the CareerOS MCP server in your agent. Then click Retry.
+russian.RetryLock=Дождитесь завершения задач и закройте CareerOS, в том числе в трее. Если подключён MCP, отключите сервер CareerOS в вашем агенте. Затем нажмите «Повторить».
+english.McpLock=Disconnect the CareerOS MCP server in this client after active tasks finish. If the connection persists, exit the client. Then click Retry.
+russian.McpLock=Дождитесь завершения задач и отключите MCP-сервер CareerOS в этом клиенте. Если подключение осталось, выйдите из клиента. Затем нажмите «Повторить».
 english.Erase=Keep your data? Choose No only to open a separate permanent deletion prompt for
 russian.Erase=Сохранить данные? Только если хотите удалить их навсегда, нажмите «Нет» и подтвердите удаление отдельно для
 [Files]
@@ -108,6 +112,53 @@ begin
     (((MS and 65535) > 38) or (((MS and 65535) = 38) and ((LS shr 16) >= 33126)));
 end;
 
+// WMI is advisory only. Never pass process arguments to UI, logs or a shell.
+function LockHint(): String;
+var
+  Locator, Service, Processes, Proc, Parents, Client: Variant;
+  I, ParentPid, RuntimePid: Integer;
+  Cmd, Path, Names, ParentName: String;
+begin
+  Result := CustomMessage('RetryLock');
+  try
+    Locator := CreateOleObject('WbemScripting.SWbemLocator');
+    Service := Locator.ConnectServer('.', 'root\CIMV2');
+    Processes := Service.ExecQuery('SELECT ExecutablePath,CommandLine,ProcessId,ParentProcessId FROM Win32_Process WHERE Name=''runtime.exe'' AND ExecutablePath IS NOT NULL AND CommandLine IS NOT NULL');
+    Path := ExpandConstant('{app}\runtime\runtime.exe');
+    Names := '';
+    for I := 0 to Processes.Count - 1 do begin
+      Proc := Processes.ItemIndex(I);
+      if CompareText(Proc.ExecutablePath, Path) = 0 then begin
+        Cmd := Proc.CommandLine;
+        if (Pos(' --mcp ', Cmd + ' ') > 0) or (Pos(' --mcp-read-only ', Cmd + ' ') > 0) then begin
+          ParentName := 'MCP';
+          ParentPid := Proc.ParentProcessId;
+          RuntimePid := Proc.ProcessId;
+          Parents := Service.ExecQuery('SELECT Name FROM Win32_Process WHERE ProcessId=' + IntToStr(ParentPid));
+          if Parents.Count = 1 then begin
+            Client := Parents.ItemIndex(0);
+            ParentName := Client.Name;
+          end;
+          Names := Names + ParentName + ' (MCP PID ' + IntToStr(RuntimePid) + ')' + #13#10;
+        end;
+      end;
+    end;
+    if Names <> '' then Result := Names + #13#10 + CustomMessage('McpLock');
+  except
+    Log('Process details unavailable. Using generic lock instructions.');
+  end;
+end;
+
+function WaitForUnlock(Silent: Boolean): Boolean;
+begin
+  Result := False;
+  while Busy() do begin
+    if Silent then exit;
+    if SuppressibleMsgBox(LockHint(), mbInformation, MB_RETRYCANCEL, IDCANCEL) <> IDRETRY then exit;
+  end;
+  Result := True;
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var Code: Integer; Runtime: String;
 begin
@@ -117,7 +168,7 @@ begin
     Log(Result);
     exit;
   end;
-  if Busy() then begin
+  if not WaitForUnlock(WizardSilent) then begin
     Result := CustomMessage('Busy');
     exit;
   end;
@@ -147,8 +198,7 @@ end;
 
 function InitializeUninstall(): Boolean;
 begin
-  Result := not Busy();
-  if not Result then SuppressibleMsgBox(CustomMessage('Busy'), mbError, MB_OK, IDOK);
+  Result := WaitForUnlock(UninstallSilent);
 end;
 
 // Only retire the exact application-local DLL names from the previous package.

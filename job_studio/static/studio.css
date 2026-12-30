@@ -1239,13 +1239,14 @@ input:focus,textarea:focus,select:focus { box-shadow: 0 0 0 3px #ff84381c,0 0 20
 .first-tour h2 { margin:6px 0; font-size:22px; }
 .first-tour p { line-height:1.55; margin:0; color:#e4d8cf; max-width:66ch; }
 .tour-highlight { outline:2px solid #ff984e; outline-offset:4px; border-radius:12px; }
-.restart-tour { margin-bottom:16px; }
+.overview-guides { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-bottom:16px; }
+.overview-guides button { display:inline-flex; align-items:center; justify-content:center; gap:10px; margin:0; min-height:46px; line-height:1.25; }
 @media(prefers-reduced-motion:no-preference) {
   .first-tour { animation:tour-in .25s ease-out; }
   @keyframes tour-in { from { opacity:0; transform:translateY(6px) } }
 }
 
-.demo-launch { margin-inline-end:10px; }
+
 dialog.demo-workspace {
   width:min(1080px,96vw); height:min(800px,94dvh); max-width:none; max-height:none;
   padding:clamp(16px,3vw,34px); border:1px solid #48433f; border-radius:24px;

@@ -202,11 +202,23 @@ def check_private_feedback(page, url, token):
                               r.request.method == "POST" and r.request.post_data_json.get("tour")==-1):
         tour.get_by_text("Finish", exact=True).click()
     page.reload()
-    page.locator('[data-page="settings"]').click()
+    page.locator('[data-page="overview"]').click()
     expect(tour).to_have_count(0)
+    guides = page.locator(".overview-guides button")
+    expect(guides).to_have_text(["Try CareerOS", "Replay tour"])
+    positions = guides.evaluate_all("""buttons => buttons.map(button => {
+        const range = document.createRange();
+        range.selectNodeContents(button.lastChild);
+        const box = range.getBoundingClientRect();
+        return box.y + box.height / 2;
+    })""")
+    assert abs(positions[0] - positions[1]) <= 1, positions
+    check_demo(page)
     page.get_by_text("Replay tour", exact=True).click()
     tour.get_by_text("Skip tour", exact=True).click()
     assert not writes
+    page.locator('[data-page="settings"]').click()
+    expect(guides).to_have_count(0)
     setup = page.locator("#connections")
     setup.locator("select").select_option("gemini")
     setup.locator('input[type="password"]').fill("synthetic-key")

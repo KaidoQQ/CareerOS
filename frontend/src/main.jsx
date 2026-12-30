@@ -279,6 +279,17 @@ function App({ user, desktop }) {
             </Button>
           </div>
         </header>
+        {isDesktop && state && page === "overview" && tour !== 0 && (
+          <div className="overview-guides">
+            <Button icon="spark" onClick={tryDemo}>
+              {currentLanguage()==="en" ? "Try CareerOS" : "Попробовать CareerOS"}
+            </Button>
+            {tour < 0 && <Button icon="restore" onClick={()=>{
+              setTour(0);
+              content.current?.scrollTo(0,0);
+            }}>{currentLanguage()==="en" ? "Replay tour" : "Повторить обучение"}</Button>}
+          </div>
+        )}
         {isDesktop && state && <Tour step={tour} change={setTour} page={page} navigate={setPage} tryDemo={tryDemo}/>}
         {managed && page === "settings" && <p className="muted">{tr("У каждого пространства своя база. Ключи, файлы компьютера, почта и автоматическая отправка доступны только в локальном режиме.")}</p>}
         {managed && offline && <div role="alert" className="panel">{tr("Связь прервана. Сохраните изменения отдельно и откройте страницу входа заново.")}</div>}
@@ -351,13 +362,6 @@ function App({ user, desktop }) {
               <ParsePlus {...{ state, open, act, busy }} />
             </div>
             <div hidden={page !== "settings"}>
-              {isDesktop && tour !== 0 && <Button icon="spark" className="restart-tour demo-launch" onClick={tryDemo}>
-                {currentLanguage()==="en" ? "Try CareerOS" : "Попробовать CareerOS"}
-              </Button>}
-              {isDesktop && tour < 0 && <button className="restart-tour" onClick={()=>{
-                setTour(0);
-                content.current?.scrollTo(0,0);
-              }}>{currentLanguage()==="en" ? "Replay tour" : "Повторить обучение"}</button>}
               <BetaFeedback key={owner} />
               <Settings active={page==="settings"} initial={["gmail","ai","mcp"].includes(sub)?sub:null} {...{ state, act, busy, collect, owner }} />
               <Button icon="check" onClick={() => setArchive(!archive)}>{tr("Проверка фильтра")}</Button>
