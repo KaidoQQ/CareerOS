@@ -23,7 +23,10 @@ gh workflow run site.yml --ref main
 ```
 
 The page checks the signature, beta version, filename and folder pin. Invalid
-or missing metadata hides the link. No credentials or installer are included
+or missing metadata leaves the beta button disabled and shows the same
+availability on the home page. The site also writes beta-update.json for
+the Windows client. It contains only the signed manifest and signature
+when active, or an empty JSON object when inactive. No credentials or installer are included
 in the website. Access control belongs to Drive. To suspend delivery, revoke
 Drive access first, delete BETA_HANDOFF and rerun site.yml. A GitHub release
 draft alone never enables downloads. A publicly published stable release uses
