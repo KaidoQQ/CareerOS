@@ -203,6 +203,20 @@ def run():
         with page.expect_download(timeout=6000) as pending:
             link.click()
         assert pending.value.path().read_bytes() == b"demo"
+        from tests.test_beta_delivery import fixture
+        from unittest.mock import patch
+        with TemporaryDirectory() as tmp_beta:
+            public, version, _, record, pin = fixture(Path(tmp_beta))
+            render = build.beta_access
+            with patch.object(build, "beta_access", wraps=lambda data, key, digest: render(data, public, digest)):
+                build.build(out, beta_record=record, beta_pin=pin)
+            page.goto((out / "beta.html").as_uri())
+            expect(page.locator("main")).to_contain_text(version)
+            expect(page.get_by_role("link", name="Open private download")).to_have_attribute(
+                "href", "https://drive.google.com/drive/folders/syntheticFolder1234567890")
+            for width in (360, 1280):
+                page.set_viewport_size({"width": width, "height": 800})
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         browser.close()
 
 

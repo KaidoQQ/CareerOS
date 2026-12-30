@@ -60,6 +60,7 @@ jobs:
     needs: gate
     uses: ./.github/workflows/ci.yml
   package:
+    if: needs.gate.outputs.provider != 'beta' || github.event_name != 'push'
     needs: [gate, checks]
     outputs:
       artifact_id: ${{ steps.unsigned.outputs.artifact-id }}
@@ -74,25 +75,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
-        with:
-          python-version: '3.11'
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: '24.24.0'
-      - run: |
-          if (!(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
-            choco install innosetup -y --no-progress
-          }
-      - run: python -m pip install -c desktop/constraints-win.txt -r requirements.txt pyinstaller==6.22.3 psutil
-      - run: npm ci --prefix frontend
-      - if: needs.gate.outputs.provider == 'beta'
-        run: python -m desktop.release configure-beta desktop/tauri.conf.json
-      - run: ./desktop/build_full.ps1
-      - run: python -m desktop.release inspect desktop/out
-      - run: python -m desktop.inventory verify
-      - run: ./desktop/acceptance.ps1 -TargetVersion $env:VERSION
-      - run: python -m tests.desktop_signing $env:VERSION
+      - uses: ./.github/actions/windows-candidate
       - id: inventory
         if: github.ref_type == 'tag' && github.event_name == 'push'
         run: |
@@ -168,8 +151,7 @@ jobs:
     if: >-
       !cancelled() && github.ref_type == 'tag' && github.ref_protected && github.event_name == 'push' &&
       needs.package.result == 'success' && needs.gate.result == 'success' &&
-      ((needs.gate.outputs.provider == 'beta' && needs.signpath.result == 'skipped') ||
-       (needs.gate.outputs.provider == 'pfx' && needs.signpath.result == 'skipped') ||
+      ((needs.gate.outputs.provider == 'pfx' && needs.signpath.result == 'skipped') ||
        (needs.gate.outputs.provider == 'signpath' && needs.signpath.result == 'success'))
     environment: desktop-signing
     runs-on: windows-latest
@@ -207,15 +189,6 @@ jobs:
           PFX: ${{ secrets.WINDOWS_SIGNING_PFX_BASE64 }}
           PFX_PASSWORD: ${{ secrets.WINDOWS_SIGNING_PASSWORD }}
           CERT_SHA256: ${{ vars.WINDOWS_CERT_SHA256 }}
-      - if: needs.gate.outputs.provider == 'beta'
-        env:
-          VERSION: ${{ needs.gate.outputs.version }}
-          EXPECTED: ${{ needs.package.outputs.installer_sha256 }}
-        run: |
-          if (!$env:EXPECTED -or (Get-FileHash "dist/CareerOS-$env:VERSION-windows-x64.exe").Hash -cne $env:EXPECTED) {
-            throw 'Unexpected beta installer'
-          }
-          python -m desktop.release configure-beta desktop/tauri.conf.json
       - run: python -m desktop.release sign dist
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
@@ -248,8 +221,70 @@ jobs:
         run: |
           set -eu
           (cd dist && sha256sum --strict --check SHA256SUMS)
-          flags=()
-          if [[ "$GITHUB_REF_NAME" == *-beta.* ]]; then
-            flags+=(--prerelease --latest=false)
-          fi
-          gh release create "${flags[@]}" "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "CareerOS ${GITHUB_REF_NAME#careeros-v}" --notes-file dist/CHANGELOG.md dist/*
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "CareerOS ${GITHUB_REF_NAME#careeros-v}" --notes-file dist/CHANGELOG.md dist/*
+
+  beta-package:
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.ref_protected && needs.gate.outputs.provider == 'beta'
+    permissions:
+      contents: write
+    needs: [gate, checks]
+    outputs:
+      digest: ${{ steps.stage.outputs.digest }}
+      draft: ${{ steps.stage.outputs.draft }}
+    runs-on: windows-latest
+    timeout-minutes: 50
+    env:
+      VERSION: ${{ needs.gate.outputs.version }}
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/windows-candidate
+      - id: stage
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $file = "desktop/out/CareerOS-$env:VERSION-windows-x64.exe"
+          $hash = (Get-FileHash -Algorithm SHA256 $file).Hash
+          gh release create $env:GITHUB_REF_NAME --draft --prerelease --latest=false --verify-tag --title "CareerOS $env:VERSION" --notes-file desktop/CHANGELOG.md $file
+          if ($LASTEXITCODE) { throw 'Private staging failed' }
+          $id = gh release view $env:GITHUB_REF_NAME --json databaseId,isDraft --jq 'select(.isDraft) | .databaseId'
+          if ($LASTEXITCODE -or $id -notmatch '^[0-9]+$') { throw 'Missing private draft' }
+          "draft=$id" >> $env:GITHUB_OUTPUT
+          "digest=$hash" >> $env:GITHUB_OUTPUT
+
+  beta-sign:
+    needs: [gate, beta-package]
+    environment: desktop-signing
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.gate.outputs.version }}
+      EXPECTED: ${{ needs.beta-package.outputs.digest }}
+      DRAFT: ${{ needs.beta-package.outputs.draft }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+      - run: |
+          python -m pip install --only-binary=:all: cryptography==49.0.0
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh release view "$GITHUB_REF_NAME" --json databaseId,isDraft,isPrerelease --jq 'select(.isDraft and .isPrerelease) | .databaseId')" = "$DRAFT"
+          gh release download "$GITHUB_REF_NAME" --dir dist --pattern "CareerOS-$VERSION-windows-x64.exe"
+          echo "$EXPECTED  dist/CareerOS-$VERSION-windows-x64.exe" | sha256sum --strict --check
+          python -m desktop.release configure-beta desktop/tauri.conf.json
+      - run: python -m desktop.release sign dist
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh release view "$GITHUB_REF_NAME" --json databaseId,isDraft --jq 'select(.isDraft) | .databaseId')" = "$DRAFT"
+          gh release upload "$GITHUB_REF_NAME" dist/update.json dist/update.sig dist/SHA256SUMS dist/CHANGELOG.md

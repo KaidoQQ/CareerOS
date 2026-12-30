@@ -1,0 +1,38 @@
+{
+  "Codicons@0f1d5219934e96e83b8db162d60b4d8c09b5de1e7d38031cbafe4a3c0f2889c9": {
+    "fingerprint": "22f49109d200847e30e85aabc5549602e49c4dc620efcf54c930bd26291b5f4e",
+    "license": "CC-BY-4.0",
+    "evidence": "https://github.com/microsoft/vscode-codicons/blob/main/LICENSE",
+    "conditions": "Unmodified Microsoft Codicons. Retain the attribution, upstream link, Playwright VS Code notices and CC BY 4.0 text."
+  },
+  "Inno Setup@6.7.1": {
+    "fingerprint": "82bd90d3564d96d408060eabad005c12c9a981f80ba1fe7ef11b24d309b2ef0b",
+    "license": "LicenseRef-Inno-Setup",
+    "evidence": "https://github.com/jrsoftware/issrc/blob/is-6_7_1/license.txt",
+    "conditions": "Unmodified compiler and engine. Retain all original copyright and website references in the installer and the license in the notices."
+  },
+  "SQLite@3.45.1.0": {
+    "fingerprint": "45fe3f40b3c4f9508e1ab9fe60eb22ede82729f20dc41d1fe693dd79254330fb",
+    "license": "LicenseRef-Public-Domain",
+    "evidence": "https://www.sqlite.org/copyright.html",
+    "conditions": "Unmodified SQLite core in CPython Windows x64. Keep the provenance and public domain declaration."
+  },
+  "Selenium Manager@unknown": {
+    "fingerprint": "f620df702493d891573f3be761eaffdadae2f3181b004a2e0edc441bd026bb47",
+    "license": "Apache-2.0 AND bundled notices",
+    "evidence": "https://github.com/SeleniumHQ/selenium/blob/trunk/LICENSE",
+    "conditions": "Unmodified Selenium Manager from the pinned wheel. Preserve upstream notices and the supplementary component notices, MPL license and matching source links."
+  },
+  "tcl@8.6": {
+    "fingerprint": "cfef117b1b8ea0a92c3b4e6a3ce62547f3f5c1905d15b7b36d0742be5aaeb3c8",
+    "license": "TCL",
+    "evidence": "https://github.com/tcltk/tcl/blob/core-8-6-12/license.terms",
+    "conditions": "Unmodified Tcl from CPython. Preserve the verbatim license.terms and existing copyrights."
+  },
+  "tk@8.6": {
+    "fingerprint": "63cd1eb77efe232c2340ca431f36d573d98efe2e88b1b3a937b04e681227965a",
+    "license": "TCL",
+    "evidence": "https://github.com/tcltk/tk/blob/core-8-6-12/license.terms",
+    "conditions": "Unmodified Tk from CPython. Preserve the verbatim license.terms and existing copyrights."
+  }
+}
