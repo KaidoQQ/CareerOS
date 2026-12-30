@@ -116,7 +116,7 @@ end;
 function LockHint(): String;
 var
   Locator, Service, Processes, Proc, Parents, Client: Variant;
-  I: Integer;
+  I, ParentPid, RuntimePid: Integer;
   Cmd, Path, Names, ParentName: String;
 begin
   Result := CustomMessage('RetryLock');
@@ -129,15 +129,17 @@ begin
     for I := 0 to Processes.Count - 1 do begin
       Proc := Processes.ItemIndex(I);
       if CompareText(Proc.ExecutablePath, Path) = 0 then begin
-        Cmd := Trim(Proc.CommandLine);
+        Cmd := Proc.CommandLine;
         if (Pos(' --mcp ', Cmd + ' ') > 0) or (Pos(' --mcp-read-only ', Cmd + ' ') > 0) then begin
           ParentName := 'MCP';
-          Parents := Service.ExecQuery('SELECT Name FROM Win32_Process WHERE ProcessId=' + IntToStr(Proc.ParentProcessId));
+          ParentPid := Proc.ParentProcessId;
+          RuntimePid := Proc.ProcessId;
+          Parents := Service.ExecQuery('SELECT Name FROM Win32_Process WHERE ProcessId=' + IntToStr(ParentPid));
           if Parents.Count = 1 then begin
             Client := Parents.ItemIndex(0);
             ParentName := Client.Name;
           end;
-          Names := Names + ParentName + ' (MCP PID ' + IntToStr(Proc.ProcessId) + ')' + #13#10;
+          Names := Names + ParentName + ' (MCP PID ' + IntToStr(RuntimePid) + ')' + #13#10;
         end;
       end;
     end;
