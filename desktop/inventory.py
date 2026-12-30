@@ -591,10 +591,27 @@ def fingerprint(report, key):
     return hashlib.sha256(encode([key, report["components"][key], files])).hexdigest()
 
 
+def verify_beta_inventory(report, version):
+    """Additional decisions for this exact beta payload only. Never authorize SignPath."""
+    from job_studio import update_package
+    if not update_package.is_beta(version) or "CareerOS@" + version not in report["components"]:
+        raise ValueError("Beta inventory version mismatch")
+    policies = json.loads((ROOT / "desktop/beta-distribution.json").read_text("utf8"))
+    unresolved = report["review_keys"]
+    for key in unresolved:
+        policy = policies.get(key, {})
+        if (not report["components"][key]["notices"] or not policy.get("conditions")
+                or not policy.get("evidence", "").startswith("https://")
+                or policy.get("fingerprint") != fingerprint(report, key)):
+            raise ValueError(f"Unreviewed beta component: {key}")
+    print(f"Beta-only redistribution checks passed for {len(unresolved)} additional components")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("command", choices=["build", "verify"])
     parser.add_argument("--strict", action="store_true")
+    parser.add_argument("--beta-version")
     parser.add_argument("--installed", type=Path)
     args = parser.parse_args()
     folder = OUT / "compliance"
@@ -604,6 +621,10 @@ def main():
     decisions = ROOT / "desktop/distribution-review.json"
     approvals = json.loads(decisions.read_text("utf8")) if decisions.exists() else {}
     text = apply_reviews(report, text, approvals, strict=args.strict)
+    if args.beta_version:
+        if args.command != "verify":
+            raise ValueError("Beta approval is verification only")
+        verify_beta_inventory(report, args.beta_version)
     if args.installed and payload(args.installed) != report["files"]:
         raise ValueError("Installed files differ from staging")
     for name, data in [("components.json", encode(report)), ("THIRD_PARTY_NOTICES.txt", text)]:
