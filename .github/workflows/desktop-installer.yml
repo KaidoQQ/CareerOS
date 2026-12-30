@@ -1,6 +1,11 @@
 name: Desktop installer acceptance
 on:
   workflow_dispatch:
+    inputs:
+      beta_one:
+        description: Mark the unsigned test installer as 0.1.0-beta.1
+        type: boolean
+        default: false
   push:
     branches: [codex/e5-desktop, codex/e8-acceptance, codex/r3-r4-acceptance, codex/r5-r6-recovery]
     paths: ["desktop/**", "job_studio/**", "tests/desktop*", ".github/workflows/desktop-installer.yml"]
@@ -66,6 +71,8 @@ jobs:
           path: transfer
       - run: python -m tests.desktop_transfer restore transfer desktop/out/runtime/runtime.exe
       - run: ./desktop/acceptance.ps1
+        env:
+          CAREEROS_BETA_ONE: ${{ inputs.beta_one || false }}
       - name: Record test installer provenance
         run: |
           $file = Get-Item desktop/out/CareerOS-0.1.0-windows-x64.exe

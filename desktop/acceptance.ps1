@@ -17,13 +17,20 @@ function Invoke-SetupCheck([string]$Path) {
     if ($result.ExitCode -ne 0) { throw "Setup failed $($result.ExitCode)" }
 }
 foreach ($version in '0.0.9',$TargetVersion) {
-    & $compiler /Qp "/DBuildVersion=$version" "$PSScriptRoot\installer.iss"
+    $flags = @()
+    $display = $version
+    if ($env:CAREEROS_BETA_ONE -eq 'true' -and $version -eq $TargetVersion) {
+        if ($version -ne '0.1.0') { throw 'Unexpected beta base version' }
+        $flags += '/DClosedBeta'
+        $display = "$version-beta.1"
+    }
+    & $compiler /Qp @flags "/DBuildVersion=$version" "$PSScriptRoot\installer.iss"
     if ($LASTEXITCODE) {throw 'ISCC failed'}
     $setup = "$PSScriptRoot\out\CareerOS-$version-windows-x64.exe"
     $info = (Get-Item -LiteralPath $setup).VersionInfo
     $numeric = "$($info.FileMajorPart).$($info.FileMinorPart).$($info.FileBuildPart).$($info.FilePrivatePart)"
-    if ($info.FileVersion.Trim() -cne $version -or $numeric -cne "$version.0" -or
-        $info.ProductVersion.Trim() -cne $version -or $info.ProductName.Trim() -cne 'CareerOS') {
+    if ($info.FileVersion.Trim() -cne $display -or $numeric -cne "$version.0" -or
+        $info.ProductVersion.Trim() -cne $display -or $info.ProductName.Trim() -cne 'CareerOS') {
         throw "Unexpected installer version resource for $version"
     }
     Write-Host "Installer FileVersion $version ($numeric)"
