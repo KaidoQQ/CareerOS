@@ -30,7 +30,7 @@ export function initialTour(view) {
   return Number.isInteger(view.tour) && view.tour >= 0 && view.tour <= steps.length ? view.tour : -1;
 }
 
-export default function Tour({ step, change, page, navigate }) {
+export default function Tour({ step, change, page, navigate, tryDemo }) {
   const panel = useRef(null);
   const [explored, mark] = useState(false);
   const t = (ru, en) => currentLanguage() === "en" ? en : ru;
@@ -67,6 +67,7 @@ export default function Tour({ step, change, page, navigate }) {
         "Explore five steps in the app. The tour never submits applications or runs AI.")}</p>
     </div>
     <div className="actions">
+      {!step && <button onClick={tryDemo}>{t("Попробовать CareerOS","Try CareerOS")}</button>}
       {step>0 && <button onClick={()=>go(step-1)}>{t("Назад","Back")}</button>}
       {step>0 && <button onClick={()=>{
         if (!here) return go(step);

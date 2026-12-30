@@ -98,6 +98,53 @@ def run_session(core, data):
             process.stdout.close()
 
 
+def check_demo(page):
+    dialog = page.get_by_role("dialog", name="CareerOS Demo")
+    start = page.get_by_text("Try CareerOS", exact=True).first
+    expect(start).to_be_visible()
+    before = page.url
+    writes = []
+
+    def observe(request):
+        if request.method != "GET" and not request.url.endswith("/desktop/view"):
+            writes.append(request.url.split("?")[0])
+
+    page.on("request", observe)
+    start.click()
+    expect(dialog).to_be_visible()
+    dialog.get_by_text("Resume", exact=True).click()
+    expect(dialog).to_contain_text("Alex Rivera")
+    dialog.get_by_text("Compare with jobs").click()
+    search = dialog.get_by_role("searchbox")
+    search.fill("no-result")
+    dialog.get_by_text("Clear search").click()
+    search.fill("Melbourne")
+    expect(dialog).to_contain_text("3/4")
+    draft = dialog.get_by_text("Draft sample letter")
+    draft.click()
+    expect(dialog.get_by_role("status")).to_be_visible()
+    text = dialog.locator("textarea")
+    expect(text).to_have_value(re.compile("Orbit Yard"))
+    text.fill("Demo edit")
+    dialog.get_by_text("Simulate sending").click()
+    dialog.get_by_text("Simulate reply").click()
+    dialog.get_by_text("View history").click()
+    dialog.get_by_role("button", name=re.compile("Orbit Yard.*Invitation")).click()
+    dialog.get_by_text("Sent letter", exact=True).click()
+    expect(dialog.locator(".demo-sent")).to_have_text("Demo edit")
+    dialog.get_by_text("Reset", exact=True).click()
+    expect(draft).to_be_visible()
+    draft.click()
+    page.keyboard.press("Control+k")
+    page.keyboard.press("Escape")
+    expect(dialog).to_have_count(0)
+    start.click()
+    expect(draft).to_be_visible()
+    dialog.get_by_text("Exit demo").click()
+    assert page.url == before and not writes, writes
+    page.remove_listener("request", observe)
+
+
 def check_private_feedback(page, url, token):
     def desktop(route):
         response = route.fetch()
@@ -136,6 +183,7 @@ def check_private_feedback(page, url, token):
     page.route("**/api/desktop/diagnostics*", diagnostic)
     page.goto(url + "/#studio=" + token)
     tour = page.locator(".first-tour")
+    check_demo(page)
     tour.get_by_text("Start tour", exact=True).click()
     expect(page.locator("#connections")).to_be_visible()
     tour.get_by_text("Show me", exact=True).click()
