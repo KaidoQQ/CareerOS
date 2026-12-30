@@ -33,6 +33,36 @@ class BetaDelivery(unittest.TestCase):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.public, self.number, self.installer, self.record, self.pin = fixture(self.root)
 
+    def test_delivery_cli_argument_parsing(self):
+        with patch("sys.argv", ["beta_delivery", self.number, "folder", "out", "--verify-download", "copy"]):
+            with patch("sys.stderr"), self.assertRaises(SystemExit) as result:
+                beta_delivery.main()
+        self.assertEqual(result.exception.code, 2)
+
+    def test_copy_from_invited_browser(self):
+        import shutil
+        copy = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        for name in ("update.json", "update.sig", self.installer.name):
+            shutil.copyfile(self.root / name, copy / name)
+
+        def verify(pin=self.pin):
+            return beta_delivery.verify_download(copy, self.record, self.public, self.number, pin)
+
+        self.assertEqual(verify(), update_package.digest(self.installer))
+        with self.assertRaises(ValueError):
+            verify("0" * 64)
+        extra = copy / "site-record.json"
+        extra.write_text(self.record)
+        with self.assertRaises(ValueError):
+            verify()
+        extra.unlink()
+        (copy / self.installer.name).write_bytes(b"damaged")
+        with self.assertRaises(ValueError):
+            verify()
+        (copy / "update.sig").unlink()
+        with self.assertRaises(ValueError):
+            verify()
+
     def test_only_verified_metadata_is_rendered(self):
         html = build.beta_access(self.record, self.public, self.pin)
         self.assertIn("https://drive.google.com/drive/folders/syntheticFolder1234567890", html)

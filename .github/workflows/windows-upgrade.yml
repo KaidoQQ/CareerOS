@@ -1,0 +1,52 @@
+name: Windows beta upgrade
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/u11-u12]
+    paths: ['.github/workflows/windows-upgrade.yml', 'tests/windows_upgrade.py']
+permissions:
+  contents: read
+jobs:
+  upgrade:
+    runs-on: windows-latest
+    timeout-minutes: 55
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24.24.0'
+      - shell: pwsh
+        run: |
+          if (!(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup -y --no-progress
+          }
+      - shell: pwsh
+        run: python -m pip install -c desktop/constraints-win.txt -r requirements.txt pyinstaller==6.22.3 psutil
+      - shell: pwsh
+        run: npm ci --prefix frontend
+      - name: Build two distinct beta packages in a disposable checkout
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          $base = (Get-Content desktop/tauri.conf.json -Raw | ConvertFrom-Json).version
+          foreach ($n in 2,3) {
+            git restore --source=HEAD -- desktop/tauri.conf.json
+            $env:VERSION = "$base-beta.$n"
+            python -m desktop.release configure-beta desktop/tauri.conf.json
+            ./desktop/build_full.ps1
+            python -m desktop.inventory verify
+            & $compiler /Qp "/DBuildVersion=$base" "/DBetaNumber=$n" desktop/installer.iss
+            python -m desktop.inventory verify --beta-version $env:VERSION
+            Copy-Item -LiteralPath "desktop/out/CareerOS-$env:VERSION-windows-x64.exe" -Destination $env:RUNNER_TEMP
+          }
+          python -m tests.windows_upgrade $base
+      - run: python -m tests.installed_shell "$env:LOCALAPPDATA\Programs\CareerOS\CareerOS.exe"
