@@ -78,13 +78,15 @@ def beta_access(record, key, pin, *, feed=None):
             if feed is not None:
                 data = json.loads(record)
                 feed.update({field: data[field] for field in ("manifest", "signature")})
-            return (f'<p>Windows x64 · {info["version"]} · {info["size"] / 1048576:.1f} MiB</p>'
+            return (f'<p>Version {info["version"]} · {info["size"] / 1048576:.1f} MiB</p>'
                     f'<a class="button" rel="noreferrer" href="{url}">Open private download ↗</a>'
-                    f'<p>Choose {info["file"]}. Compare its SHA-256 with this value before opening.</p>'
+                    f'<p>Choose {info["file"]}. The Windows publisher may be unknown. Before opening, check the file with Get-FileHash in PowerShell. Stop if the SHA-256 differs.</p>'
                     f'<code>{info["sha256"]}</code>')
         except (InvalidSignature, ValueError, TypeError, KeyError, AttributeError, RecursionError):
             print("Beta metadata rejected. Private link disabled.")
-    return '<p class="beta-wait">The next Windows build is being prepared.</p>'
+    return ('<button class="button" type="button" disabled aria-describedby="beta-wait">'
+            'Download for Windows ↓</button>'
+            '<p id="beta-wait">The next build is being prepared. Downloads will open here once it’s verified.</p>')
 
 
 def build(out, release=None, *, beta_record="", beta_pin=""):
@@ -112,16 +114,17 @@ def build(out, release=None, *, beta_record="", beta_pin=""):
     ))
     logo = (ROOT / "src/compass.png").read_bytes()
     html = html.replace("@LOGO@", "data:image/png;base64," + base64.b64encode(logo).decode("ascii"))
+    key = ROOT.parent / "desktop/update.pub"
+    feed = {}
+    access = beta_access(beta_record, key.read_text("ascii").strip() if key.is_file() else "", beta_pin, feed=feed)
+    beta_link = "Download the beta by invitation ↗" if feed else "Closed beta · Downloads not open yet ↗"
     (out / "index.html").write_text(html.replace("@ACTION@", action).replace("@VERSION@", status)
-                                    .replace("@VERIFY@", verification), "utf8")
+                                    .replace("@BETA_LINK@", beta_link).replace("@VERIFY@", verification), "utf8")
+    (out / "beta-update.json").write_text(json.dumps(feed), "ascii")
     for page in ("demo.html", "beta.html"):
         source = (ROOT / "src" / page).read_text("utf8")
         if page == "beta.html":
-            key = ROOT.parent / "desktop/update.pub"
-            feed = {}
-            source = source.replace("@BETA_ACCESS@", beta_access(
-                beta_record, key.read_text("ascii").strip() if key.is_file() else "", beta_pin, feed=feed))
-            (out / "beta-update.json").write_text(json.dumps(feed), "ascii")
+            source = source.replace("@BETA_ACCESS@", access)
         (out / page).write_text(source.replace("@LOGO@", "data:image/png;base64," +
                                             base64.b64encode(logo).decode("ascii")), "utf8")
     for name in PUBLIC - {"index.html", "demo.html", "beta.html", "beta-update.json"}:

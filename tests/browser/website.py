@@ -50,6 +50,7 @@ def run():
                 window.brandRatio === logo.naturalWidth / logo.naturalHeight;
         }""")
         expect(page.get_by_text("Windows release in preparation")).to_be_visible()
+        expect(page.locator('#download a[href="beta.html"]')).to_contain_text("Downloads not open yet")
         expect(page.locator("a[href$='.exe']")).to_have_count(0)
         page.keyboard.press("Tab")
         expect(page.locator(".skip")).to_be_focused()
@@ -92,7 +93,9 @@ def run():
                 expect(beta.locator("main")).to_contain_text("no public beta download")
                 assert set(beta.locator("a").evaluate_all("links => links.map(a => a.getAttribute('href'))")) == {"index.html", "demo.html"}
                 assert beta.locator("script,form,[download]").count() == 0
-                for width in (360, 1280):
+                expect(beta.get_by_role("button", name="Download for Windows")).to_be_disabled()
+                expect(beta.locator("#beta-wait")).to_be_visible()
+                for width in (320, 360, 860, 900, 1280, 1860):
                     beta.set_viewport_size({"width": width, "height": 800})
                     assert beta.evaluate("document.documentElement.scrollWidth <= innerWidth")
                 beta.close()
@@ -212,7 +215,8 @@ def run():
                 build.build(out, beta_record=record, beta_pin=pin)
             feed = (out / "beta-update.json").read_text()
             assert "manifest" in feed and "signature" in feed and "folder" not in feed
-            page.goto((out / "beta.html").as_uri())
+            page.goto((out / "index.html").as_uri())
+            page.get_by_role("link", name="Download the beta by invitation").click()
             expect(page.locator("main")).to_contain_text(version)
             expect(page.get_by_role("link", name="Open private download")).to_have_attribute(
                 "href", "https://drive.google.com/drive/folders/syntheticFolder1234567890")
