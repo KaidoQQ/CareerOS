@@ -1,7 +1,8 @@
 import LetterStyle from "./LetterStyle";
 import McpSetup from "./McpSetup";
 import { tr } from "./locale";
-import { PdfPicker } from "./Desktop";
+import Connections from "./Connections";
+import { PdfPicker, isDesktop } from "./Desktop";
 import { managed } from "./studio";
 import React, { useState } from "react";
 import { Button, Field } from "./ui";
@@ -21,7 +22,7 @@ const labels = {
   get salary_expectation() { return tr("Ожидания по зарплате"); },
   get hybrid_availability() { return tr("Доступность для гибридной работы"); },
 };
-export default function Settings({ state, act, busy, collect }) {
+export default function Settings({ state, act, busy, collect, active, owner, initial }) {
   const [personEdits, setPerson] = useState({}),
     [configEdits, setCfg] = useState({});
   const person = { ...state.applicant, ...personEdits };
@@ -61,7 +62,13 @@ export default function Settings({ state, act, busy, collect }) {
   }
   return (
     <section className="section settings">
-      {!managed && <McpSetup/>}
+      {isDesktop && active && <Connections key={owner} owner={owner} primary={state.settings.provider}
+        busy={busy} initial={initial} activate={async provider => {
+          if (await act(()=>post("settings", {provider}), tr("Настройки сохранены"))) {
+            setCfg(old => { const next = {...old}; delete next.provider; return next; });
+          }
+        }}/>}
+      {!managed && !isDesktop && <McpSetup/>}
       <div className="panel">
         <h2>{tr("Данные для отклика")}</h2>
         <div className="row">
@@ -151,7 +158,7 @@ export default function Settings({ state, act, busy, collect }) {
             <option value="ask">{tr("Спросить меня · ожидать до 5 минут")}</option>
           </select>
         </Field>}
-        {!managed && <><p className="muted">{tr("Для отдельной вакансии письмо всегда можно подготовить через Parse plus.")}</p>
+        {!managed && !isDesktop && <><p className="muted">{tr("Для отдельной вакансии письмо всегда можно подготовить через Parse plus.")}</p>
         <Field label={tr("Ключ Infercom")}>
           <input
             type="password"

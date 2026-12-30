@@ -88,8 +88,9 @@ function Connection() {
   </div>;
 }
 
-export default function McpSetup() {
+export default function McpSetup({ expanded = false }) {
   const [opened, open] = useState(false);
+  if (expanded) return <div className="mcp-setup"><Connection/></div>;
   return <details className="panel mcp-setup" onToggle={e=>{if(e.currentTarget.open) open(true);}}>
     <summary><span>{tr("Подключить агента")} · MCP</span><small>Codex · Claude Desktop · VS Code</small></summary>
     {opened && <Connection/>}
