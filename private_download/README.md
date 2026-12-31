@@ -69,3 +69,32 @@ Run `node --test private_download/worker.test.mjs` with Node 24 and
 ## Closed beta applications
 
 Before publishing the new Pages build, apply the idempotent schema.sql to the existing private D1 database, deploy this Worker with its hourly cron, and verify POST /applications from the configured site origin. Use the private D1 console to review unexpired applications ordered by consented. Treat every field as untrusted text. Do not export submissions to repository files or CI logs. The email and GitHub handle are self-reported. Verify ownership separately before issuing a code through the existing invite flow. Duplicate requests keep the original entry and receive the same 202 response. Delete withdrawn requests in D1. No emails are sent by this endpoint.
+
+### Local review panel
+
+The maintainer can run this tool from a trusted checkout on Windows with Python
+3.11 + Tk, Node and an authenticated Wrangler 4 installation (or an offline
+npx cache). It connects directly to the configured D1 database. It is not
+part of the distributed desktop client. No public admin server is started.
+
+Once per database, after schema.sql, install the operator view and trigger.
+Check the configured Cloudflare account and database before running these commands.
+
+```powershell
+Set-Location private_download
+npx --offline wrangler d1 execute careeros-beta --remote --file review.sql
+Set-Location ..
+python -m private_download.review
+```
+
+The queue shows the oldest pending submissions first, 25 per page. New rows
+appear after their creation second. Confirm the recipient independently.
+Approval removes the request and creates a seven-day invitation atomically.
+Save the code and revocation ID before closing the one-time window. Send
+the code privately. Rejecting permanently deletes the request. Neither
+operation sends email. A duplicate decision or expired request fails.
+
+If a connection drops during a decision, refresh before taking further action.
+Do not retry blindly. If an invitation was created and its code was lost,
+check the private D1 invite records and revoke the matching ID before replacing it.
+Never share the console output, a screenshot of the queue, or invitation codes.
