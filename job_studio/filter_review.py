@@ -211,7 +211,7 @@ def label(job_id, choice, owner=1):
     with core.connect() as db:
         _schema(db)
         db.execute("BEGIN IMMEDIATE")
-        row = db.execute("SELECT choice FROM review_cards WHERE owner=? AND job_id=?", (owner,job_id)).fetchone()
+        row = db.execute("SELECT choice,job FROM review_cards WHERE owner=? AND job_id=?", (owner,job_id)).fetchone()
         if row is None:
             raise ValueError("Вакансия отсутствует в подборке.")
         if row["choice"] != choice:
@@ -219,4 +219,6 @@ def label(job_id, choice, owner=1):
                 SELECT min(position) FROM review_cards WHERE owner=? AND choice IS NULL)""", (choice,owner,job_id,owner))
             if not changed.rowcount:
                 raise ValueError("Карточка уже изменилась. Обновите вкладку проверки.")
+            from .adaptive_scoring import remember
+            remember(db, owner, json.loads(row["job"]), choice)
     return state(owner)

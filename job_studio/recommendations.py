@@ -43,7 +43,7 @@ def history(db, owner, now):
     return weights, samples
 
 
-def candidates(db, owner, now):
+def candidates(db, owner, now, cap=501):
     cfg = filter_review._profile(db, owner)
     where, params = list_pages.profile_where(db, cfg, now / 86400 + 2440587.5)
     # Keep wanted review cards eligible. Never suggest ambiguous or contacted jobs.
@@ -55,8 +55,8 @@ def candidates(db, owner, now):
               WHERE e.owner=:owner AND e.job_id=jobs.id
                 AND (e.target IN ('applied','replied','interview','offer','rejected')
                      OR e.kind IN ('unknown','uncertain')))
-        ORDER BY {list_pages.RANK}, {core.PROFILE_DATE} DESC, id LIMIT 501""",
-        dict(params, owner=owner))
+        ORDER BY {list_pages.RANK}, {core.PROFILE_DATE} DESC, id LIMIT :cap""",
+        dict(params, owner=owner, cap=cap))
     return [dict(row) for row in rows]
 
 
@@ -70,6 +70,11 @@ def suggest(db, owner, body):
     career_sources.sync(db, owner, now)
     db.commit()
     db.execute("BEGIN")
+    if body.get("adaptive") is True:
+        from .adaptive_scoring import rank
+        jobs = candidates(db, owner, now, cap=51)
+        db.commit()
+        return rank(db, owner, jobs, limit, layout)
     weights, samples = history(db, owner, now)
     jobs = candidates(db, owner, now)
     items = jobs[:500]

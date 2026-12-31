@@ -32,7 +32,7 @@ def check_version(path):
 
 def _counts(db):
     result = {}
-    for table in ("jobs", "review_profiles", "review_cards", "outreach_events",
+    for table in ("jobs", "review_profiles", "review_cards", "adaptive_profile", "adaptive_feedback", "outreach_events",
                   "mail_queue", "gmail_receipts", "applications", "application_events",
                   "application_attempts", "career_events", "mail_replies", "outreach_drafts", "salary_history"):
         fields = {r[1] for r in db.execute(f"PRAGMA table_info({table})")}

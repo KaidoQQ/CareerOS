@@ -1318,3 +1318,10 @@ aside .update-badge {
 .updates summary { cursor:pointer; font-size:15px; font-weight:650; }
 .updates details article { padding-top:14px; }
 .updates details article p { color:var(--muted); margin-top:4px; }
+
+.adaptive article{padding:16px 0;border-top:1px solid #8884;overflow-wrap:anywhere}
+.adaptive summary{cursor:pointer}
+.adaptive .actions{flex-wrap:wrap;gap:8px;margin:12px 0}
+.adaptive .job{width:100%;height:auto;text-align:left}
+.adaptive input[type=range]{width:min(320px,100%);display:block;accent-color:var(--accent)}
+.release-notes p,.version-history p,.update-description{white-space:pre-line}

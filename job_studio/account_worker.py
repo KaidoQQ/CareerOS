@@ -13,7 +13,7 @@ QUERIES = frozenset("""
     outreach/career-history outreach/career-funnel outreach/career-recommendations
 """.split())
 EDITS = frozenset("""
-    applicant settings review/profile review/label review/start job cv/save
+    applicant settings review/profile review/label review/adaptive review/start job cv/save
     outreach/discover outreach/record outreach/csv outreach/identity outreach/career-stage
     queue-jobs run stop
 """.split())

@@ -6,6 +6,7 @@ import json
 import os
 import hashlib
 from desktop import beta_delivery
+from job_studio import release_notes
 from pathlib import Path
 import shutil
 import subprocess
@@ -89,6 +90,24 @@ def beta_access(record, key, pin, *, feed=None):
             '<p id="beta-wait">We’re preparing the installer. Once it’s ready, invited testers can download it here.</p>')
 
 
+def changelog(feed):
+    # The feed is populated only after signature verification.
+    current = json.loads(base64.b64decode(feed["manifest"]))["version"] if feed else None
+    entries = []
+    for version, notes in release_notes.HISTORY.items():
+        if not package.is_beta(version):
+            continue
+        if version == release_notes.NEXT_BETA and (not current or package.version(current) < package.version(version)):
+            label = f"Coming up · {version}"
+        elif current and package.version(version) <= package.version(current):
+            label = f"Windows · {version}"
+        else:
+            continue
+        lines = "".join(f"<p>{escape(line)}</p>" for line in notes["en"].splitlines())
+        entries.append(f"<h3>{escape(label)}</h3>{lines}")
+    return "".join(entries)
+
+
 def build(out, release=None, *, beta_record="", beta_pin="", worker=""):
 
     out.mkdir(exist_ok=True, parents=True)
@@ -125,7 +144,7 @@ def build(out, release=None, *, beta_record="", beta_pin="", worker=""):
     else:
         access = beta_access(beta_record, key.read_text("ascii").strip() if key.is_file() else "", beta_pin, feed=feed)
     beta_link = "Download the beta by invitation" if feed else "Closed beta · Downloads not open yet"
-    (out / "index.html").write_text(html.replace("@ACTION@", action).replace("@VERSION@", status)
+    (out / "index.html").write_text(html.replace("@CHANGELOG@", changelog(feed)).replace("@ACTION@", action).replace("@VERSION@", status)
                                     .replace("@BETA_LINK@", beta_link).replace("@VERIFY@", verification), "utf8")
     (out / "beta-update.json").write_text(json.dumps(feed), "ascii")
     for page in ("demo.html", "beta.html"):
