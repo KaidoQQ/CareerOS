@@ -1327,6 +1327,13 @@ aside .update-badge {
 .release-notes p,.version-history p,.update-description{white-space:pre-line}
 
 .market>div[aria-live]>button{margin:4px 8px 4px 0}
+.career-plan{padding:16px 0;overflow-wrap:anywhere}
+.career-plan fieldset{padding:0;border:none;min-width:0;margin:16px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr));gap:10px}
+.career-plan :is(select,label){width:100%;min-width:0}
+.career-plan progress{display:block;width:100%;accent-color:#ff994f;margin-block:12px}
+.career-plan article{margin-top:12px;padding:14px 18px;border:1px solid #8885;border-radius:14px}
+.career-plan h4{margin:0 0 6px}
+.career-plan .job{width:100%;text-align:left;white-space:normal;height:auto}
 .pay-panel{margin:16px 0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .pay-panel label,.pay-panel small{display:block;margin-block:8px}
 .pay-panel details button{height:auto;white-space:normal;margin:4px}

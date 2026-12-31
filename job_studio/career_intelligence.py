@@ -13,7 +13,7 @@ def level_of(title):
     return "intern" if level == "internship" else level
 
 
-def overview(owner, filters=None, *, gaps=False, trends=False, salaries=None):
+def overview(owner, filters=None, *, gaps=False, trends=False, salaries=None, roadmap=None):
     if salaries not in (None, "all", "level", "company"):
         raise ValueError("Invalid salary grouping")
     if filters is None:
@@ -52,6 +52,9 @@ def overview(owner, filters=None, *, gaps=False, trends=False, salaries=None):
             FROM jobs WHERE {where} AND {list_pages.RANK} IS NOT NULL
             ORDER BY {core.PROFILE_DATE} DESC,id LIMIT :n""", dict(params, n=LIMIT+1)).fetchall()
 
+        if roadmap is not None:
+            from . import career_roadmap
+            done = career_roadmap.completed(db, owner)
         if salaries is not None:
             from .salary_intelligence import analyze, identities
             links = identities(db, rows[:LIMIT])
@@ -76,7 +79,7 @@ def overview(owner, filters=None, *, gaps=False, trends=False, salaries=None):
         extra["salaries"] = analyze(links, rows[:LIMIT], salaries, level_of,
                                     {row["id"]: skills for row, skills in sample})
 
-    if gaps:
+    if gaps or roadmap is not None:
         cv, unreadable = "", False
         if cfg["cv_path"] and sample:
             try:
@@ -84,6 +87,10 @@ def overview(owner, filters=None, *, gaps=False, trends=False, salaries=None):
                 unreadable = not cv.strip()
             except Exception:
                 unreadable = True
-        extra["gap"] = skill_gap.analyze(sample, cfg["profile"][:16000], cv, unreadable)
+        gap = skill_gap.analyze(sample, cfg["profile"][:16000], cv, unreadable)
+        if gaps:
+            extra["gap"] = gap
+        if roadmap is not None:
+            extra["roadmap"] = career_roadmap.plan(sample, gap, roadmap, done)
     return dict(count=min(len(rows), LIMIT), truncated=len(rows)>LIMIT, companies=len(companies),
                 days=cfg["days"], **extra, **{key: group.most_common(10) for key, group in groups.items()})

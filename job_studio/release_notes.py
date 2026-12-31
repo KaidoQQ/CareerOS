@@ -4,11 +4,11 @@
 NEXT_BETA = "0.1.0-beta.4"
 HISTORY = {
     NEXT_BETA: {
-        "ru": ("Новое: зарплатные вилки и статистика работодателей, сравнение спроса по периодам и частые сочетания навыков, встроенные источники и обзор технологий по сохранённым вакансиям. Сравните навыки профиля с требованиями и откройте примеры вакансий. В разделе «Вакансии» появился персональный рейтинг. Можно включить обучение "
+        "ru": ("Новое: план практики по требованиям вакансий, зарплатные вилки и статистика работодателей, сравнение спроса по периодам и частые сочетания навыков, встроенные источники и обзор технологий по сохранённым вакансиям. Сравните навыки профиля с требованиями и откройте примеры вакансий. В разделе «Вакансии» появился персональный рейтинг. Можно включить обучение "
                "на своих оценках, менять его вес, откатывать и сбрасывать модель.\n"
                "Исправлено: обычные слова с заглавной буквы и названия стран больше не засчитываются "
                "как навыки только из-за написания. Это также уточняет базовую оценку Career-Ops. Из «О CareerOS» можно открыть страницу загрузки беты отдельно от исходного кода."),
-        "en": ("New: salary ranges and employer statistics. Compare demand across periods and explore common skill pairs. Also included: built-in search sources and technology counts for saved matches. Compare your skills with requirements and open example listings. Enable personal ranking under Vacancies. Rate roles, adjust the influence of "
+        "en": ("New: a practice roadmap based on job requirements, salary ranges and employer statistics. Compare demand across periods and explore common skill pairs. Also included: built-in search sources and technology counts for saved matches. Compare your skills with requirements and open example listings. Enable personal ranking under Vacancies. Rate roles, adjust the influence of "
                "your preferences, roll back a model or reset learning.\n"
                "Fixed: capitalized words and country names no longer count as skills just because "
                "of their spelling. This also improves the Career-Ops requirements comparison. About now opens the beta download page separately from the source archive."),

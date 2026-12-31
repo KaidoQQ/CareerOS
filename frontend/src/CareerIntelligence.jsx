@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { currentLanguage } from "./locale";
 import { post } from "./studio";
 import SalaryIntelligence from "./SalaryIntelligence";
+import CareerRoadmap from "./CareerRoadmap";
 import MarketTrends from "./MarketTrends";
 import { Button } from "./ui";
 
@@ -43,11 +44,14 @@ function Gap({gap, choose, t}) {
 
 export default function CareerIntelligence({owner, choose}) {
   const [filters, change] = useState({});
+  const [plan, setPlan] = useState(null);
   const [pay, setPay] = useState(null);
   const [trends, showTrends] = useState(false);
   const [compare, toggle] = useState(false);
   const [data, set] = useState(null);
-  const [busy, lock] = useState(false);
+  const [loading, lock] = useState(false);
+  const [saving, onSaving] = useState(false);
+  const busy = loading || saving;
   const [error, fail] = useState("");
   const panel = useRef(null);
   const request = useRef(null);
@@ -57,14 +61,14 @@ export default function CareerIntelligence({owner, choose}) {
     locations:t("Локации","Locations"), levels:t("Уровень в заголовке","Level in title")};
   const terms = {unknown:t("Не указано","Not specified"), office:t("Офис","Office"),
     hybrid:t("Гибрид","Hybrid"), remote:t("Удалённо","Remote"), office_remote:t("Офис или удалённо","Office or remote")};
-  async function load(query=filters, gaps=compare, history=trends, salaries=pay) {
-    if (request.current) return;
+  async function load(query=filters, gaps=compare, history=trends, salaries=pay, roadmap=plan) {
+    if (request.current || saving) return;
     const controller = new AbortController();
     request.current = controller;
     lock(true);
     fail("");
     try {
-      set(await post("review/market", {owner, filters:query, gaps, trends:history, salaries}, controller.signal));
+      set(await post("review/market", {owner, filters:query, gaps, trends:history, salaries, roadmap}, controller.signal));
     } catch (e) {
       if (!controller.signal.aborted) { fail(e.message); set(null); }
     } finally { request.current = null; lock(false); }
@@ -103,6 +107,15 @@ export default function CareerIntelligence({owner, choose}) {
         setPay(next);
         load(filters,compare,trends,next);
       }}>{pay ? t("Скрыть зарплаты","Hide salaries") : t("Зарплаты и компании","Pay and employers")}</Button>
+      <Button disabled={busy} aria-pressed={!!plan} onClick={()=>{
+        const next = plan ? null : {goal:"coverage",hours:5,first:""};
+        setPlan(next);
+        load(filters,compare,trends,pay,next);
+      }}>{plan ? t("Скрыть план","Hide roadmap") : t("План развития","Career Roadmap")}</Button>
+      {plan && data.roadmap && <CareerRoadmap onSaving={onSaving} owner={owner} options={plan} t={t} data={data.roadmap} busy={busy}
+        name={v => names[v] || v[0].toUpperCase()+v.slice(1)}
+        change={next=>{setPlan(next);load(filters,compare,trends,pay,next);}}
+        choose={id=>{if(choose(id)) panel.current.open=false;}}/>}
       {data.salaries && <SalaryIntelligence name={v => names[v] || v[0].toUpperCase()+v.slice(1)} data={data.salaries} busy={busy} t={t}
         choose={id=>{if(choose(id)) panel.current.open=false;}}
         group={value=>{setPay(value);load(filters,compare,trends,value);}}/>}
