@@ -280,3 +280,11 @@ footer{flex-wrap:wrap;gap:20px;color:var(--muted)}
 .beta-notes h2{font-size:clamp(22px,3vw,32px)}
 @media(max-width:860px){.beta-intro{grid-template-columns:1fr;padding-block:40px;gap:24px}.beta-package{max-width:540px}}
 @media(max-width:680px){.beta-notes{grid-template-columns:1fr;gap:12px}.beta-notes p{margin-bottom:20px}.beta-page nav{flex-wrap:wrap}}
+
+#invite{width:min(420px,92vw);box-sizing:border-box;padding:26px;background:#1c1a19;color:#fff7ee;border:1px solid #ffb98755;border-radius:22px}
+#invite::backdrop{background:#000b}
+#invite h2{font-size:28px;margin:0}
+#invite label{display:block;margin-top:18px}
+#invite input{display:block;width:100%;box-sizing:border-box;margin-top:8px;padding:13px;border-radius:10px;border:1px solid #76675d;background:#111;color:inherit;font:inherit}
+#invite [role=alert]{color:#ffb57d}
+#invite-close{display:block;margin:auto;background:transparent;color:inherit;font:inherit;border:0;cursor:pointer;padding:8px}

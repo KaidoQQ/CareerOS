@@ -37,6 +37,7 @@ jobs:
       - run: python -m website.build --latest
         env:
           GH_TOKEN: ${{ github.token }}
+          BETA_WORKER_ORIGIN: ${{ vars.BETA_WORKER_ORIGIN }}
           BETA_HANDOFF: ${{ vars.BETA_HANDOFF }}
           BETA_FOLDER_SHA256: ${{ vars.BETA_FOLDER_SHA256 }}
       - uses: actions/upload-artifact@v4

@@ -1,0 +1,67 @@
+# Invitation-only Windows downloads
+
+This optional path uses Workers Free, D1 and Google Drive. No R2, public
+bucket, public release, third-party analytics or public admin API is needed.
+Without BETA_WORKER_ORIGIN the Pages build keeps its original Drive flow.
+Never share the new storage folder with testers. Anyone who already has the
+old folder link and permission can still use that separate channel.
+
+## Operator setup
+
+1. Use a dedicated Google account and OAuth desktop client with Drive API
+   enabled. Authorize only https://www.googleapis.com/auth/drive.file with
+   offline access. Create a new, owner-only My Drive folder with files.create
+   using this client (mimeType application/vnd.google-apps.folder). The
+   original shared beta folder is intentionally rejected. Never reuse an
+   application's Gmail token. Monitor OAuth expiry, especially for clients
+   in Google testing mode. Do not store credentials in the checkout.
+2. In private_download use Wrangler 4 on the Free plan. Run
+   `wrangler d1 create careeros-beta`. Copy wrangler.example.toml to
+   wrangler.toml, set database_id, verify SITE_ORIGIN and compare PUBLIC_KEY
+   with desktop/update.pub. Pick a unique rate limiter namespace.
+   Run `wrangler d1 execute careeros-beta --remote --file schema.sql`.
+   Use `wrangler secret put NAME` individually for CLIENT_ID, CLIENT_SECRET,
+   REFRESH_TOKEN and FOLDER (folder ID). Deploy with `wrangler deploy`.
+   Keep request body logging off. The Worker has the same limited Drive
+   credential as the publisher, so isolate this account and rotate both
+   copies on compromise. The rate limiter is per location and IP, not a
+   global quota. Exceeding free limits may interrupt downloads.
+3. Bootstrap from a previously signed beta in dist/ containing update.json,
+   update.sig and the matching installer. In an isolated environment with
+   the dependencies pinned in the private-download job, supply VERSION and
+   the four secrets above through the process environment. From the repository
+   root run `python -m private_download.publish`. The publisher checks the
+   signature and local bytes, checks Drive's digest, then switches release.json.
+   Retained revisions and failed uploads use Drive space. Review old files
+   manually, preserving current and rollback builds.
+4. Test GET /release and build a preview with BETA_WORKER_ORIGIN set to the
+   exact https://name.account.workers.dev origin without trailing slash.
+   Use `python -m website.build --latest`. Test with a separate staging
+   origin and matching SITE_ORIGIN before production. Verify the downloaded
+   SHA-256, denial for invalid credentials, revocation and the desktop feed.
+5. Protect GitHub environment beta-delivery with reviewer approval and
+   protected beta tags. Store the same four secrets prefixed BETA_ there.
+   Only after the smoke test set repository variable BETA_WORKER_ORIGIN,
+   then dispatch site.yml on main. Future protected beta tags run the
+   upload after beta-sign and trigger Pages. Check both workflow results.
+   To revert, unset that variable and rebuild Pages with the existing
+   BETA_HANDOFF and BETA_FOLDER_SHA256. Disable the Worker to stop direct
+   downloads as well. A failed Pages build leaves the previous deployment
+   live. A version mismatch rejects exchange until Pages catches up.
+
+## Invitations
+
+Run `python -m private_download.invites --remote --days 7` once per person
+from the repository root with Wrangler on PATH. Enter the address privately.
+Keep the ID locally and deliver only the code to its intended recipient via a
+trusted channel. Revoke with `python -m private_download.invites --remote --revoke ID`.
+Omit --remote for local D1. Never run issuance in CI or recorded terminals.
+
+An invitation is reusable for 1–30 days. It proves knowledge of a pair,
+not mailbox ownership. Sharing both values shares access. Each POST ticket
+is single-use, bound to one installer digest, and valid for 90 seconds.
+D1 stores digests, IDs and expiration times. Scheduled cleanup runs hourly.
+Revocation cannot recall files already downloaded or stop a stream in progress.
+Cloudflare and Google process requests. Do not enable body tracing.
+Run `node --test private_download/worker.test.mjs` with Node 24 and
+`python -m unittest tests.test_private_download` for offline verification.

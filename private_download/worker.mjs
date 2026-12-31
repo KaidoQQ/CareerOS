@@ -1,0 +1,83 @@
+import {drive} from './drive.mjs'
+const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0))
+const hex = data => Array.from(data, b => b.toString(16).padStart(2, '0')).join('')
+export async function hash(s) {
+  return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))))
+}
+
+async function release(env) {
+  const {manifest, signature, open} = await drive(env)
+  const raw = bytes(manifest)
+  const key = await crypto.subtle.importKey('raw', bytes(env.PUBLIC_KEY), 'Ed25519', false, ['verify'])
+  if (!await crypto.subtle.verify('Ed25519', key, bytes(signature), raw)) throw Error()
+  const info = JSON.parse(new TextDecoder().decode(raw))
+  if (!/^\d+\.\d+\.\d+-beta\.\d+$/.test(info.version) ||
+      info.file !== 'CareerOS-' + info.version + '-windows-x64.exe' ||
+      !/^[a-f0-9]{64}$/.test(info.sha256) || !Number.isSafeInteger(info.size) || info.size <= 0) throw Error()
+  return {feed: {manifest, signature}, info, open}
+}
+
+async function handle(req, env) {
+  const path = new URL(req.url).pathname
+  const headers = {'Cache-Control':'private, no-store', 'X-Content-Type-Options':'nosniff'}
+  const fail = status => new Response('Download unavailable', {status, headers})
+  const ip = req.headers.get('CF-Connecting-IP')
+  const allowed = async () => ip && (await env.LIMIT.limit({key:path + ':' + ip})).success
+  if (path === '/release' && req.method === 'GET') {
+    if (!await allowed()) return fail(429)
+    const {feed, info, open} = await release(env)
+    await open(info,true)
+    return Response.json(feed, {headers})
+  }
+  if (!['/exchange','/download'].includes(path) || req.headers.get('Origin') !== env.SITE_ORIGIN)
+    return fail(403)
+  headers['Access-Control-Allow-Origin'] = env.SITE_ORIGIN
+  if (req.method === 'OPTIONS') return new Response(null, {status:204, headers:{
+    ...headers, 'Access-Control-Allow-Methods':'POST', 'Access-Control-Allow-Headers':'Content-Type'
+  }})
+  if (req.method !== 'POST') return fail(405)
+  if (!await allowed()) return fail(429)
+  const length = Number(req.headers.get('Content-Length'))
+  if (!(length > 0 && length <= 2048)) return fail(413)
+  const now = Math.floor(Date.now()/1000)
+  const type = req.headers.get('Content-Type')?.split(';')[0]
+  if (path === '/exchange') {
+    if (type !== 'application/json') return fail(415)
+    const data = await req.json().catch(() => null)
+    if (typeof data?.email !== 'string' || typeof data.code !== 'string') return fail(403)
+    const email = data.email.trim().toLowerCase()
+    const code = data.code.replaceAll('-', '').trim().toLowerCase()
+    if (!/^[!-~]{1,254}$/.test(email) || !/^[a-f0-9]{32}$/.test(code)) return fail(403)
+    const invite = await env.DB.prepare('SELECT id FROM invites WHERE digest=? AND expires>?')
+      .bind(await hash(email + '\0' + code),now).first()
+    if (!invite) return fail(403)
+    const {info} = await release(env)
+    if (data.artifact !== info.sha256) return fail(409)
+    const ticket = hex(crypto.getRandomValues(new Uint8Array(32)))
+    await env.DB.prepare('INSERT INTO tickets VALUES(?,?,?,?)')
+      .bind(await hash(ticket),invite.id,info.sha256,now+90).run()
+    return Response.json({ticket},{headers})
+  }
+  if (type !== 'application/x-www-form-urlencoded') return fail(415)
+  const ticket = new URLSearchParams(await req.text()).get('ticket')
+  if (!/^[a-f0-9]{64}$/.test(ticket)) return fail(403)
+  const row = await env.DB.prepare(
+    'DELETE FROM tickets WHERE digest=? AND expires>? AND invite IN (SELECT id FROM invites WHERE expires>?) RETURNING artifact'
+  ).bind(await hash(ticket),now,now).first()
+  if (!row) return fail(403)
+  const {info,open} = await release(env)
+  if (row.artifact !== info.sha256) return fail(409)
+  return new Response(await open(info),{headers:{...headers,'Content-Type':'application/octet-stream',
+    'Content-Length':String(info.size),'Content-Disposition':'attachment; filename="'+info.file+'"'}})
+}
+
+export default {
+  async fetch(req,env) {
+    try { return await handle(req,env) }
+    catch { return new Response('Unavailable',{status:503,headers:{'Cache-Control':'no-store'}}) }
+  },
+  async scheduled(event,env) {
+    await env.DB.batch(['tickets','invites'].map(table =>
+      env.DB.prepare('DELETE FROM '+table+' WHERE expires<=unixepoch()')))
+  }
+}
