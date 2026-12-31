@@ -1,7 +1,7 @@
 """Descriptive statistics over a bounded sample of eligible saved listings."""
 from collections import Counter
 
-from . import core, filter_review, list_pages, prescore, skill_gap, workplace
+from . import core, filter_review, list_pages, market_trends, prescore, skill_gap, workplace
 from .adaptive_scoring.model import GROUPS, tokens
 
 LIMIT = 500
@@ -13,7 +13,7 @@ def level_of(title):
     return "intern" if level == "internship" else level
 
 
-def overview(owner, filters=None, *, gaps=False):
+def overview(owner, filters=None, *, gaps=False, trends=False):
     if filters is None:
         filters = {}
     if not isinstance(filters, dict) or set(filters) - {"title", "location", "source", "level", "days"}:
@@ -31,14 +31,20 @@ def overview(owner, filters=None, *, gaps=False):
         where, params = list_pages.profile_where(db, cfg, now)
         db.create_function("market_level", 1, level_of, deterministic=True)
         db.create_function("market_fold", 1, lambda s: workplace.folded(s or ""), deterministic=True)
+        conditions = ""
         for key in ("title", "location", "source", "level"):
             value = filters.get(key, "")
             if not isinstance(value, str) or len(value) > 100:
                 raise ValueError("Invalid market filter")
             if value.strip():
-                where += (" AND market_level(title)=:level" if key == "level"
+                conditions += (" AND market_level(title)=:level" if key == "level"
                           else f" AND instr(market_fold({key}), :{key})>0")
                 params[key] = workplace.folded(value.strip())
+        extra = {}
+        where += conditions
+        db.execute("BEGIN")
+        if trends:
+            extra["trends"] = market_trends.compare(db, cfg, now, conditions, params, LIMIT)
         rows = db.execute(f"""SELECT id,title,company,location,work_mode,substr(description,1,6000) AS body
             FROM jobs WHERE {where} AND {list_pages.RANK} IS NOT NULL
             ORDER BY {core.PROFILE_DATE} DESC,id LIMIT :n""", dict(params, n=LIMIT+1)).fetchall()
@@ -59,7 +65,6 @@ def overview(owner, filters=None, *, gaps=False):
             groups["locations"][city] += 1
         groups["levels"][level_of(row["title"])] += 1
 
-    extra = {}
     if gaps:
         cv, unreadable = "", False
         if cfg["cv_path"] and sample:

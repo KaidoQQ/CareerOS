@@ -21,8 +21,8 @@ def connect(data_dir):
         from . import backup
         markers = {row[0] for row in db.execute("""SELECT name FROM sqlite_master
             WHERE name IN ('jobs','vacancy_urls','studio_revisions','letter_cache',
-                           'jobs_profile_date','clear_operations')""")}
-        if "jobs" in markers and len(markers) < 6:
+                           'jobs_profile_date','clear_operations','market_first')""")}
+        if "jobs" in markers and len(markers) < 7:
             backup.snapshot(data_dir, "migration")
         if "vacancy_urls" not in markers:
             initialize_jobs(db)
@@ -34,6 +34,9 @@ def connect(data_dir):
             install_search(db)
         if "clear_operations" not in markers:
             operations.install(db)
+        if "market_first" not in markers:
+            from . import market_trends
+            market_trends.install(db)
         with db:
             yield db
     finally:
@@ -151,7 +154,9 @@ def _upsert(db, job):
     key = existing["id"] if existing else hashlib.sha256((external or identity).encode()).hexdigest()[:24]
     db.execute("INSERT INTO vacancy_urls VALUES (?,?) ON CONFLICT(url) DO UPDATE SET job_id=excluded.job_id",
                (identity, key))
+    from . import market_trends
     if existing:
+        market_trends.observe(db, existing)
         if job["source"] == linkedin.SOURCE and linkedin.job_url(identity):
             for column in ("company", "location", "work_mode", "description"):
                 if not existing[column] and job.get(column):
@@ -189,6 +194,7 @@ def _upsert(db, job):
         ),
     )
     job_history.observe(db, key, job)
+    market_trends.observe(db, {"id": key, "title": job["title"], "description": job["description"]})
     return key, cur.rowcount > 0
 
 

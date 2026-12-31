@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { currentLanguage } from "./locale";
 import { post } from "./studio";
+import MarketTrends from "./MarketTrends";
 import { Button } from "./ui";
 
 const names = {python:"Python", sql:"SQL", javascript:"JavaScript", typescript:"TypeScript",
@@ -41,6 +42,7 @@ function Gap({gap, choose, t}) {
 
 export default function CareerIntelligence({owner, choose}) {
   const [filters, change] = useState({});
+  const [trends, showTrends] = useState(false);
   const [compare, toggle] = useState(false);
   const [data, set] = useState(null);
   const [busy, lock] = useState(false);
@@ -53,14 +55,14 @@ export default function CareerIntelligence({owner, choose}) {
     locations:t("Локации","Locations"), levels:t("Уровень в заголовке","Level in title")};
   const terms = {unknown:t("Не указано","Not specified"), office:t("Офис","Office"),
     hybrid:t("Гибрид","Hybrid"), remote:t("Удалённо","Remote"), office_remote:t("Офис или удалённо","Office or remote")};
-  async function load(query=filters, gaps=compare) {
+  async function load(query=filters, gaps=compare, history=trends) {
     if (request.current) return;
     const controller = new AbortController();
     request.current = controller;
     lock(true);
     fail("");
     try {
-      set(await post("review/market", {owner, filters:query, gaps}, controller.signal));
+      set(await post("review/market", {owner, filters:query, gaps, trends:history}, controller.signal));
     } catch (e) {
       if (!controller.signal.aborted) { fail(e.message); set(null); }
     } finally { request.current = null; lock(false); }
@@ -91,6 +93,10 @@ export default function CareerIntelligence({owner, choose}) {
     {error && <p role="alert">{error}</p>}
     {data && <div aria-live="polite">
       <p>{data.truncated && t("Последние ","Latest ")}{data.count} {t("вакансий","jobs")} · {data.companies} {t("компаний","employers")} · {data.days} {t("дн.","days")}</p>
+      <Button disabled={busy} aria-pressed={trends} onClick={() => {showTrends(!trends);load(filters,compare,!trends);}}>
+        {trends ? t("Скрыть динамику","Hide trends") : t("Сравнить периоды","Compare periods")}
+      </Button>
+      {data.trends && <MarketTrends data={data.trends} t={t} name={v => names[v] || v[0].toUpperCase()+v.slice(1)}/>}
       {data.count ? <>
         <Button disabled={busy} aria-pressed={compare} onClick={() => {toggle(!compare);load(filters,!compare);}}>
           {compare ? t("Скрыть сравнение","Hide comparison") : t("Сравнить с профилем и CV","Compare with profile and CV")}
