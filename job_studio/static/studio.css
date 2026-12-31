@@ -1326,6 +1326,18 @@ aside .update-badge {
 .adaptive input[type=range]{width:min(320px,100%);display:block;accent-color:var(--accent)}
 .release-notes p,.version-history p,.update-description{white-space:pre-line}
 
+.market-trends{margin-block:18px;padding-block:8px;min-width:0;overflow-wrap:anywhere}
+.trend-periods{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:16px;margin-block:16px}
+.trend-periods section{padding:14px;border:1px solid #8885;border-radius:14px}
+.trend-periods h4{margin:0 0 8px}
+.trend-day{display:flex;align-items:center;gap:8px}
+.trend-day meter{min-width:0;flex:1}
+.trend-scroll{overflow-x:auto;margin-block:16px}
+.trend-scroll table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.trend-scroll caption{text-align:left;font-weight:600;margin-bottom:8px}
+.trend-scroll :is(th,td){text-align:right;padding:8px 4px;border-bottom:1px solid #8884;white-space:nowrap}
+.trend-scroll th:first-child{text-align:left;white-space:normal}
+.trend-up{color:#5fe0ac}.trend-down{color:#ffa56d}
 .market-filter form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));align-items:end;gap:12px;padding-block:12px}
 .market-filter :is(input,select){width:100%;min-width:0}
 .skill-gap{margin:18px 0;overflow-wrap:anywhere}
