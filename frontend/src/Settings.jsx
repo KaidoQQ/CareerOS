@@ -37,6 +37,11 @@ export default function Settings({ state, act, busy, collect, active, owner, ini
     value: cfg[k],
     onChange: (e) => setCfg({ ...configEdits, [k]: e.target.value }),
   });
+  const byUrl = new Map();
+  for (const raw of sources.split("\n")) {
+    const url = raw.split("|")[1]?.trim();
+    if (url) byUrl.set(url, (byUrl.get(url) || 0) | (raw.trimStart().startsWith("# ") ? 1 : 2));
+  }
   function saveSettings() {
     return act(() => {
       const changes = { ...configEdits };
@@ -190,6 +195,7 @@ export default function Settings({ state, act, busy, collect, active, owner, ini
       </div>
       {!managed && <details className="panel adaptive">
         <summary>{tr("Дополнительно · источники поиска")}</summary>
+        {[...byUrl.values()].includes(3) && <p role="status">{tr("У ссылки есть включённая и отключённая копии. Используется включённая.")}</p>}
         <Field label={tr("Источники: название | HTTPS-ссылка («# » в начале отключает источник)")}>
           <textarea
             rows="8"

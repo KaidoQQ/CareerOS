@@ -24,9 +24,14 @@ class HistoryTests(unittest.TestCase):
 
     def test_salary_observations(self):
         core.put(self.job)
+        from job_studio.career_intelligence import overview
         core.put(dict(self.job, salary=None))
+        self.assertTrue(self.read()["salary_archived"])
+        self.assertEqual(overview(1,salaries="all")["salaries"]["disclosed"],0)
         core.put(dict(self.job, salary="6000 - 8000 PLN MONTH"))
         first = self.read()
+        self.assertFalse(first["salary_archived"])
+        self.assertEqual(overview(1,salaries="all")["salaries"]["disclosed"],1)
         self.assertEqual(len(first["salary_history"]), 1)
         core.put(dict(self.job, salary="9000 PLN MONTH"))
         core.put(self.job)

@@ -504,7 +504,13 @@ def check_workspace(page, url, token, core):
     market.get_by_role("button", name="План развития").click()
     plan = market.locator(".career-plan")
     expect(plan).to_contain_text("Kafka")
-    plan.get_by_label("Часов в неделю").select_option("2")
+    market.locator(".market-filter summary").click()
+    market.get_by_label("Должность", exact=True).fill("DO_NOT_APPLY")
+    with page.expect_request("**/api/review/market") as pending_plan:
+        plan.get_by_label("Часов в неделю").select_option("2")
+    assert pending_plan.value.post_data_json["filters"] == {}
+    market.get_by_label("Должность", exact=True).fill("")
+    market.locator(".market-filter summary").click()
     practice = plan.get_by_role("checkbox").first
     expect(practice).to_be_enabled()
     practice.check()
@@ -512,6 +518,24 @@ def check_workspace(page, url, token, core):
     market.get_by_role("button", name="Скрыть план").click()
     market.get_by_role("button", name="План развития").click()
     expect(practice).to_be_checked()
+    writes = []
+    def lose_ack(route):
+        writes.append(route.fetch().status)
+        route.fulfill(status=503, json={"error":"Lost acknowledgement"})
+    page.route("**/api/review/practice", lose_ack)
+    try:
+        practice.click()
+        expect(plan.get_by_role("alert")).to_contain_text("Сохранение не подтверждено")
+        assert practice.evaluate("el => el.indeterminate")
+        expect(practice).to_be_disabled()
+        assert writes == [200]
+    finally:
+        page.unroute("**/api/review/practice", lose_ack)
+    market.get_by_text("Обновить", exact=True).click()
+    expect(practice).to_be_enabled()
+    expect(practice).not_to_be_checked()
+    practice.check()
+    expect(practice).to_be_enabled()
     practice.uncheck()
     expect(practice).not_to_be_checked()
     market.get_by_role("button", name="Скрыть план").click()

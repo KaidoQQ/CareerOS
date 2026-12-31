@@ -6,7 +6,7 @@ import re
 MIN_CLASS = 4
 WINDOW = 300
 TOKEN = re.compile(r"(?<!\w)(?:\.net|[^\W\d_][\w]{0,28}(?:\+\+|#|\.js)?)(?!\w)")
-ALIASES = {"golang": "go", "k8s": "kubernetes", "postgres": "postgresql",
+ALIASES = {"react.js": "react", "reactjs": "react", "golang": "go", "k8s": "kubernetes", "postgres": "postgresql",
            "js": "javascript", "sr": "senior", "jr": "junior", "middle": "mid"}
 NOISE = set("the and for with you your our are from will have experience more join learn living "
             "almost recent flexibility this that or an to in on as of at we is a do na i z w".split())

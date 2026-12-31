@@ -27,7 +27,8 @@ def resolve(sources, keywords, profile=None):
     urls = [base+"/"+category for category in categories[:3]]
     if not urls or len(categories) > 3 or any(t not in categories for t in terms):
         urls.append(base)
-    seen = {s["url"] for s in sources if isinstance(s, dict) and isinstance(s.get("url"), str)
+    seen = set()
+    blocked = {s["url"] for s in sources if isinstance(s, dict) and isinstance(s.get("url"), str)
             and not s.get("enabled", True)}
     for source in sources:
         if not isinstance(source, dict) or not isinstance(source.get("url"), str) or not source.get("url") or not source.get("name"):
@@ -37,6 +38,7 @@ def resolve(sources, keywords, profile=None):
             continue
         targets = urls if (source["name"], source["url"]) == ("Just Join IT", ALL) else [source["url"]]
         for url in targets:
-            if url not in seen:
+            # Disabled entries veto generated expansions, never an explicit enabled URL.
+            if url not in seen and (url == source["url"] or url not in blocked):
                 seen.add(url)
                 yield dict(source, url=url)

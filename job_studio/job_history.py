@@ -36,6 +36,21 @@ def install(db):
             END""")
 
 
+def install_availability(db):
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        db.execute("CREATE TABLE IF NOT EXISTS salary_unlisted(job_id TEXT PRIMARY KEY)")
+        db.execute("""CREATE TRIGGER IF NOT EXISTS clear_unlisted AFTER DELETE ON job_salary
+            BEGIN DELETE FROM salary_unlisted WHERE job_id=OLD.job_id; END""")
+        for event, ref in (("INSERT","NEW"), ("DELETE","OLD")):
+            db.execute(f"""CREATE TRIGGER IF NOT EXISTS salary_visibility_{event}
+                AFTER {event} ON salary_unlisted BEGIN
+                DELETE FROM letter_cache WHERE job_id={ref}.job_id;
+                UPDATE jobs SET revision=revision+1 WHERE id={ref}.job_id;
+                UPDATE studio_revisions SET jobs=jobs+1 WHERE id=1;
+                END""")
+
+
 def salary(value):
     if isinstance(value, dict):
         data = value.get("value", value)
@@ -61,10 +76,13 @@ def salary(value):
 def observe(db, key, job):
     amount = salary(job.get("salary"))
     if amount:
+        db.execute("DELETE FROM salary_unlisted WHERE job_id=?", (key,))
         db.execute("""INSERT INTO job_salary VALUES(?,?,datetime('now'))
             ON CONFLICT(job_id) DO UPDATE SET amount=excluded.amount,checked_at=excluded.checked_at""",
                    (key, amount))
     elif "salary" in job:
+        db.execute("""INSERT OR IGNORE INTO salary_unlisted
+                    SELECT job_id FROM job_salary WHERE job_id=?""", (key,))
         db.execute("UPDATE job_salary SET checked_at=datetime('now') WHERE job_id=?", (key,))
 
 
@@ -74,7 +92,7 @@ def letter(job, prompt, models, *, connect, generate, owner=1):
     if not key:
         return generate()
     with connect() as db:
-        salary = db.execute("SELECT amount FROM job_salary WHERE job_id=?", (key,)).fetchone()
+        salary = db.execute("SELECT amount FROM job_salary WHERE job_id=? AND job_id NOT IN (SELECT job_id FROM salary_unlisted)", (key,)).fetchone()
     fingerprint = operations.digest("letter-v2", owner, key, prompt, models, salary[0] if salary else "",
                                     [job.get(k) for k in ("company","location","work_mode","url")])
     revision = None

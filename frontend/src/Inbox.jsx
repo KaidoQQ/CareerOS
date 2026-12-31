@@ -321,7 +321,7 @@ function Detail({ job, state, edit, setEdit, act, busy, openCv }) {
       </>}
       {job.salary_history?.length > 0 && (
         <details>
-          <summary>{tr("Зарплата ·")} {job.salary_history[0].amount}</summary>
+          <summary>{job.salary_archived ? tr("Ранее указанная зарплата ·") : tr("Зарплата ·")} {job.salary_history[0].amount}</summary>
           {job.salary_history.map(({ amount, observed_at }, i) => (
             <p key={i}>{observed_at} UTC · {amount}</p>
           ))}

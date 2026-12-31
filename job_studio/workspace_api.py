@@ -69,7 +69,8 @@ def vacancy(job_id):
         attempt = attempts.current_for_job(db, job_id)
         history = [dict(r) for r in db.execute("""SELECT amount,observed_at FROM salary_history
             WHERE job_id=? ORDER BY id DESC LIMIT 20""", (job_id,))]
-        return {"job": {**dict(row), "salary_history": history}, "applications": [dict(previous)] if previous else [], "attempt": attempt}
+        archived = bool(history and db.execute("SELECT 1 FROM salary_unlisted WHERE job_id=?", (job_id,)).fetchone())
+        return {"job": {**dict(row), "salary_history": history, "salary_archived": archived}, "applications": [dict(previous)] if previous else [], "attempt": attempt}
 
 
 class MissingVacancy(ValueError):

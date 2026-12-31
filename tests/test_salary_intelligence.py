@@ -21,6 +21,12 @@ class PayTests(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual(parse(text), ("usable", (*expected[:4], *map(Decimal,expected[4:]))))
 
+    def test_localized_amounts(self):
+        for value, expected in (("USD $100,000/year",100000),
+                                ("1.200,50 EUR/month",1200.5),
+                                ("PLN 12000 B2B netto + VAT / month",12000)):
+            self.assertEqual(parse(value)[1][4],Decimal(str(expected)))
+
     def test_ambiguous_values(self):
         for text in ("≥500 USD MONTH", "≤90 EUR HOUR", "USD 90-70 YEAR", "$100K/year",
                      "6000 PLN", "70 per hour", "20 EUR or 50 USD per hour", "5 EUR hour month",
@@ -68,6 +74,22 @@ class SalaryIntegration(unittest.TestCase):
         self.assertEqual((group["segment"],group["median"]),("senior",75))
         with self.assertRaises(ValueError):
             overview(1,salaries="unauthorized")
+
+    def test_separate_pages(self):
+        for i in range(19):
+            self.put(i, "7000 PLN MONTH", f"Company {i:02}")
+        def load(**pages):
+            return overview(1,salaries="company",pay_pages=pages)["salaries"]
+        self.assertEqual(len(load()["groups"]),8)
+        second = load(employers=8)
+        self.assertEqual(second["employers"][0]["name"],"Company 08")
+        self.assertEqual(second["groups"][0]["segment"],"Company 00")
+        self.assertEqual(second["pages"]["groups"]["total"],19)
+        self.assertEqual(len(load(groups=16)["groups"]),3)
+        self.assertEqual(load(employers=496)["pages"]["employers"]["offset"],16)
+        for value in (True,-1,1,500,"8"):
+            with self.assertRaises(ValueError):
+                load(employers=value)
 
     def test_employers_and_linked_identity(self):
         self.put(1,"7000 PLN MONTH","Acme")
