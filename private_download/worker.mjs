@@ -58,7 +58,7 @@ async function handle(req, env) {
     const intro = data.intro.trim()
     const github = (data.github ?? '').trim().replace(/^https:\/\/github\.com\//i, '').replace(/\/$/, '')
     if (!name || name.length > 80 || /[\x00-\x1f]/.test(name) ||
-        email.length > 254 || !/^[^\s@\x00-\x1f]+@[^\s@\x00-\x1f]+\.[^\s@\x00-\x1f]+$/.test(email) ||
+        !/^[!-~]{3,254}$/.test(email) || !/^[^\s@\x00-\x1f]+@[^\s@\x00-\x1f]+\.[^\s@\x00-\x1f]+$/.test(email) ||
         intro.length < 10 || intro.length > 300 || intro.includes('\0') ||
         (data.github?.trim() && !/^[a-z0-9](?:-?[a-z0-9]){0,38}$/i.test(github)) ||
         github.length > 39) return fail(400)

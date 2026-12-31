@@ -86,7 +86,7 @@ test('applications are private, expire and never grant access', async () => {
   }
   assert.equal((await submit({},'https://wrong.example')).status,403)
   for (const bad of [{intro:' '},{name:[]},{github:'https://github.com.evil.example/user'},
-                     {email:'bad'},{consent:false},{intro:'a'.repeat(301)}])
+                     {email:'bad'},{email:'é@example.org'},{consent:false},{intro:'a'.repeat(301)}])
     assert.equal((await submit(bad)).status,400)
   assert.equal((await submit({intro:'a'.repeat(3000)})).status,413)
   assert.equal((await submit()).status,202)
