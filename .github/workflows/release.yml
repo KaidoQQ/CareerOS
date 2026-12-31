@@ -291,14 +291,16 @@ jobs:
 
   private-download:
     if: vars.BETA_WORKER_ORIGIN != ''
-    needs: [gate, beta-sign]
+    needs: [gate, beta-package, beta-sign]
     runs-on: ubuntu-latest
     environment: beta-delivery
     concurrency: private-windows-beta
     permissions:
-      contents: read
+      # GitHub hides draft releases from tokens without push access.
+      contents: write
       actions: write
     env:
+      DRAFT: ${{ needs.beta-package.outputs.draft }}
       VERSION: ${{ needs.gate.outputs.version }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -312,7 +314,8 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          test "$(gh release view "$GITHUB_REF_NAME" --json isDraft,isPrerelease --jq '.isDraft and .isPrerelease')" = true
+          [[ "$DRAFT" =~ ^[0-9]+$ ]]
+          test "$(gh release view "$GITHUB_REF_NAME" --json databaseId,isDraft,isPrerelease --jq 'select(.isDraft and .isPrerelease) | .databaseId')" = "$DRAFT"
           gh release download "$GITHUB_REF_NAME" --dir dist --pattern "CareerOS-$VERSION-windows-x64.exe" --pattern update.json --pattern update.sig
       - run: python -m private_download.publish
         env:
