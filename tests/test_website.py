@@ -43,6 +43,7 @@ class PublicRelease(unittest.TestCase):
             build.build(out, build.stable(release, lambda item: data[item["name"]], key))
             self.assertIn(release["assets"][-1]["browser_download_url"], (out/"index.html").read_text("utf8"))
             self.assertEqual({p.name for p in out.iterdir()}, {
+                "skills.png", "pay.png", "trends.png", "roadmap.png",
                 "index.html", "style.css", "compass.js", "site.js", "beta.html", "demo.html", "demo.js", "beta-update.json", "tour.mp4", "tour.jpg", "tour.en.vtt",
                 "bricolage-grotesque.woff2", "bricolage-grotesque-OFL.txt",
                 "manrope.woff2", "manrope-OFL.txt",

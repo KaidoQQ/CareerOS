@@ -6,6 +6,32 @@ CareerOS is a local-first job search and application tracker for Windows. Collec
 
 [Windows desktop](#windows-desktop) · [Run from source](#windows-setup) · [First search](#first-search) · [AI providers](#configure-ai-providers) · [MCP tools](#mcp-tool-reference) · [Development](#development)
 
+[Try the live demo](https://kaidoqq.github.io/CareerOS/demo.html) · [Watch the walkthrough](https://kaidoqq.github.io/CareerOS/#film) · [Windows closed beta](https://kaidoqq.github.io/CareerOS/beta.html)
+
+![CareerOS overview with saved jobs, profile matches and draft counts](docs/screenshots/overview.png)
+
+## Inside CareerOS
+
+These are screenshots of the English application UI with fictional Canadian job listings. They show the current source build. The private installer may be an earlier version.
+
+| From a saved role to an application | From a search to a market sample |
+| --- | --- |
+| [![Applications grouped by status](docs/screenshots/pipeline.png)](docs/screenshots/pipeline.png) | [![Technology, location and work-mode distributions](docs/screenshots/inbox.png)](docs/screenshots/inbox.png) |
+| Track new roles, drafts, reviewed letters and sent applications on the job board. | Filter your saved vacancies by role, location, source, seniority and time period. |
+
+## Career Intelligence
+
+Open **Jobs → Career Intelligence**. The report uses up to 500 matches from your local collection. Its results depend on which sources you searched and when.
+
+| Question | View |
+| --- | --- |
+| **Which skills should I check?** Compare verified experience with required and preferred skills. Open the example listings behind a gap. A CV mention is a prompt to review your experience. | [![Skills to review and matching job examples](docs/screenshots/skills.png)](docs/screenshots/skills.png) |
+| **What changed?** Compare two equal periods by first collection date. See percentage-point changes and technologies that occur together. Collecting the same listing twice does not double its impact. | [![Technology demand by period](docs/screenshots/trends.png)](docs/screenshots/trends.png) |
+| **What do employers offer?** Compare medians, quartiles and ranges by level or employer. Currency, contract, pay period and gross or net basis stay separate. Complete ranges contribute their midpoint. | [![Canadian dollar pay ranges by seniority](docs/screenshots/pay.png)](docs/screenshots/pay.png) |
+| **What could I learn next?** Choose a goal, a first skill and weekly study hours. Get up to five practice projects with examples. Checking off an exercise leaves your CV and verified experience unchanged. | [![Career Roadmap with a weekly time budget and practice tasks](docs/screenshots/roadmap.png)](docs/screenshots/roadmap.png) |
+
+**Personal ranking** is optional. Rate at least four jobs positively and four negatively in the same profile. When the examples have distinguishing features, CareerOS trains locally. You can adjust its influence, roll back or reset it. Rankings and roadmap projections do not predict hiring decisions.
+
 ## Windows requirements
 
 Use Windows 10 or 11 (x64), [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)
@@ -27,7 +53,7 @@ Posts are public. Use fictional examples and omit CVs, private messages, contact
 
 | Goal | Where to start |
 | --- | --- |
-| Try the interface with fictional data | [Run the interactive demo](website/README.md) and open `demo.html` in the generated site |
+| Try the interface with fictional data | [Open the interactive demo](https://kaidoqq.github.io/CareerOS/demo.html) |
 | Use the full Windows app | [Build and launch CareerOS](#windows-desktop) |
 | Run locally with Docker Compose | [Build, create an account, operate and restore](docs/DOCKER.md) |
 | Give collaborators separate sign-ins | [Account mode and roles](docs/ACCOUNTS.md) |
@@ -146,6 +172,9 @@ In **Settings → Letter generation**, select the provider and save. Disable fal
 CareerOS reads `.env` next to this README regardless of the working directory. Process environment variables take precedence. Keys can also come from the system keyring under `UpWorkAITool`. The interface can save your Infercom key there. Git ignores the local `.env` file. MCP clients use the running server's provider configuration.
 
 ## Job sources
+
+New installations include six sources. Enter keywords and title exclusions under Settings. Use **Advanced · search sources** for custom links or to disable a board. Automatic category selection applies to the built-in Just Join IT entry. Existing custom URLs are preserved.
+
 
 CareerOS reads public employer feeds from Ashby and Workable. For HTML listings, it extracts links and available `JobPosting` fields such as employer, description, city, publication date, and closing date. The default configuration includes Just Join IT, No Fluff Jobs, and several employer career pages. Coverage depends on what each source exposes.
 

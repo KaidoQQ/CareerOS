@@ -65,3 +65,7 @@ Revocation cannot recall files already downloaded or stop a stream in progress.
 Cloudflare and Google process requests. Do not enable body tracing.
 Run `node --test private_download/worker.test.mjs` with Node 24 and
 `python -m unittest tests.test_private_download` for offline verification.
+
+## Closed beta applications
+
+Before publishing the new Pages build, apply the idempotent schema.sql to the existing private D1 database, deploy this Worker with its hourly cron, and verify POST /applications from the configured site origin. Use the private D1 console to review unexpired applications ordered by consented. Treat every field as untrusted text. Do not export submissions to repository files or CI logs. The email and GitHub handle are self-reported. Verify ownership separately before issuing a code through the existing invite flow. Duplicate requests keep the original entry and receive the same 202 response. Delete withdrawn requests in D1. No emails are sent by this endpoint.

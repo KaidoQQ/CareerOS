@@ -62,6 +62,7 @@ def latest(key):
     return stable(json.loads(api("latest", "application/vnd.github+json")), fetch, key)
 
 
+SHOTS = {"skills.png", "pay.png", "trends.png", "roadmap.png"}
 PUBLIC = {
     "index.html", "style.css", "compass.js", "site.js", "beta.html", "demo.html", "demo.js", "beta-update.json", "tour.mp4", "tour.jpg", "tour.en.vtt",
     "bricolage-grotesque.woff2", "bricolage-grotesque-OFL.txt",
@@ -111,7 +112,7 @@ def changelog(feed):
 def build(out, release=None, *, beta_record="", beta_pin="", worker=""):
 
     out.mkdir(exist_ok=True, parents=True)
-    if set(p.name for p in out.iterdir()) - PUBLIC - {"invite.js"}:
+    if set(p.name for p in out.iterdir()) - SHOTS - PUBLIC - {"invite.js"}:
         raise ValueError("Build directory must contain public assets only")
     if not worker:
         (out / "invite.js").unlink(missing_ok=True)
@@ -144,6 +145,8 @@ def build(out, release=None, *, beta_record="", beta_pin="", worker=""):
     else:
         access = beta_access(beta_record, key.read_text("ascii").strip() if key.is_file() else "", beta_pin, feed=feed)
     beta_link = "Download the beta by invitation" if feed else "Closed beta · Downloads not open yet"
+    if worker and 'id="request-open"' in access:
+        beta_link = "Apply for the closed beta or use your invitation"
     (out / "index.html").write_text(html.replace("@CHANGELOG@", changelog(feed)).replace("@ACTION@", action).replace("@VERSION@", status)
                                     .replace("@BETA_LINK@", beta_link).replace("@VERIFY@", verification), "utf8")
     (out / "beta-update.json").write_text(json.dumps(feed), "ascii")
@@ -158,6 +161,8 @@ def build(out, release=None, *, beta_record="", beta_pin="", worker=""):
             source = source.replace("@BETA_ACCESS@", access)
         (out / page).write_text(source.replace("@LOGO@", "data:image/png;base64," +
                                             base64.b64encode(logo).decode("ascii")), "utf8")
+    for name in SHOTS:
+        shutil.copyfile(ROOT.parent / "docs/screenshots" / name, out / name)
     for name in PUBLIC - {"index.html", "demo.html", "beta.html", "beta-update.json"}:
         shutil.copyfile(ROOT / "src" / name, out / name)
 

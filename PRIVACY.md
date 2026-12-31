@@ -39,3 +39,7 @@ Local records can remain until you remove them. Uninstalling normally preserves 
 The site uses fictional demo records and includes no analytics scripts or tracking cookies. Hosting providers receive ordinary request data such as IP addresses and browser details. Release and update requests can contact GitHub. The local demo does not submit applications.
 
 For general questions, open an issue in the KaidoQQ/CareerOS GitHub repository. Issues are public. Keep personal information, credentials, CVs and mailbox contents out of issues. For private data held by a workspace operator or external service, contact that operator or service directly.
+
+## Closed beta requests
+
+If you apply on the website, CareerOS sends your name, email, optional GitHub username and short introduction to a Cloudflare Worker. The project maintainer uses this information to review requests and contact selected testers. Cloudflare processes your IP address for rate limiting. The application table in Cloudflare D1 stores the form fields and consent time for 30 days, then removes expired entries on the next hourly cleanup. Requests do not create an account or grant access. Do not include a CV, passwords or sensitive details.

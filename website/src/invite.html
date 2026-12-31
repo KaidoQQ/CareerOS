@@ -14,4 +14,20 @@
     <button type="button" id="invite-close">Cancel</button>
   </form>
 </dialog>
+<!-- applications -->
+<button type="button" id="request-open" aria-haspopup="dialog">Request a beta invite</button>
+<dialog id="request-beta" aria-labelledby="request-title">
+  <h2 id="request-title">Join the Windows beta</h2>
+  <form method="dialog">
+    <label>Name or nickname<input name="display" autocomplete="name" required maxlength="80"></label>
+    <label>Contact email<input name="contact" type="email" autocomplete="email" maxlength="254" required></label>
+    <label>GitHub username or profile URL (optional)<input name="github" maxlength="60" placeholder="github username"></label>
+    <label>What would you like to test?<textarea name="intro" required minlength="10" maxlength="300" rows="3" placeholder="Tell us a little about yourself and your job search. Please leave out sensitive details."></textarea></label>
+    <label class="agree"><input type="checkbox" required> I agree to storage of these details for 30 days for review and contact about this beta.</label>
+    <p role="alert"></p>
+    <button class="button" type="submit">Request invitation</button>
+  </form>
+  <p role="status" tabindex="-1"></p>
+  <button type="button" id="request-close">Close</button>
+</dialog>
 <script defer src="invite.js"></script>
