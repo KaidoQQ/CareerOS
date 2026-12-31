@@ -294,6 +294,9 @@ class Handler(BaseHTTPRequestHandler):
                 save_settings(value)
             elif self.path == "/api/applicant":
                 save_applicant(value)
+            elif self.path == "/api/review/market":
+                from .career_intelligence import overview
+                return self.reply(overview(value.get("owner")))
             elif self.path == "/api/review/adaptive":
                 from .adaptive_scoring import change
                 return self.reply(change(value))

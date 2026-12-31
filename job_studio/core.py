@@ -18,6 +18,7 @@ from urllib.parse import unquote, urljoin, urlsplit
 from . import job_history, linkedin, providers, telemetry, vacancy_store
 from .credentials import get_key, model_name
 from .vacancy_identity import canonical, normalize_date
+from . import source_catalog
 from .vacancy_sources import (
     Document, detail, fetch, job_link, newest_source_url, postings, public_feed, validate_url,
 )
@@ -49,12 +50,12 @@ DEFAULT = {
     "sources": [
         {
             "name": "Just Join IT",
-            "url": "https://justjoin.it/job-offers/all-locations/python",
+            "url": source_catalog.ALL,
             "enabled": True,
         },
         {
             "name": "No Fluff Jobs",
-            "url": "https://nofluffjobs.com/pl/python",
+            "url": source_catalog.NF,
             "enabled": True,
         },
         {
@@ -538,7 +539,7 @@ class Runner:
                        "profile": search_profile["profile"], "prescore_roles": search_profile["prescore_roles"],
                        "prescore_annual_pln": search_profile["prescore_annual_pln"]}
             matches = title_filter(cfg["keywords"], cfg["exclude"])
-            sources = list(cfg["sources"])
+            sources = list(source_catalog.resolve(cfg["sources"], cfg["keywords"], search_profile))
             if cfg.get("linkedin_search_url") and not any(isinstance(s, dict) and s.get("url") == cfg["linkedin_search_url"] for s in sources):
                 sources.insert(0, {"name": linkedin.SOURCE, "url": cfg["linkedin_search_url"]})
             for source in sources:

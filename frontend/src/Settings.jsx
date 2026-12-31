@@ -187,6 +187,9 @@ export default function Settings({ state, act, busy, collect, active, owner, ini
         <Field label={tr("Исключить из заголовков")}>
           <input {...field("exclude")} />
         </Field>
+      </div>
+      {!managed && <details className="panel adaptive">
+        <summary>{tr("Дополнительно · источники поиска")}</summary>
         <Field label={tr("Источники: название | HTTPS-ссылка («# » в начале отключает источник)")}>
           <textarea
             rows="8"
@@ -194,7 +197,7 @@ export default function Settings({ state, act, busy, collect, active, owner, ini
             onChange={(e) => setSources(e.target.value)}
           />
         </Field>
-      </div>
+      </details>}
       {!managed && <LinkedInJobs cfg={cfg} setCfg={setCfg} act={act} busy={busy} />}
       <Button className="primary" disabled={busy} onClick={saveSettings}>
         {tr("Сохранить настройки")}
