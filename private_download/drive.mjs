@@ -2,15 +2,15 @@
 const api = 'https://www.googleapis.com/drive/v3/files/'
 export async function drive(env, request = fetch) {
   const auth = await request('https://oauth2.googleapis.com/token', {
-    method:'POST', redirect:'error', body:new URLSearchParams({
+    method:'POST', redirect:'manual', body:new URLSearchParams({
       client_id:env.CLIENT_ID, client_secret:env.CLIENT_SECRET,
       refresh_token:env.REFRESH_TOKEN, grant_type:'refresh_token'
     })
   })
-  if (!auth.ok) throw Error()
+  if (auth.status !== 200) throw Error()
   const {access_token} = await auth.json()
   async function get(path) {
-    const res = await request(api + path, {redirect:'error', headers:{Authorization:'Bearer '+access_token}})
+    const res = await request(api + path, {redirect:'manual', headers:{Authorization:'Bearer '+access_token}})
     if (res.status !== 200) throw Error()
     return res
   }

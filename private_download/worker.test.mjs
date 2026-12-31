@@ -15,7 +15,8 @@ test('private beta delivery',async t=>{
   const raw=Buffer.from(JSON.stringify({version:'1.0.0-beta.3',file,size:4,sha256}))
   const pointer={manifest:raw.toString('base64'),signature:Buffer.from(await crypto.subtle.sign('Ed25519',keys.privateKey,raw)).toString('base64'),id:'asset'}
   const meta={size:'4',sha256Checksum:sha256,parents:['private'],headRevisionId:'rev'}
-  t.mock.method(globalThis,'fetch',async url=>{
+  t.mock.method(globalThis,'fetch',async (url,options)=>{
+    assert.equal(options.redirect,'manual')
     if(url.includes('oauth2.googleapis.com'))return Response.json({access_token:'dummy'})
     if(url.includes('files/?'))return Response.json({files:[{id:'p',size:500}]})
     if(url.includes('/p?'))return Response.json(pointer)
@@ -35,6 +36,7 @@ test('private beta delivery',async t=>{
   const ticket=async()=> (await (await exchange()).json()).ticket
   const get=token=>post('download','ticket='+token)
   const feed=()=>worker.fetch(new Request('https://worker.example/release',{headers:{'CF-Connecting-IP':'192.0.2.1'}}),env)
+  assert.equal((await worker.fetch(new Request('http://worker.example/release'),env)).status,403)
   assert.deepEqual(Object.keys(await (await feed()).json()),['manifest','signature'])
   assert.equal((await exchange({},'https://unknown.example')).status,403)
   assert.equal((await exchange({email:'other@example.org'})).status,403)
