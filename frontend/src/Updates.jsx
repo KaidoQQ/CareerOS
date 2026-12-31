@@ -100,7 +100,7 @@ export default function Updates({ updates }) {
     {offer && <div className="updates-offer">
       <strong><Icon name="download"/> {ready ? t("Готово к установке", "Ready to install") : t("Доступна версия", "Version available")} {offer.version}</strong>
       <span className="muted"> · {(offer.size / 1048576).toFixed(1)} MiB</span>
-      <p>{offer.notes?.[lang] || t("Описание выпуска отсутствует.", "No release notes provided.")}</p>
+      <p className="update-description">{offer.notes?.[lang] || t("Описание выпуска отсутствует.", "No release notes provided.")}</p>
       {beta && !ready && <p>{t("Скачайте файл через приглашённый аккаунт Google и выберите его здесь. Пароль остаётся в браузере.", "Download using your invited Google account and select the file here. Sign-in stays in your browser.")}</p>}
       {ready && data.headless && <p>{t("Отключите MCP и перезапустите CareerOS перед установкой.", "Disconnect MCP and restart CareerOS before installing.")}</p>}
       {ready && !queued && confirm === offer.version && <p>{t("Сохраните работу и отключите MCP. При выходе откроется установщик. Перед заменой файлов он создаст резервную копию.", "Save your work and disconnect MCP. The installer will open on quit and back up your workspace before replacing files.")}</p>}
@@ -134,7 +134,7 @@ export default function Updates({ updates }) {
       <p>{data.history[0]?.notes?.[lang] || t("Нет описания выпуска", "No release notes")}</p>
       <button onClick={() => notes.current.close()}>{t("Закрыть", "Close")}</button>
     </dialog>
-    <details>
+    <details className="version-history">
       <summary>{t("История версий", "Version history")}</summary>
       {data.history.map(item => <article key={item.version}><strong>{item.version}</strong>
         <p>{item.notes?.[lang] || t("Нет описания выпуска", "No release notes")}</p></article>)}

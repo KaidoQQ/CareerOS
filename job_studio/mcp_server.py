@@ -157,9 +157,14 @@ def search_vacancies(owner: int = 1, offset: int = 0, limit: int = 20, refresh: 
 
 
 @mcp.tool()
-def recommend_vacancies(owner: StrictInt, limit: StrictInt = 10, layout: Layout = "objects") -> dict:
+def recommend_vacancies(owner: StrictInt, limit: StrictInt = 10, layout: Layout = "objects",
+                        adaptive: StrictBool = False) -> dict:
     """Rank up to 500 eligible jobs by this profile's replies, interviews and offers. Limit 1..50.
-    Points reflect shared title terms, not probabilities. Zero means profile order only. No sending."""
+    Points reflect shared title terms. With adaptive=True, compare up to 50 eligible jobs
+    using Career-Ops and optional personal feedback. Scores are not hiring odds. No sending."""
+    if adaptive:
+        return request("/api/outreach/career-recommendations",
+                       {"owner": owner, "limit": limit, "adaptive": True, **_layout(layout)}, timeout=20)
     return request("/api/outreach/career-recommendations", {"owner": owner, "limit": limit, **_layout(layout)})
 
 

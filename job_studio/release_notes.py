@@ -1,6 +1,22 @@
 """Plain text bundled with the matching build and covered by the manifest signature."""
 
+# Add changes to the exact target version. A pending build is not a published release.
+NEXT_BETA = "0.1.0-beta.4"
 HISTORY = {
+    NEXT_BETA: {
+        "ru": ("Новое: в разделе «Вакансии» появился персональный рейтинг. Можно включить обучение "
+               "на своих оценках, менять его вес, откатывать и сбрасывать модель.\n"
+               "Исправлено: обычные слова с заглавной буквы и названия стран больше не засчитываются "
+               "как навыки только из-за написания. Это также уточняет базовую оценку Career-Ops."),
+        "en": ("New: enable personal ranking under Vacancies. Rate roles, adjust the influence of "
+               "your preferences, roll back a model or reset learning.\n"
+               "Fixed: capitalized words and country names no longer count as skills just because "
+               "of their spelling. This also improves the Career-Ops requirements comparison."),
+    },
+    "0.1.0-beta.3": {
+        "ru": "Новое: проверка обновлений беты, проверка файла перед установкой и установка при выходе.",
+        "en": "New: beta update checks, installer verification and installation on exit.",
+    },
     "0.1.0": {
         "ru": "Проверка обновлений, история версий и установка при выходе. Демо и обучение теперь в «Обзоре».",
         "en": "Update checks, release history and installation on exit. Find the demo and tour on Overview.",

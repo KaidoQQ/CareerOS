@@ -2055,6 +2055,11 @@ function scanJd(jdText) {
   };
 }
 
+// CareerOS: a capitalized word alone is not evidence of a skill.
+const EXTRA_SKILLS = new Set(('git excel jira figma tableau powerbi pandas numpy scipy sklearn pytorch ' +
+  'docker gitlab github redis ansible pytest jupyter linux outlook wordnet snowflake dbt ' +
+  'airflow sqlite mysql golang typescript postman graphql rest grpc html css ' +
+  'english german polish french spanish ukrainian russian japanese italian chinese portuguese').split(' '));
 function addSkillTokens(text, skills) {
   // Known multi-word skills first, each blanked out so the single-word pass
   // below cannot also split it into fragments. Both passes are then added in
@@ -2071,7 +2076,8 @@ function addSkillTokens(text, skills) {
   SKILL_TOKEN_RE.lastIndex = 0;
   while ((m = SKILL_TOKEN_RE.exec(rest)) !== null) {
     const token = m[1].trim();
-    if (!STOPWORDS.has(token.toLowerCase()) && token.length > 1) {
+    if (!STOPWORDS.has(token.toLowerCase()) && token.length > 1 &&
+        (extractSkills(token).size || EXTRA_SKILLS.has(token.toLowerCase()))) {
       found.push({ index: m.index, token });
     }
   }
