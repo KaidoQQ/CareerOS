@@ -1325,3 +1325,11 @@ aside .update-badge {
 .adaptive .job{width:100%;height:auto;text-align:left}
 .adaptive input[type=range]{width:min(320px,100%);display:block;accent-color:var(--accent)}
 .release-notes p,.version-history p,.update-description{white-space:pre-line}
+
+.market summary{cursor:pointer;font-weight:600;padding-block:8px}
+.market-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:20px;margin-block:16px}
+.market-grid section>div{display:grid;grid-template-columns:minmax(0,1.4fr) 1fr 3ch;gap:10px;align-items:center;margin-block:8px;font-variant-numeric:tabular-nums}
+.market-grid span{overflow-wrap:anywhere}
+.market-grid b{text-align:right}
+.market-grid meter{width:100%}
+.market-grid meter::-webkit-meter-optimum-value{background:#ff994f}

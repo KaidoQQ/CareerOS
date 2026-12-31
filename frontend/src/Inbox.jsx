@@ -5,6 +5,7 @@ import { tr, dateLocale } from "./locale";
 import React from "react";
 import { Button, Icon, published, statuses, workplace } from "./ui";
 import { managed, post } from "./studio";
+import CareerIntelligence from "./CareerIntelligence";
 import AdaptiveScoring from "./AdaptiveScoring";
 import Recommendations from "./Recommendations";
 import Prescore from "./Prescore";
@@ -46,6 +47,7 @@ export default function Inbox({
           </div>
         ))}
       </div>
+      {state.search?.owner && <CareerIntelligence key={"market-" + state.search.owner} owner={state.search.owner} />}
       {state.search?.owner && <AdaptiveScoring key={state.search.owner} owner={state.search.owner} choose={choose} />}
       {state.search?.owner && <Recommendations key={state.search.owner} owner={state.search.owner} choose={choose} />}
       <div className="toolbar">

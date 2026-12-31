@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 READS = frozenset("bootstrap revision vacancies vacancy activity workers".split())
 QUERIES = frozenset("""
-    profiles review/state search prescore cv/read cv/preview cv/guidance
+    profiles review/market review/state search prescore cv/read cv/preview cv/guidance
     outreach/list outreach/detail outreach/metrics outreach/career-opportunities
     outreach/career-history outreach/career-funnel outreach/career-recommendations
 """.split())
