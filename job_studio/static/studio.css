@@ -1326,6 +1326,13 @@ aside .update-badge {
 .adaptive input[type=range]{width:min(320px,100%);display:block;accent-color:var(--accent)}
 .release-notes p,.version-history p,.update-description{white-space:pre-line}
 
+.market>div[aria-live]>button{margin:4px 8px 4px 0}
+.pay-panel{margin:16px 0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.pay-panel label,.pay-panel small{display:block;margin-block:8px}
+.pay-panel details button{height:auto;white-space:normal;margin:4px}
+.pay-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:12px}
+.pay-groups article{border:1px solid #8885;border-radius:14px;padding:14px;line-height:1.55}
+.pay-groups strong{font-size:1.3em;color:#ff994f}
 .market-trends{margin-block:18px;padding-block:8px;min-width:0;overflow-wrap:anywhere}
 .trend-periods{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:16px;margin-block:16px}
 .trend-periods section{padding:14px;border:1px solid #8885;border-radius:14px}

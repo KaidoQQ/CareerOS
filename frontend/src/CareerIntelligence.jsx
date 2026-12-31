@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { currentLanguage } from "./locale";
 import { post } from "./studio";
+import SalaryIntelligence from "./SalaryIntelligence";
 import MarketTrends from "./MarketTrends";
 import { Button } from "./ui";
 
@@ -42,6 +43,7 @@ function Gap({gap, choose, t}) {
 
 export default function CareerIntelligence({owner, choose}) {
   const [filters, change] = useState({});
+  const [pay, setPay] = useState(null);
   const [trends, showTrends] = useState(false);
   const [compare, toggle] = useState(false);
   const [data, set] = useState(null);
@@ -55,14 +57,14 @@ export default function CareerIntelligence({owner, choose}) {
     locations:t("Локации","Locations"), levels:t("Уровень в заголовке","Level in title")};
   const terms = {unknown:t("Не указано","Not specified"), office:t("Офис","Office"),
     hybrid:t("Гибрид","Hybrid"), remote:t("Удалённо","Remote"), office_remote:t("Офис или удалённо","Office or remote")};
-  async function load(query=filters, gaps=compare, history=trends) {
+  async function load(query=filters, gaps=compare, history=trends, salaries=pay) {
     if (request.current) return;
     const controller = new AbortController();
     request.current = controller;
     lock(true);
     fail("");
     try {
-      set(await post("review/market", {owner, filters:query, gaps, trends:history}, controller.signal));
+      set(await post("review/market", {owner, filters:query, gaps, trends:history, salaries}, controller.signal));
     } catch (e) {
       if (!controller.signal.aborted) { fail(e.message); set(null); }
     } finally { request.current = null; lock(false); }
@@ -96,6 +98,14 @@ export default function CareerIntelligence({owner, choose}) {
       <Button disabled={busy} aria-pressed={trends} onClick={() => {showTrends(!trends);load(filters,compare,!trends);}}>
         {trends ? t("Скрыть динамику","Hide trends") : t("Сравнить периоды","Compare periods")}
       </Button>
+      <Button disabled={busy} aria-pressed={!!pay} onClick={()=>{
+        const next = pay ? null : "all";
+        setPay(next);
+        load(filters,compare,trends,next);
+      }}>{pay ? t("Скрыть зарплаты","Hide salaries") : t("Зарплаты и компании","Pay and employers")}</Button>
+      {data.salaries && <SalaryIntelligence name={v => names[v] || v[0].toUpperCase()+v.slice(1)} data={data.salaries} busy={busy} t={t}
+        choose={id=>{if(choose(id)) panel.current.open=false;}}
+        group={value=>{setPay(value);load(filters,compare,trends,value);}}/>}
       {data.trends && <MarketTrends data={data.trends} t={t} name={v => names[v] || v[0].toUpperCase()+v.slice(1)}/>}
       {data.count ? <>
         <Button disabled={busy} aria-pressed={compare} onClick={() => {toggle(!compare);load(filters,!compare);}}>

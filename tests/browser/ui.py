@@ -24,7 +24,7 @@ def run_session(core, data):
     core.save_settings({"sources": [
         {"name": "Disabled", "url": "https://justjoin.it/jobs", "enabled": False}
     ]})
-    core.put(dict(title="Python Engineer", company="Example", location="Remote",
+    core.put(dict(title="Python Engineer", company="Example", location="Remote", salary="6000–8000 PLN MONTH gross UoP",
                   url="https://justjoin.it/job-offer/example", source="Fixture",
                   description="Test role\nRequirements:\n- Python\n- Kafka\nPreferred qualifications:\n- Kubernetes"))
     process = subprocess.Popen([sys.executable, "-m", "job_studio.server", "--no-browser"],
@@ -501,6 +501,14 @@ def check_workspace(page, url, token, core):
     market = page.locator(".market")
     market.locator(":scope > summary").click()
     expect(market.locator(".market-grid")).to_be_visible()
+    market.get_by_role("button", name="Зарплаты и компании").click()
+    pay = market.locator(".pay-panel")
+    expect(pay).to_contain_text("PLN / мес.")
+    expect(pay).to_contain_text("gross · UoP")
+    pay.get_by_label("Группировать зарплаты").select_option("company")
+    expect(pay.locator(".pay-groups")).to_contain_text("Example")
+    market.get_by_role("button", name="Скрыть зарплаты").click()
+    expect(pay).to_have_count(0)
     market.get_by_text("Сравнить периоды", exact=True).click()
     expect(market.locator(".market-trends")).to_contain_text("Динамика спроса")
     expect(market.locator(".trend-periods section")).to_have_count(2)
