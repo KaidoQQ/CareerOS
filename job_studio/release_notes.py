@@ -7,11 +7,11 @@ HISTORY = {
         "ru": ("Новое: в разделе «Вакансии» появился персональный рейтинг. Можно включить обучение "
                "на своих оценках, менять его вес, откатывать и сбрасывать модель.\n"
                "Исправлено: обычные слова с заглавной буквы и названия стран больше не засчитываются "
-               "как навыки только из-за написания. Это также уточняет базовую оценку Career-Ops."),
+               "как навыки только из-за написания. Это также уточняет базовую оценку Career-Ops. Из «О CareerOS» можно открыть страницу загрузки беты отдельно от исходного кода."),
         "en": ("New: enable personal ranking under Vacancies. Rate roles, adjust the influence of "
                "your preferences, roll back a model or reset learning.\n"
                "Fixed: capitalized words and country names no longer count as skills just because "
-               "of their spelling. This also improves the Career-Ops requirements comparison."),
+               "of their spelling. This also improves the Career-Ops requirements comparison. About now opens the beta download page separately from the source archive."),
     },
     "0.1.0-beta.3": {
         "ru": "Новое: проверка обновлений беты, проверка файла перед установкой и установка при выходе.",

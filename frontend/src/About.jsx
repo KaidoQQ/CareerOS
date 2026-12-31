@@ -16,9 +16,11 @@ export default function About() {
         </p>
         <a
           className="btn"
-          href="https://github.com/KaidoQQ/CareerOS/archive/refs/heads/main.zip"
+          href="https://kaidoqq.github.io/CareerOS/beta.html"
+          target="_blank"
+          rel="noreferrer"
         >
-          {tr("Скачать исходный код (ZIP)")}
+          {tr("Скачать бета-версию CareerOS")}
         </a>{" "}
         <a
           className="btn secondary"
@@ -28,6 +30,8 @@ export default function About() {
         >
           GitHub
         </a>
+        <p><a href="https://github.com/KaidoQQ/CareerOS/archive/refs/heads/main.zip"
+          target="_blank" rel="noreferrer">{tr("Скачать исходный код (ZIP)")}</a></p>
         <div
           aria-label={tr("Примеры данных")}
           className="panel"
