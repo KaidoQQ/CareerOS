@@ -21,6 +21,7 @@ async function handle(req, env) {
   const path = new URL(req.url).pathname
   const headers = {'Cache-Control':'private, no-store', 'X-Content-Type-Options':'nosniff'}
   const fail = status => new Response('Download unavailable', {status, headers})
+  if (new URL(req.url).protocol !== 'https:') return fail(403)
   const ip = req.headers.get('CF-Connecting-IP')
   const allowed = async () => ip && (await env.LIMIT.limit({key:path + ':' + ip})).success
   if (path === '/release' && req.method === 'GET') {
