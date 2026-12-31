@@ -47,7 +47,7 @@ export default function Inbox({
           </div>
         ))}
       </div>
-      {state.search?.owner && <CareerIntelligence key={"market-" + state.search.owner} owner={state.search.owner} />}
+      {state.search?.owner && <CareerIntelligence choose={choose} key={"market-" + state.search.owner} owner={state.search.owner} />}
       {state.search?.owner && <AdaptiveScoring key={state.search.owner} owner={state.search.owner} choose={choose} />}
       {state.search?.owner && <Recommendations key={state.search.owner} owner={state.search.owner} choose={choose} />}
       <div className="toolbar">

@@ -1,45 +1,73 @@
 """Descriptive statistics over a bounded sample of eligible saved listings."""
 from collections import Counter
 
-from . import core, filter_review, list_pages, workplace
+from . import core, filter_review, list_pages, prescore, skill_gap, workplace
 from .adaptive_scoring.model import GROUPS, tokens
 
 LIMIT = 500
-TECH = set(GROUPS["tech"].split()) - {"golang"}
 LEVEL = set(GROUPS["level"].split())
 
 
-def overview(owner):
+def level_of(title):
+    level = next((w for w in tokens(title or "") if w in LEVEL), "unknown")
+    return "intern" if level == "internship" else level
+
+
+def overview(owner, filters=None, *, gaps=False):
+    if filters is None:
+        filters = {}
+    if not isinstance(filters, dict) or set(filters) - {"title", "location", "source", "level", "days"}:
+        raise ValueError("Invalid market filters")
     if type(owner) is not int or not 1 <= owner < 2**63:
         raise ValueError("Invalid profile")
     with core.connect() as db:
         filter_review._schema(db)
         cfg = filter_review._profile(db, owner)
+        days = filters.get("days", cfg["days"])
+        if type(days) is not int or not 1 <= days <= 90:
+            raise ValueError("Invalid period")
+        cfg["days"] = min(days, cfg["days"])
         now = db.execute("SELECT julianday('now')").fetchone()[0]
         where, params = list_pages.profile_where(db, cfg, now)
-        rows = db.execute(f"""SELECT title,company,location,work_mode,substr(description,1,6000) AS body
+        db.create_function("market_level", 1, level_of, deterministic=True)
+        db.create_function("market_fold", 1, lambda s: workplace.folded(s or ""), deterministic=True)
+        for key in ("title", "location", "source", "level"):
+            value = filters.get(key, "")
+            if not isinstance(value, str) or len(value) > 100:
+                raise ValueError("Invalid market filter")
+            if value.strip():
+                where += (" AND market_level(title)=:level" if key == "level"
+                          else f" AND instr(market_fold({key}), :{key})>0")
+                params[key] = workplace.folded(value.strip())
+        rows = db.execute(f"""SELECT id,title,company,location,work_mode,substr(description,1,6000) AS body
             FROM jobs WHERE {where} AND {list_pages.RANK} IS NOT NULL
             ORDER BY {core.PROFILE_DATE} DESC,id LIMIT :n""", dict(params, n=LIMIT+1)).fetchall()
 
+    sample = []
     companies = set()
     groups = {name: Counter() for name in ("skills", "modes", "locations", "levels")}
     for row in rows[:LIMIT]:
         company = " ".join((row["company"] or "").casefold().split())
         if company and company not in {"unknown", "n/a", "—"}:
             companies.add(company)
-        title = tokens(row["title"] or "")
-        words = set(title + tokens(row["body"] or ""))
-        skills = words & TECH
-        # Avoid counting ordinary English 'go' as a programming language.
-        if "go" in skills and "go" not in title and "golang" not in (row["body"] or "").lower():
-            skills.remove("go")
-        groups["skills"].update(sorted(skills))
+        signals = skill_gap.requirements(row["title"] or "", row["body"] or "")
+        sample.append((row, signals))
+        groups["skills"].update(sorted(signals))
         groups["modes"][row["work_mode"] or "unknown"] += 1
         city = workplace.city_label(row["location"] or "")
         if city:
             groups["locations"][city] += 1
-        level = next((w for w in title if w in LEVEL), "unknown")
-        groups["levels"]["intern" if level == "internship" else level] += 1
+        groups["levels"][level_of(row["title"])] += 1
 
+    extra = {}
+    if gaps:
+        cv, unreadable = "", False
+        if cfg["cv_path"] and sample:
+            try:
+                cv = prescore.read_pdf_text(cfg["cv_path"], owner)[:16000]
+                unreadable = not cv.strip()
+            except Exception:
+                unreadable = True
+        extra["gap"] = skill_gap.analyze(sample, cfg["profile"][:16000], cv, unreadable)
     return dict(count=min(len(rows), LIMIT), truncated=len(rows)>LIMIT, companies=len(companies),
-                days=cfg["days"], **{key: group.most_common(10) for key, group in groups.items()})
+                days=cfg["days"], **extra, **{key: group.most_common(10) for key, group in groups.items()})
