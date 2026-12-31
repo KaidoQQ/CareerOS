@@ -416,6 +416,23 @@ def check_workspace(page, url, token, core):
     expect(page.locator(".narrow button.field")).to_have_count(1)
     page.locator('[data-page="about"]').click()
     expect(page.locator(".poster")).to_have_count(4)
+    download = page.get_by_role("link", name="Скачать бета-версию CareerOS")
+    expect(download).to_have_attribute("target", "_blank")
+    beta_url = "https://kaidoqq.github.io/CareerOS/beta.html"
+    expect(download).to_have_attribute("href", beta_url)
+    expect(page.locator(".showcase a[href$='main.zip']")).to_have_count(1)
+    page.context.route(beta_url, lambda route: route.fulfill(body="Beta fixture"))
+    try:
+        for keyboard in (False, True):
+            with page.expect_popup() as popup:
+                if keyboard:
+                    download.press("Enter")
+                else:
+                    download.click()
+            expect(popup.value).to_have_url(beta_url)
+            popup.value.close()
+    finally:
+        page.context.unroute(beta_url)
     page.locator('[data-page="setup"]').click()
     page.get_by_label("Название профиля").fill("Test profile")
     page.get_by_text("Продолжить →").click()
