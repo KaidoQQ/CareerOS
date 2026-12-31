@@ -1326,6 +1326,13 @@ aside .update-badge {
 .adaptive input[type=range]{width:min(320px,100%);display:block;accent-color:var(--accent)}
 .release-notes p,.version-history p,.update-description{white-space:pre-line}
 
+.market-filter form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));align-items:end;gap:12px;padding-block:12px}
+.market-filter :is(input,select){width:100%;min-width:0}
+.skill-gap{margin:18px 0;overflow-wrap:anywhere}
+.skill-gap details{padding:5px 0;border-bottom:1px solid #8884}
+.skill-gap strong{color:#ff994f}
+.skill-gap small{display:block;line-height:1.55;margin-block:12px}
+.skill-gap .job{display:block;text-align:left;width:100%;margin-bottom:6px;white-space:normal;height:auto}
 .market summary{cursor:pointer;font-weight:600;padding-block:8px}
 .market-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:20px;margin-block:16px}
 .market-grid section>div{display:grid;grid-template-columns:minmax(0,1.4fr) 1fr 3ch;gap:10px;align-items:center;margin-block:8px;font-variant-numeric:tabular-nums}
