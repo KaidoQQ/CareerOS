@@ -145,6 +145,8 @@ def build(out, release=None, *, beta_record="", beta_pin="", worker=""):
     else:
         access = beta_access(beta_record, key.read_text("ascii").strip() if key.is_file() else "", beta_pin, feed=feed)
     beta_link = "Download the beta by invitation" if feed else "Closed beta · Downloads not open yet"
+    if worker and 'id="request-open"' in access:
+        beta_link = "Apply for the closed beta or use your invitation"
     (out / "index.html").write_text(html.replace("@CHANGELOG@", changelog(feed)).replace("@ACTION@", action).replace("@VERSION@", status)
                                     .replace("@BETA_LINK@", beta_link).replace("@VERIFY@", verification), "utf8")
     (out / "beta-update.json").write_text(json.dumps(feed), "ascii")

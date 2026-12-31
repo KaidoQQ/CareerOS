@@ -10,7 +10,7 @@ test('private beta delivery',async t=>{
   const keys=await crypto.subtle.generateKey('Ed25519',true,['sign','verify'])
   const env={SITE_ORIGIN:'https://test.example',FOLDER:'private',LIMIT:{limit:async()=>({success:true})},
     PUBLIC_KEY:Buffer.from(await crypto.subtle.exportKey('raw',keys.publicKey)).toString('base64'),
-    DB:{prepare:sql=>({bind:(...args)=>({first:()=>db.prepare(sql).get(...args),run:()=>db.prepare(sql).run(...args)})})}}
+    DB:{prepare:sql=>({first:()=>db.prepare(sql).get(),bind:(...args)=>({first:()=>db.prepare(sql).get(...args),run:()=>db.prepare(sql).run(...args)})})}}
   const file='CareerOS-1.0.0-beta.3-windows-x64.exe', sha256=await hash('demo')
   const raw=Buffer.from(JSON.stringify({version:'1.0.0-beta.3',file,size:4,sha256}))
   const pointer={manifest:raw.toString('base64'),signature:Buffer.from(await crypto.subtle.sign('Ed25519',keys.privateKey,raw)).toString('base64'),id:'asset'}
@@ -37,6 +37,9 @@ test('private beta delivery',async t=>{
   const get=token=>post('download','ticket='+token)
   const feed=()=>worker.fetch(new Request('https://worker.example/release',{headers:{'CF-Connecting-IP':'192.0.2.1'}}),env)
   assert.equal((await worker.fetch(new Request('http://worker.example/release'),env)).status,403)
+  assert.equal((await feed()).headers.get('X-CareerOS-Applications'),'1')
+  db.exec('DROP TABLE applications')
+  assert.equal((await feed()).headers.get('X-CareerOS-Applications'),null)
   assert.deepEqual(Object.keys(await (await feed()).json()),['manifest','signature'])
   assert.equal((await exchange({},'https://unknown.example')).status,403)
   assert.equal((await exchange({email:'other@example.org'})).status,403)
@@ -63,5 +66,41 @@ test('private beta delivery',async t=>{
   assert.equal((await feed()).status,503)
   env.LIMIT.limit=async()=>({success:false})
   assert.equal((await exchange()).status,429)
+  db.close()
+})
+
+test('applications are private, expire and never grant access', async () => {
+  const db = new DatabaseSync(':memory:')
+  db.exec(readFileSync(new URL('./schema.sql',import.meta.url),'utf8'))
+  const env = {
+    SITE_ORIGIN:'https://test.example', LIMIT:{limit:async()=>({success:true})},
+    DB:{prepare:sql=>({bind:(...args)=>({run:()=>db.prepare(sql).run(...args)}),run:()=>db.prepare(sql).run()}), batch:items=>items.forEach(stmt=>stmt.run())}
+  }
+  const value = {email:'Tester@example.org', name:'Taylor', intro:'Testing job filters',
+    github:'https://github.com/test-user',consent:true}
+  const submit = (changes={},origin=env.SITE_ORIGIN) => {
+    const body = JSON.stringify({...value,...changes})
+    return worker.fetch(new Request('https://worker.example/applications',{method:'POST',body,
+      headers:{Origin:origin,'Content-Length':String(Buffer.byteLength(body)),
+        'Content-Type':'application/json','CF-Connecting-IP':'192.0.2.1'}}),env)
+  }
+  assert.equal((await submit({},'https://wrong.example')).status,403)
+  for (const bad of [{intro:' '},{name:[]},{github:'https://github.com.evil.example/user'},
+                     {email:'bad'},{consent:false},{intro:'a'.repeat(301)}])
+    assert.equal((await submit(bad)).status,400)
+  assert.equal((await submit({intro:'a'.repeat(3000)})).status,413)
+  assert.equal((await submit()).status,202)
+  assert.equal((await submit({email:'tester@example.org',name:'Overwrite'})).status,202)
+  const rows = db.prepare('SELECT * FROM applications').all()
+  assert.equal(rows.length,1)
+  assert.equal(rows[0].name,'Taylor')
+  assert.equal(rows[0].github,'test-user')
+  assert.equal(rows[0].expires-rows[0].consented,30*86400)
+  assert.equal(db.prepare('SELECT * FROM invites').all().length,0)
+  db.exec('UPDATE applications SET expires=0')
+  await worker.scheduled({},env)
+  assert.equal(db.prepare('SELECT * FROM applications').all().length,0)
+  env.LIMIT.limit=async()=>({success:false})
+  assert.equal((await submit()).status,429)
   db.close()
 })

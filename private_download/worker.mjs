@@ -28,9 +28,14 @@ async function handle(req, env) {
     if (!await allowed()) return fail(429)
     const {feed, info, open} = await release(env)
     await open(info,true)
+    // Older deployments and missing migrations must still serve signed downloads.
+    try {
+      await env.DB.prepare('SELECT 1 FROM applications LIMIT 1').first()
+      headers['X-CareerOS-Applications'] = '1'
+    } catch { /* Leave applications disabled until D1 is ready. */ }
     return Response.json(feed, {headers})
   }
-  if (!['/exchange','/download'].includes(path) || req.headers.get('Origin') !== env.SITE_ORIGIN)
+  if (!['/exchange','/download','/applications'].includes(path) || req.headers.get('Origin') !== env.SITE_ORIGIN)
     return fail(403)
   headers['Access-Control-Allow-Origin'] = env.SITE_ORIGIN
   if (req.method === 'OPTIONS') return new Response(null, {status:204, headers:{
@@ -42,6 +47,27 @@ async function handle(req, env) {
   if (!(length > 0 && length <= 2048)) return fail(413)
   const now = Math.floor(Date.now()/1000)
   const type = req.headers.get('Content-Type')?.split(';')[0]
+  if (path === '/applications') {
+    if (type !== 'application/json') return fail(415)
+    const data = await req.json().catch(() => null)
+    if (data?.consent !== true || typeof data.name !== 'string' ||
+        typeof data.email !== 'string' || typeof data.intro !== 'string' ||
+        typeof (data.github ?? '') !== 'string') return fail(400)
+    const name = data.name.trim()
+    const email = data.email.trim().toLowerCase()
+    const intro = data.intro.trim()
+    const github = (data.github ?? '').trim().replace(/^https:\/\/github\.com\//i, '').replace(/\/$/, '')
+    if (!name || name.length > 80 || /[\x00-\x1f]/.test(name) ||
+        email.length > 254 || !/^[^\s@\x00-\x1f]+@[^\s@\x00-\x1f]+\.[^\s@\x00-\x1f]+$/.test(email) ||
+        intro.length < 10 || intro.length > 300 || intro.includes('\0') ||
+        (data.github?.trim() && !/^[a-z0-9](?:-?[a-z0-9]){0,38}$/i.test(github)) ||
+        github.length > 39) return fail(400)
+    await env.DB.prepare(
+      'INSERT INTO applications(email,name,github,intro,consented,expires) VALUES(?,?,?,?,?,?) ' +
+      'ON CONFLICT(email) DO NOTHING'
+    ).bind(email,name,github,intro,now,now + 30*86400).run()
+    return new Response(null, {status:202, headers})
+  }
   if (path === '/exchange') {
     if (type !== 'application/json') return fail(415)
     const data = await req.json().catch(() => null)
@@ -78,7 +104,7 @@ export default {
     catch { return new Response('Unavailable',{status:503,headers:{'Cache-Control':'no-store'}}) }
   },
   async scheduled(event,env) {
-    await env.DB.batch(['tickets','invites'].map(table =>
+    await env.DB.batch(['tickets','invites','applications'].map(table =>
       env.DB.prepare('DELETE FROM '+table+' WHERE expires<=unixepoch()')))
   }
 }

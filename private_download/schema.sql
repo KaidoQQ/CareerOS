@@ -8,3 +8,9 @@ CREATE TABLE IF NOT EXISTS tickets (
 );
 CREATE INDEX IF NOT EXISTS ticket_expiry ON tickets(expires);
 CREATE INDEX IF NOT EXISTS ticket_invite ON tickets(invite);
+
+CREATE TABLE IF NOT EXISTS applications (
+  email TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, github TEXT NOT NULL,
+  intro TEXT NOT NULL, consented INTEGER NOT NULL, expires INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS application_expiry ON applications(expires);

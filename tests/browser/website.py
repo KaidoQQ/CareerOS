@@ -267,6 +267,11 @@ def run():
                     invite, "prepare", lambda url, key, feed: prepare(url, public, feed)):
                 opener.return_value.open.return_value = io.BytesIO(record.encode())
                 build.build(out, worker=origin)
+                assert 'id="request-open"' not in (out / "beta.html").read_text("utf8")
+                ready = io.BytesIO(record.encode())
+                ready.headers = {"X-CareerOS-Applications":"1"}
+                opener.return_value.open.return_value = ready
+                build.build(out, worker=origin)
             site = "https://test.example"
             page.route(site + "/**", lambda route: route.fulfill(path=out / route.request.url.split("/")[-1].split("?")[0]))
 
@@ -275,7 +280,11 @@ def run():
                 assert req.headers["origin"] == site
                 assert "?" not in req.url
                 headers = {"Access-Control-Allow-Origin": site}
-                if req.url.endswith("/exchange"):
+                if req.url.endswith("/applications"):
+                    assert req.post_data_json["name"] == "Taylor"
+                    assert req.post_data_json["consent"] is True
+                    route.fulfill(status=202, headers=headers)
+                elif req.url.endswith("/exchange"):
                     route.fulfill(json={"ticket": "a" * 64}, headers=headers)
                 else:
                     assert req.post_data == "ticket=" + "a" * 64
@@ -286,11 +295,21 @@ def run():
             for width in (360, 1280):
                 page.set_viewport_size({"width":width,"height":800})
                 page.get_by_text("Private Download", exact=True).first.click()
-                expect(page.get_by_label("Email")).to_be_focused()
+                expect(page.locator("#invite").get_by_label("Email")).to_be_focused()
                 assert page.evaluate("document.querySelector('dialog').scrollWidth <= innerWidth")
                 page.keyboard.press("Escape")
+            page.set_viewport_size({"width":360,"height":700})
+            page.locator("#request-open").click()
+            page.get_by_label("Name or nickname").fill("Taylor")
+            page.get_by_label("Contact email").fill("demo@example.org")
+            page.locator("#request-beta textarea").fill("Testing job filters")
+            page.locator("#request-beta input[type=checkbox]").check()
+            assert page.locator("#request-beta").evaluate("el=>el.scrollWidth<=el.clientWidth")
+            page.get_by_role("button", name="Request invitation").click()
+            expect(page.locator("#request-beta [role=status]")).to_contain_text("Request received")
+            page.keyboard.press("Escape")
             page.locator("#invite-open").click()
-            page.get_by_label("Email").fill("demo@example.org")
+            page.locator("#invite").get_by_label("Email").fill("demo@example.org")
             page.get_by_label("Invitation code").fill("a"*32)
             with page.expect_download(timeout=6000) as pending:
                 page.get_by_role("button", name="Download for Windows").click()

@@ -61,3 +61,56 @@ form.onsubmit = async event => {
     submit.textContent = 'Download for Windows'
   }
 }
+
+const requestDialog = document.querySelector('#request-beta')
+if (requestDialog) {
+  const application = requestDialog.querySelector('form')
+  const send = application.querySelector('button')
+  const feedback = application.querySelector('[role=alert]')
+  const receipt = requestDialog.querySelector('[role=status]')
+  let activeRequest
+  document.querySelector('#request-open').onclick = () => requestDialog.showModal()
+  document.querySelector('#request-close').onclick = () => requestDialog.close()
+  requestDialog.onclose = () => {
+    activeRequest?.abort()
+    application.reset()
+    feedback.textContent = ''
+  }
+  application.onsubmit = async event => {
+    event.preventDefault()
+    if (send.disabled) return
+    const fields = application.elements
+    const data = {
+      name:fields.display.value.trim(), email:fields.contact.value.trim(),
+      github:fields.github.value.trim(), intro:fields.intro.value.trim(),
+      consent:application.querySelector('[type=checkbox]').checked
+    }
+    send.disabled = true
+    send.textContent = 'Submitting…'
+    feedback.textContent = ''
+    activeRequest = new AbortController()
+    const timer = setTimeout(() => activeRequest.abort(), 15000)
+    try {
+      const response = await fetch(origin + '/applications', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        credentials:'omit', redirect:'error', body:JSON.stringify(data), signal:activeRequest.signal
+      })
+      if (response.status === 202) {
+        application.reset()
+        application.hidden = true
+        receipt.textContent = 'Request received. We’ll email you if a place opens up. You can close this window.'
+        receipt.focus()
+      } else if (response.status === 429) {
+        feedback.textContent = 'Too many requests. Please wait a minute and try again.'
+      } else if (response.status === 400) {
+        feedback.textContent = 'Check your name, email and GitHub username. Write at least 10 characters about your plans.'
+      } else throw Error()
+    } catch {
+      if (requestDialog.open) feedback.textContent = 'We couldn’t confirm your request. Please try again later.'
+    } finally {
+      clearTimeout(timer)
+      send.disabled = false
+      send.textContent = 'Request invitation'
+    }
+  }
+}
