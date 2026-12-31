@@ -29,3 +29,7 @@ last-port.json
 /desktop/target/
 /desktop/gen/
 /desktop/out/
+
+/private_download/wrangler.toml
+/private_download/.wrangler/
+/private_download/.dev.vars*

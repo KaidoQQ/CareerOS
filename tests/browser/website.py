@@ -249,6 +249,43 @@ def run():
             for width in (360, 1280):
                 page.set_viewport_size({"width": width, "height": 800})
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            from website import invite
+            import io
+            origin = "https://beta.example.workers.dev"
+            prepare = invite.prepare
+            with patch("urllib.request.build_opener") as opener, patch.object(
+                    invite, "prepare", lambda url, key, feed: prepare(url, public, feed)):
+                opener.return_value.open.return_value = io.BytesIO(record.encode())
+                build.build(out, worker=origin)
+            site = "https://test.example"
+            page.route(site + "/**", lambda route: route.fulfill(path=out / route.request.url.split("/")[-1].split("?")[0]))
+
+            def serve(route):
+                req = route.request
+                assert req.headers["origin"] == site
+                assert "?" not in req.url
+                headers = {"Access-Control-Allow-Origin": site}
+                if req.url.endswith("/exchange"):
+                    route.fulfill(json={"ticket": "a" * 64}, headers=headers)
+                else:
+                    assert req.post_data == "ticket=" + "a" * 64
+                    route.fulfill(body=b"demo", headers={"Content-Disposition":"attachment; filename=demo.exe"})
+
+            page.route(origin + "/**", serve)
+            page.goto(site + "/beta.html")
+            for width in (360, 1280):
+                page.set_viewport_size({"width":width,"height":800})
+                page.get_by_text("Private Download", exact=True).first.click()
+                expect(page.get_by_label("Email")).to_be_focused()
+                assert page.evaluate("document.querySelector('dialog').scrollWidth <= innerWidth")
+                page.keyboard.press("Escape")
+            page.locator("#invite-open").click()
+            page.get_by_label("Email").fill("demo@example.org")
+            page.get_by_label("Invitation code").fill("a"*32)
+            with page.expect_download(timeout=6000) as pending:
+                page.get_by_role("button", name="Download for Windows").click()
+            assert pending.value.path().read_bytes() == b"demo"
+            assert page.url == site + "/beta.html"
         browser.close()
 
 

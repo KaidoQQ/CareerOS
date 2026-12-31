@@ -1,0 +1,17 @@
+<p>Version @VERSION@ · Windows x64</p>
+<button type="button" class="button" id="invite-open" aria-haspopup="dialog">Private Download</button>
+<p id="invite-result" role="status"></p>
+<p>The publisher may be unknown. Before running, compare the SHA-256 using Get-FileHash in PowerShell.</p>
+<code>@HASH@</code>
+<dialog id="invite" aria-labelledby="invite-title" data-origin="@ORIGIN@" data-artifact="@HASH@">
+  <h2 id="invite-title">Private download</h2>
+  <p>Use the address and code from your invitation.</p>
+  <form method="dialog">
+    <label>Email<input type="email" required maxlength="254" autocomplete="email" autofocus></label>
+    <label>Invitation code<input type="password" required maxlength="50" autocomplete="one-time-code"></label>
+    <p role="alert"></p>
+    <button class="button" type="submit">Download for Windows</button>
+    <button type="button" id="invite-close">Cancel</button>
+  </form>
+</dialog>
+<script defer src="invite.js"></script>

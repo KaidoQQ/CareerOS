@@ -89,11 +89,13 @@ def beta_access(record, key, pin, *, feed=None):
             '<p id="beta-wait">We’re preparing the installer. Once it’s ready, invited testers can download it here.</p>')
 
 
-def build(out, release=None, *, beta_record="", beta_pin=""):
+def build(out, release=None, *, beta_record="", beta_pin="", worker=""):
 
     out.mkdir(exist_ok=True, parents=True)
-    if set(p.name for p in out.iterdir()) - PUBLIC:
+    if set(p.name for p in out.iterdir()) - PUBLIC - {"invite.js"}:
         raise ValueError("Build directory must contain public assets only")
+    if not worker:
+        (out / "invite.js").unlink(missing_ok=True)
     if release:
         version, url, checksum = release
         if url != f"{BASE}/releases/download/careeros-v{version}/{package.name(version)}":
@@ -116,7 +118,12 @@ def build(out, release=None, *, beta_record="", beta_pin=""):
     html = html.replace("@LOGO@", "data:image/png;base64," + base64.b64encode(logo).decode("ascii"))
     key = ROOT.parent / "desktop/update.pub"
     feed = {}
-    access = beta_access(beta_record, key.read_text("ascii").strip() if key.is_file() else "", beta_pin, feed=feed)
+    if worker:
+        from website.invite import prepare
+        access = prepare(worker, key.read_text("ascii").strip(), feed)
+        shutil.copyfile(ROOT / "src/invite.js", out / "invite.js")
+    else:
+        access = beta_access(beta_record, key.read_text("ascii").strip() if key.is_file() else "", beta_pin, feed=feed)
     beta_link = "Download the beta by invitation" if feed else "Closed beta · Downloads not open yet"
     (out / "index.html").write_text(html.replace("@ACTION@", action).replace("@VERSION@", status)
                                     .replace("@BETA_LINK@", beta_link).replace("@VERIFY@", verification), "utf8")
@@ -124,6 +131,11 @@ def build(out, release=None, *, beta_record="", beta_pin=""):
     for page in ("demo.html", "beta.html"):
         source = (ROOT / "src" / page).read_text("utf8")
         if page == "beta.html":
+            if worker:
+                source = source.replace("form-action 'none'", f"connect-src {worker}; form-action {worker}")
+                source = source.replace("no-referrer", "strict-origin").replace(
+                    "sign in to Google Drive with the address on your invitation",
+                    "enter your invitation email and private code")
             source = source.replace("@BETA_ACCESS@", access)
         (out / page).write_text(source.replace("@LOGO@", "data:image/png;base64," +
                                             base64.b64encode(logo).decode("ascii")), "utf8")
@@ -145,4 +157,5 @@ if __name__ == "__main__":
                 print("Stable release unavailable or unverified. Download disabled.")
     build(ROOT / "dist", release,
           beta_record=os.environ.get("BETA_HANDOFF", "") if args.latest else "",
+          worker=os.environ.get("BETA_WORKER_ORIGIN", "") if args.latest else "",
           beta_pin=os.environ.get("BETA_FOLDER_SHA256", ""))
