@@ -19,6 +19,16 @@ class LetterSkillsTests(unittest.TestCase):
             self.job = dict(db.execute("SELECT * FROM jobs").fetchone())
         self.key = self.job["id"]
 
+    def test_capitalized_prose_is_not_a_skill_or_a_requirement(self):
+        noise = "Code Full Living Poland Join Explore Learn Almost Recent Flexibility More".split()
+        skills = "Kotlin C# C++ Go Rust Swift Ruby English".split()
+        with core.connect() as db:
+            db.execute("UPDATE jobs SET description=? WHERE id=?",
+                       ("Requirements:\n- " + "\n- ".join(noise + skills), self.key))
+        result = resume.advisory(1, self.key, include_skills=True)
+        self.assertEqual({row["name"] for row in result["skills"]}, set(skills))
+        self.assertIn("of 8", result["signals"]["requirements"]["evidence"])
+
     def test_styles_change_cache_without_overwriting_profile(self):
         base = core.settings()
         for style in ("concise", "professional", "conversational", "custom", "custom"):
