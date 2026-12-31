@@ -11,6 +11,15 @@ from website import invite
 
 
 class PrivateDownload(unittest.TestCase):
+    def test_delivery_uses_original_private_draft(self):
+        workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/release.yml").read_text("utf8")
+        job = workflow.split("\n  private-download:", 1)[1]
+        self.assertIn("environment: beta-delivery", job)
+        self.assertIn("contents: write", job)
+        self.assertIn("DRAFT: ${{ needs.beta-package.outputs.draft }}", job)
+        self.assertIn('select(.isDraft and .isPrerelease) | .databaseId', job)
+        self.assertLess(job.index('= "$DRAFT"'), job.index("gh release download"))
+
     def test_operator(self):
         ident, code, sql = invites.issue("Demo@example.org", 7)
         self.assertNotIn("example", sql)
