@@ -13,7 +13,9 @@ def level_of(title):
     return "intern" if level == "internship" else level
 
 
-def overview(owner, filters=None, *, gaps=False, trends=False):
+def overview(owner, filters=None, *, gaps=False, trends=False, salaries=None):
+    if salaries not in (None, "all", "level", "company"):
+        raise ValueError("Invalid salary grouping")
     if filters is None:
         filters = {}
     if not isinstance(filters, dict) or set(filters) - {"title", "location", "source", "level", "days"}:
@@ -45,9 +47,14 @@ def overview(owner, filters=None, *, gaps=False, trends=False):
         db.execute("BEGIN")
         if trends:
             extra["trends"] = market_trends.compare(db, cfg, now, conditions, params, LIMIT)
-        rows = db.execute(f"""SELECT id,title,company,location,work_mode,substr(description,1,6000) AS body
+        pay = ", (SELECT amount FROM job_salary WHERE job_id=jobs.id) AS amount" if salaries else ""
+        rows = db.execute(f"""SELECT id,title,company,source,location,work_mode,substr(description,1,6000) AS body{pay}
             FROM jobs WHERE {where} AND {list_pages.RANK} IS NOT NULL
             ORDER BY {core.PROFILE_DATE} DESC,id LIMIT :n""", dict(params, n=LIMIT+1)).fetchall()
+
+        if salaries is not None:
+            from .salary_intelligence import analyze, identities
+            links = identities(db, rows[:LIMIT])
 
     sample = []
     companies = set()
@@ -64,6 +71,10 @@ def overview(owner, filters=None, *, gaps=False, trends=False):
         if city:
             groups["locations"][city] += 1
         groups["levels"][level_of(row["title"])] += 1
+
+    if salaries is not None:
+        extra["salaries"] = analyze(links, rows[:LIMIT], salaries, level_of,
+                                    {row["id"]: skills for row, skills in sample})
 
     if gaps:
         cv, unreadable = "", False

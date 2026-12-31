@@ -297,7 +297,7 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/api/review/market":
                 from .career_intelligence import overview
                 return self.reply(overview(value.get("owner"), value.get("filters"), gaps=value.get("gaps") is True,
-                                           trends=value.get("trends") is True))
+                                           trends=value.get("trends") is True, salaries=value.get("salaries")))
             elif self.path == "/api/review/adaptive":
                 from .adaptive_scoring import change
                 return self.reply(change(value))
