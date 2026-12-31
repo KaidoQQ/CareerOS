@@ -21,8 +21,8 @@ def connect(data_dir):
         from . import backup
         markers = {row[0] for row in db.execute("""SELECT name FROM sqlite_master
             WHERE name IN ('jobs','vacancy_urls','studio_revisions','letter_cache',
-                           'jobs_profile_date','clear_operations','market_first')""")}
-        if "jobs" in markers and len(markers) < 7:
+                           'jobs_profile_date','clear_operations','market_first','salary_unlisted')""")}
+        if "jobs" in markers and len(markers) < 8:
             backup.snapshot(data_dir, "migration")
         if "vacancy_urls" not in markers:
             initialize_jobs(db)
@@ -37,6 +37,8 @@ def connect(data_dir):
         if "market_first" not in markers:
             from . import market_trends
             market_trends.install(db)
+        if "salary_unlisted" not in markers:
+            job_history.install_availability(db)
         with db:
             yield db
     finally:

@@ -21,6 +21,12 @@ class PayTests(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual(parse(text), ("usable", (*expected[:4], *map(Decimal,expected[4:]))))
 
+    def test_localized_amounts(self):
+        for value, expected in (("USD $100,000/year",100000),
+                                ("1.200,50 EUR/month",1200.5),
+                                ("PLN 12000 B2B netto + VAT / month",12000)):
+            self.assertEqual(parse(value)[1][4],Decimal(str(expected)))
+
     def test_ambiguous_values(self):
         for text in ("≥500 USD MONTH", "≤90 EUR HOUR", "USD 90-70 YEAR", "$100K/year",
                      "6000 PLN", "70 per hour", "20 EUR or 50 USD per hour", "5 EUR hour month",

@@ -47,7 +47,7 @@ def overview(owner, filters=None, *, gaps=False, trends=False, salaries=None, ro
         db.execute("BEGIN")
         if trends:
             extra["trends"] = market_trends.compare(db, cfg, now, conditions, params, LIMIT)
-        pay = ", (SELECT amount FROM job_salary WHERE job_id=jobs.id) AS amount" if salaries else ""
+        pay = ", (SELECT amount FROM job_salary WHERE job_id=jobs.id AND job_id NOT IN (SELECT job_id FROM salary_unlisted)) AS amount" if salaries else ""
         rows = db.execute(f"""SELECT id,title,company,source,location,work_mode,substr(description,1,6000) AS body{pay}
             FROM jobs WHERE {where} AND {list_pages.RANK} IS NOT NULL
             ORDER BY {core.PROFILE_DATE} DESC,id LIMIT :n""", dict(params, n=LIMIT+1)).fetchall()

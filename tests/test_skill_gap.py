@@ -23,6 +23,7 @@ Rust not required""")
                                       docker=1, git=0, java=0, rust=0))
 
     def test_language_and_aliases(self):
+        self.assertEqual(skill_gap.technologies("React React.js ReactJS"), {"react"})
         self.assertEqual(skill_gap.requirements("", "Wymagania: C++\nMile widziane: C#\nТребования: JS"),
                          {"c++": 2, "c#": 1, "javascript": 2})
         self.assertEqual(skill_gap.technologies("Go to Poland. Join Learn Living Go ahead"), set())

@@ -44,6 +44,7 @@ function Gap({gap, choose, t}) {
 
 export default function CareerIntelligence({owner, choose}) {
   const [filters, change] = useState({});
+  const [applied, apply] = useState({});
   const [plan, setPlan] = useState(null);
   const [pay, setPay] = useState(null);
   const [trends, showTrends] = useState(false);
@@ -61,7 +62,7 @@ export default function CareerIntelligence({owner, choose}) {
     locations:t("Локации","Locations"), levels:t("Уровень в заголовке","Level in title")};
   const terms = {unknown:t("Не указано","Not specified"), office:t("Офис","Office"),
     hybrid:t("Гибрид","Hybrid"), remote:t("Удалённо","Remote"), office_remote:t("Офис или удалённо","Office or remote")};
-  async function load(query=filters, gaps=compare, history=trends, salaries=pay, roadmap=plan) {
+  async function load(query=applied, gaps=compare, history=trends, salaries=pay, roadmap=plan) {
     if (request.current || saving) return;
     const controller = new AbortController();
     request.current = controller;
@@ -81,7 +82,7 @@ export default function CareerIntelligence({owner, choose}) {
     </div>
     <details className="market-filter">
       <summary>{t("Уточнить выборку","Refine sample")}</summary>
-      <form onSubmit={e=>{ e.preventDefault(); load(); }}>
+      <form onSubmit={e=>{ e.preventDefault(); if (!busy) { apply(filters); load(filters); } }}>
         {Object.entries({title:t("Должность","Role"),location:t("Регион","Region"),source:t("Источник","Source")}).map(([key,label]) =>
           <label key={key}>{label}<input maxLength={100} value={filters[key] || ""} onChange={e=>change({...filters,[key]:e.target.value})}/></label>)}
         <label>{t("Уровень","Level")}<select value={filters.level || ""} onChange={e=>change({...filters,level:e.target.value})}>
@@ -93,35 +94,35 @@ export default function CareerIntelligence({owner, choose}) {
           {[1,3,7,14,30].map(n=><option key={n} value={n}>{n} {t("дн.","days")}</option>)}
         </select></label>
         <button type="submit" disabled={busy}>{t("Применить","Apply")}</button>
-        <Button disabled={busy} onClick={()=>{change({});load({});}}>{t("Сбросить","Reset")}</Button>
+        <Button disabled={busy} onClick={()=>{change({});apply({});load({});}}>{t("Сбросить","Reset")}</Button>
       </form>
     </details>
     {error && <p role="alert">{error}</p>}
     {data && <div aria-live="polite">
       <p>{data.truncated && t("Последние ","Latest ")}{data.count} {t("вакансий","jobs")} · {data.companies} {t("компаний","employers")} · {data.days} {t("дн.","days")}</p>
-      <Button disabled={busy} aria-pressed={trends} onClick={() => {showTrends(!trends);load(filters,compare,!trends);}}>
+      <Button disabled={busy} aria-pressed={trends} onClick={() => {showTrends(!trends);load(applied,compare,!trends);}}>
         {trends ? t("Скрыть динамику","Hide trends") : t("Сравнить периоды","Compare periods")}
       </Button>
       <Button disabled={busy} aria-pressed={!!pay} onClick={()=>{
         const next = pay ? null : "all";
         setPay(next);
-        load(filters,compare,trends,next);
+        load(applied,compare,trends,next);
       }}>{pay ? t("Скрыть зарплаты","Hide salaries") : t("Зарплаты и компании","Pay and employers")}</Button>
       <Button disabled={busy} aria-pressed={!!plan} onClick={()=>{
         const next = plan ? null : {goal:"coverage",hours:5,first:""};
         setPlan(next);
-        load(filters,compare,trends,pay,next);
+        load(applied,compare,trends,pay,next);
       }}>{plan ? t("Скрыть план","Hide roadmap") : t("План развития","Career Roadmap")}</Button>
       {plan && data.roadmap && <CareerRoadmap onSaving={onSaving} owner={owner} options={plan} t={t} data={data.roadmap} busy={busy}
         name={v => names[v] || v[0].toUpperCase()+v.slice(1)}
-        change={next=>{setPlan(next);load(filters,compare,trends,pay,next);}}
+        change={next=>{setPlan(next);load(applied,compare,trends,pay,next);}}
         choose={id=>{if(choose(id)) panel.current.open=false;}}/>}
       {data.salaries && <SalaryIntelligence name={v => names[v] || v[0].toUpperCase()+v.slice(1)} data={data.salaries} busy={busy} t={t}
         choose={id=>{if(choose(id)) panel.current.open=false;}}
-        group={value=>{setPay(value);load(filters,compare,trends,value);}}/>}
+        group={value=>{setPay(value);load(applied,compare,trends,value);}}/>}
       {data.trends && <MarketTrends data={data.trends} t={t} name={v => names[v] || v[0].toUpperCase()+v.slice(1)}/>}
       {data.count ? <>
-        <Button disabled={busy} aria-pressed={compare} onClick={() => {toggle(!compare);load(filters,!compare);}}>
+        <Button disabled={busy} aria-pressed={compare} onClick={() => {toggle(!compare);load(applied,!compare);}}>
           {compare ? t("Скрыть сравнение","Hide comparison") : t("Сравнить с профилем и CV","Compare with profile and CV")}
         </Button>
         {data.gap && <Gap gap={data.gap} choose={id => { if (choose(id)) panel.current.open = false; }} t={t}/>}

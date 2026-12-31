@@ -33,6 +33,10 @@ def parse(raw):
     text = " ".join((raw or "").upper().split())
     if not text:
         return "missing", None
+    text = re.sub(r"\bUSD\s*\$", "USD ", text)
+    text = re.sub(r"\+\s*VAT\b", "", text)
+    text = re.sub(r"(?<![\d.])(\d{1,3}(?:\.\d{3})+),(\d{1,2})(?!\d)",
+                  lambda m: m[1].replace(".", "")+"."+m[2], text)
     for symbol, code in (("US$", "USD"), ("CA$", "CAD"), ("A$", "AUD"),
                          ("€","EUR"), ("£","GBP"), ("ZŁ","PLN")):
         text = text.replace(symbol, " "+code+" ")

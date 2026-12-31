@@ -251,6 +251,8 @@
   "Статус вакансии": "Job status",
   "Проверил — не отправлено": "Verified – not submitted",
   "Проверил — отправлено": "Verified – submitted",
+  "У ссылки есть включённая и отключённая копии. Используется включённая.": "This URL is both enabled and disabled. The enabled copy will be used.",
+  "Ранее указанная зарплата ·": "Previously listed salary ·",
   "Зарплата ·": "Salary",
   "Описание вакансии": "Job description",
   "Найдено на странице:": "Found on page:",

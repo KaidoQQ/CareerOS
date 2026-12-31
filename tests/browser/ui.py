@@ -504,7 +504,13 @@ def check_workspace(page, url, token, core):
     market.get_by_role("button", name="План развития").click()
     plan = market.locator(".career-plan")
     expect(plan).to_contain_text("Kafka")
-    plan.get_by_label("Часов в неделю").select_option("2")
+    market.locator(".market-filter summary").click()
+    market.get_by_label("Должность", exact=True).fill("DO_NOT_APPLY")
+    with page.expect_request("**/api/review/market") as pending_plan:
+        plan.get_by_label("Часов в неделю").select_option("2")
+    assert pending_plan.value.post_data_json["filters"] == {}
+    market.get_by_label("Должность", exact=True).fill("")
+    market.locator(".market-filter summary").click()
     practice = plan.get_by_role("checkbox").first
     expect(practice).to_be_enabled()
     practice.check()

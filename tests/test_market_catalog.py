@@ -23,6 +23,12 @@ class MarketTests(unittest.TestCase):
         self.assertEqual(list(catalog.resolve([sources[0], blocked], "java", profile)), [])
         self.assertEqual(list(catalog.resolve(sources, "nurse"))[0]["url"], catalog.ALL)
 
+    def test_explicit_enabled_copy_wins_in_both_orders(self):
+        on = dict(name="Mine", url=catalog.ALL+"/java", enabled=True)
+        off = dict(on, enabled=False)
+        for entries in ([off,on], [on,off]):
+            self.assertEqual(list(catalog.resolve(entries,"java")), [on])
+
     def test_custom_sources_survive(self):
         custom = dict(name="Mine", url=catalog.ALL+"/python", enabled=True)
         core.save_settings({"sources": [custom, custom]})
