@@ -52,6 +52,9 @@ class PrivateDownload(unittest.TestCase):
                 opener.return_value.open.return_value = io.BytesIO(record.encode())
                 feed = {}
                 self.assertIn(version, invite.prepare(origin, key, feed))
+                request = opener.return_value.open.call_args.args[0]
+                self.assertEqual(request.full_url, origin + "/release")
+                self.assertEqual(request.get_header("User-agent"), "CareerOS-Site/1.0")
                 self.assertEqual(set(feed), {"manifest", "signature"})
                 with self.assertRaises(InvalidSignature):
                     publish.verify(dict(feed, signature="AA=="), key)

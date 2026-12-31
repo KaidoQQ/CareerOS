@@ -10,7 +10,10 @@ def prepare(origin, key, feed):
     if not re.fullmatch(r"https://[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev", origin):
         raise ValueError("Invalid beta worker origin")
     opener = urllib.request.build_opener(NoRedirect)
-    with opener.open(origin + "/release", timeout=15) as response:
+    request = urllib.request.Request(origin + "/release", headers={
+        "User-Agent": "CareerOS-Site/1.0", "Accept": "application/json",
+    })
+    with opener.open(request, timeout=15) as response:
         raw = response.read(8193)
     if len(raw) > 8192:
         raise ValueError("Oversized feed")
