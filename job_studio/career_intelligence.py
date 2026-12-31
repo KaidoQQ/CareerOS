@@ -13,9 +13,12 @@ def level_of(title):
     return "intern" if level == "internship" else level
 
 
-def overview(owner, filters=None, *, gaps=False, trends=False, salaries=None, roadmap=None):
+def overview(owner, filters=None, *, gaps=False, trends=False, salaries=None, roadmap=None, pay_pages=None):
     if salaries not in (None, "all", "level", "company"):
         raise ValueError("Invalid salary grouping")
+    if salaries is not None:
+        from .salary_intelligence import analyze, identities, offsets
+        pages = offsets(pay_pages)
     if filters is None:
         filters = {}
     if not isinstance(filters, dict) or set(filters) - {"title", "location", "source", "level", "days"}:
@@ -56,7 +59,6 @@ def overview(owner, filters=None, *, gaps=False, trends=False, salaries=None, ro
             from . import career_roadmap
             done = career_roadmap.completed(db, owner)
         if salaries is not None:
-            from .salary_intelligence import analyze, identities
             links = identities(db, rows[:LIMIT])
 
     sample = []
@@ -77,7 +79,7 @@ def overview(owner, filters=None, *, gaps=False, trends=False, salaries=None, ro
 
     if salaries is not None:
         extra["salaries"] = analyze(links, rows[:LIMIT], salaries, level_of,
-                                    {row["id"]: skills for row, skills in sample})
+                                    {row["id"]: skills for row, skills in sample}, pages)
 
     if gaps or roadmap is not None:
         cv, unreadable = "", False

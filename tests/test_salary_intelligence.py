@@ -75,6 +75,22 @@ class SalaryIntegration(unittest.TestCase):
         with self.assertRaises(ValueError):
             overview(1,salaries="unauthorized")
 
+    def test_separate_pages(self):
+        for i in range(19):
+            self.put(i, "7000 PLN MONTH", f"Company {i:02}")
+        def load(**pages):
+            return overview(1,salaries="company",pay_pages=pages)["salaries"]
+        self.assertEqual(len(load()["groups"]),8)
+        second = load(employers=8)
+        self.assertEqual(second["employers"][0]["name"],"Company 08")
+        self.assertEqual(second["groups"][0]["segment"],"Company 00")
+        self.assertEqual(second["pages"]["groups"]["total"],19)
+        self.assertEqual(len(load(groups=16)["groups"]),3)
+        self.assertEqual(load(employers=496)["pages"]["employers"]["offset"],16)
+        for value in (True,-1,1,500,"8"):
+            with self.assertRaises(ValueError):
+                load(employers=value)
+
     def test_employers_and_linked_identity(self):
         self.put(1,"7000 PLN MONTH","Acme")
         self.put(2,None," ACME ")

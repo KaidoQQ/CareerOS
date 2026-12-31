@@ -62,14 +62,17 @@ export default function CareerIntelligence({owner, choose}) {
     locations:t("Локации","Locations"), levels:t("Уровень в заголовке","Level in title")};
   const terms = {unknown:t("Не указано","Not specified"), office:t("Офис","Office"),
     hybrid:t("Гибрид","Hybrid"), remote:t("Удалённо","Remote"), office_remote:t("Офис или удалённо","Office or remote")};
-  async function load(query=applied, gaps=compare, history=trends, salaries=pay, roadmap=plan) {
+  async function load(query=applied, gaps=compare, history=trends, salaries=pay, roadmap=plan, pages=null) {
     if (request.current || saving) return;
     const controller = new AbortController();
     request.current = controller;
     lock(true);
     fail("");
     try {
-      set(await post("review/market", {owner, filters:query, gaps, trends:history, salaries, roadmap}, controller.signal));
+      const current = data?.salaries;
+      const keep = query === applied && current && current.split === salaries;
+      const pay_pages = pages ?? (keep ? {groups:current.pages.groups.offset, employers:current.pages.employers.offset} : null);
+      set(await post("review/market", {owner, filters:query, gaps, trends:history, salaries, roadmap, pay_pages}, controller.signal));
     } catch (e) {
       if (!controller.signal.aborted) { fail(e.message); set(null); }
     } finally { request.current = null; lock(false); }
@@ -119,6 +122,7 @@ export default function CareerIntelligence({owner, choose}) {
         choose={id=>{if(choose(id)) panel.current.open=false;}}/>}
       {data.salaries && <SalaryIntelligence name={v => names[v] || v[0].toUpperCase()+v.slice(1)} data={data.salaries} busy={busy} t={t}
         choose={id=>{if(choose(id)) panel.current.open=false;}}
+        page={pages=>load(applied,compare,trends,pay,plan,pages)}
         group={value=>{setPay(value);load(applied,compare,trends,value);}}/>}
       {data.trends && <MarketTrends data={data.trends} t={t} name={v => names[v] || v[0].toUpperCase()+v.slice(1)}/>}
       {data.count ? <>

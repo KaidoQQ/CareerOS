@@ -91,7 +91,26 @@ def identities(db, rows):
     return links
 
 
-def analyze(links, rows, split, level_of, signals):
+PAGE_SIZE = 8
+
+
+def offsets(pages):
+    if pages is None:
+        return (0, 0)
+    if not isinstance(pages, dict) or set(pages) - {"groups", "employers"}:
+        raise ValueError("Invalid pay pages")
+    values = tuple(pages.get(key, 0) for key in ("groups","employers"))
+    if any(type(n) is not int or not 0 <= n < 500 or n % PAGE_SIZE for n in values):
+        raise ValueError("Invalid pay offset")
+    return values
+
+
+def page(items, offset):
+    start = min(offset, max(0, len(items)-1) // PAGE_SIZE * PAGE_SIZE)
+    return items[start:start+PAGE_SIZE], dict(offset=start, total=len(items), size=PAGE_SIZE)
+
+
+def analyze(links, rows, split, level_of, signals, pages):
     from .outreach import normalize
     buckets, employers, names = defaultdict(list), {}, {}
     sources, counts = Counter(), Counter()
@@ -121,11 +140,14 @@ def analyze(links, rows, split, level_of, signals):
                 continue
             segment = {"all":"", "level":level_of(row["title"]), "company":label}[split]
             buckets[(*pay[:4], segment, key if split=="company" else "")].append(pay[4:])
-    for entry in employers.values():
+    companies, company_page = page(
+        sorted(employers.values(), key=lambda e: (-e["count"], e["name"])), pages[1])
+    for entry in companies:
         entry["skills"] = entry["skills"].most_common(5)
         entry["levels"] = entry["levels"].most_common()
     groups = [summary(k[:5], v) for k,v in buckets.items()]
     groups.sort(key=lambda g: (-g["count"], g["currency"], g["period"], g["segment"]))
+    groups, group_page = page(groups, pages[0])
     return dict(split=split, count=len(rows), disclosed=len(rows)-counts["missing"], usable=counts["usable"],
                 unclear=counts["unclear"], sources=sources.most_common(), groups=groups,
-                employers=sorted(employers.values(), key=lambda e: (-e["count"], e["name"])))
+                employers=companies, pages=dict(groups=group_page, employers=company_page))

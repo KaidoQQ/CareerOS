@@ -298,7 +298,7 @@ class Handler(BaseHTTPRequestHandler):
                 from .career_intelligence import overview
                 return self.reply(overview(value.get("owner"), value.get("filters"), gaps=value.get("gaps") is True,
                                            trends=value.get("trends") is True, salaries=value.get("salaries"),
-                                           roadmap=value.get("roadmap")))
+                                           roadmap=value.get("roadmap"), pay_pages=value.get("pay_pages")))
             elif self.path == "/api/review/practice":
                 from .career_roadmap import mark
                 return self.reply(mark(value))
