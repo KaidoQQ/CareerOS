@@ -35,6 +35,14 @@ def run():
             };
         """)
         page.goto(url)
+        for view in ("pay", "trends", "roadmap", "skills"):
+            option = page.locator(f'[data-view="{view}"]')
+            option.press("Enter")
+            expect(option).to_have_attribute("aria-pressed", "true")
+            expect(page.locator(".insights a")).to_have_attribute("href", re.compile(f".*{view}[.]png$"))
+            page.locator(".insights img").evaluate("img => img.decode()")
+        page.goto("about:blank")
+        page.goto(url)
         check_fonts(page)
         tour = page.locator("#film video")
         expect(tour).to_have_attribute("preload", "none")
@@ -99,6 +107,8 @@ def run():
                     beta.set_viewport_size({"width": width, "height": 800})
                     assert beta.evaluate("document.documentElement.scrollWidth <= innerWidth")
                 beta.close()
+            elif target in build.SHOTS:
+                assert (out / target).is_file()
             elif target.startswith("demo.html"):
                 assert link.get_attribute("target") is None
             else:

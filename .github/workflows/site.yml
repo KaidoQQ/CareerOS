@@ -7,7 +7,7 @@ on:
     types: [published, edited, unpublished, deleted]
   push:
     branches: [main, codex/e7-download-site, codex/compass-site]
-    paths: ['website/**', 'PRIVACY.md', 'desktop/update.pub', 'desktop/beta_delivery.py', 'job_studio/update_package.py', 'job_studio/release_notes.py', '.github/workflows/site.yml', 'tests/**/website.py', 'tests/test_website.py']
+    paths: ['website/**', 'docs/screenshots/**', 'PRIVACY.md', 'desktop/update.pub', 'desktop/beta_delivery.py', 'job_studio/update_package.py', 'job_studio/release_notes.py', '.github/workflows/site.yml', 'tests/**/website.py', 'tests/test_website.py']
 permissions:
   contents: read
 jobs:

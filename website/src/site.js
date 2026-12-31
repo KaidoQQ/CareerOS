@@ -108,3 +108,19 @@ if ("IntersectionObserver" in window && !reduced.matches) {
   });
   document.querySelectorAll("#workflow, #download, #privacy > div, #faq, #feedback").forEach(el => reveal.observe(el));
 }
+
+{
+  const gallery = document.querySelector('.insights');
+  gallery?.querySelectorAll('[data-view]').forEach(button => {
+    button.addEventListener('click', () => {
+      gallery.querySelector('[aria-pressed=true]').setAttribute('aria-pressed', 'false');
+      button.setAttribute('aria-pressed', 'true');
+      gallery.querySelector('p').textContent = button.dataset.copy;
+      const image = gallery.querySelector('img');
+      image.src = gallery.querySelector('a').href = button.dataset.view + '.png';
+      image.alt = button.textContent + ' in CareerOS. Open full screenshot';
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+        image.animate([{opacity: .45}, {opacity: 1}], {duration: 260});
+    });
+  });
+}
