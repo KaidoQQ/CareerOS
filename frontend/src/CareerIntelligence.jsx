@@ -33,7 +33,7 @@ function Gap({gap, choose, t}) {
         <p>{kinds[2]} · {item.required}　{kinds[1]} · {item.optional}</p>
         {item.gain > 0 && <p>{t("Только этот навык не подтверждён среди распознанных обязательных требований в вакансиях","Only this skill is unconfirmed among detected requirements for this many jobs")} — {item.gain}.</p>}
         {item.examples.map(job => <button type="button" className="job" key={job.id} onClick={() => choose(job.id)}>
-          {job.title} · {kinds[job.kind]}{job.sole && " (+1)"}</button>)}
+          {job.title || t("Без названия","Untitled")} · {kinds[job.kind]}{job.sole && " (+1)"}</button>)}
       </details>;
     })}
     {items.length > 5 && <Button onClick={() => expand(!all)}>{all ? t("Свернуть","Show less") : t("Все навыки","All skills")}</Button>}

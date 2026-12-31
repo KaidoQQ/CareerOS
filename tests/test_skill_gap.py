@@ -41,6 +41,20 @@ Rust not required""")
         self.assertTrue(top["examples"][0]["sole"])
         self.assertEqual(skill_gap.analyze(rows, "SQL, Python")["covered"], 3)
 
+    def test_mixed_clauses(self):
+        for text in ("Python required, Java optional", "Required: Python, Java is a plus",
+                     "Python required and Java preferred"):
+            self.assertEqual(skill_gap.requirements("",text), {"python":2,"java":1})
+        self.assertEqual(skill_gap.requirements("", "Python and Java required"), {"python":2,"java":2})
+        self.assertEqual(skill_gap.confirmed("I know Python, planning to study AWS"), {"python"})
+        self.assertEqual(skill_gap.confirmed("I have never used AWS, but I use SQL"), {"sql"})
+        self.assertEqual(skill_gap.confirmed("Python required for my next job"), set())
+        self.assertEqual(skill_gap.confirmed("No AWS, Azure and Docker"), set())
+
+    def test_missing_title(self):
+        sample = [({"id":"1","title":None},{"sql":2})]
+        self.assertEqual(skill_gap.analyze(sample,"")["items"][0]["examples"][0]["title"],"")
+
     def test_no_evidence(self):
         self.assertIsNone(skill_gap.analyze([], "")["coverage"])
         self.assertEqual(skill_gap.confirmed("Python. Learning SQL. No Python. Не работал с Java."), set())

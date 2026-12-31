@@ -42,6 +42,8 @@ function exercise(skill, t) {
 export default function CareerRoadmap({data,options,owner,change,busy,t,name,choose,onSaving}) {
   const [completion,set] = useState(null);
   const [saving,lock] = useState(false);
+  const [pending,uncertain] = useState(null);
+  const unknown = pending?.source === data ? pending.skill : null;
   const [error,fail] = useState("");
   const done = completion?.source === data ? completion.values : data.completed;
   async function mark(skill, checked) {
@@ -54,7 +56,8 @@ export default function CareerRoadmap({data,options,owner,change,busy,t,name,cho
       set({source:data, values:result.completed});
     } catch (e) {
       set({source:data, values:done});
-      fail(e.message);
+      if (!e.status || e.status >= 500) uncertain({source:data,skill});
+      else fail(e.message);
     } finally { lock(false); onSaving(false); }
   }
   const count = data.steps.filter(step=>done.includes(step.skill)).length;
@@ -82,12 +85,14 @@ export default function CareerRoadmap({data,options,owner,change,busy,t,name,cho
         </select>
       </label>
     </fieldset>
+    {unknown && <p role="alert">{t("Сохранение не подтверждено. После восстановления связи обновите план, чтобы сверить прогресс.",
+      "Save not confirmed. Refresh the plan after reconnecting to verify progress.")}</p>}
     {error && <p role="alert">{error}</p>}
     {data.unreadable && <p>{t("Не удалось прочитать PDF.","PDF could not be read.")}</p>}
     {!data.steps.length ? <p>{t("Нет неподтверждённых требований для плана. Попробуйте другую выборку.",
       "No unconfirmed requirements to plan for. Try another sample.")}</p> : <>
-      <strong>{count} / {data.steps.length} · {data.hours} {t("ч","h")} · {data.weeks} {t("нед.","weeks")}</strong>
-      <progress value={count} max={data.steps.length} aria-label={t("Прогресс практики","Practice progress")}/>
+      <strong>{unknown ? "?" : count} / {data.steps.length} · {data.hours} {t("ч","h")} · {data.weeks} {t("нед.","weeks")}</strong>
+      <progress value={unknown ? undefined : count} max={data.steps.length} aria-label={t("Прогресс практики","Practice progress")}/>
       {!!data.eligible && <p>{t("Вакансии со всеми распознанными обязательными навыками до и после освоения плана",
         "Jobs with all detected required skills before and after learning the plan")} · {data.before} → {data.after} / {data.eligible}</p>}
       <small>{t("Сроки рассчитаны для учебных заданий. Отметки сохраняются в профиле, не подтверждают опыт и не меняют CV. Прогноз не гарантирует трудоустройство.",
@@ -97,10 +102,11 @@ export default function CareerRoadmap({data,options,owner,change,busy,t,name,cho
         <small>{t("Обязательно","Required")} {step.required} · {t("Желательно","Preferred")} {step.optional} · +{step.gain} {t("вак.","jobs")}</small>
         {step.cv && <p>{t("Уже упоминается в CV — проверьте свой опыт.","Already in your CV. Check your experience first.")}</p>}
         <p>{exercise(step.skill,t)}</p>
-        {!managed && <label><input type="checkbox" checked={done.includes(step.skill)} disabled={busy || saving}
+        {!managed && <label><input type="checkbox" ref={el=>{if(el) el.indeterminate=unknown===step.skill;}}
+          checked={done.includes(step.skill)} disabled={busy || saving || !!unknown}
           onChange={e=>mark(step.skill,e.target.checked)}/> {t("Практика выполнена","Practice complete")} · {name(step.skill)}</label>}
         <details><summary>{t("Примеры вакансий","Example jobs")}</summary>
-          {step.examples.map(j=><button type="button" className="job" key={j.id} onClick={()=>choose(j.id)}>{j.title}</button>)}
+          {step.examples.map(j=><button type="button" className="job" key={j.id} onClick={()=>choose(j.id)}>{j.title || t("Без названия","Untitled")}</button>)}
         </details>
       </article>)}
     </>}
