@@ -5,6 +5,7 @@ from html import escape
 import json
 import os
 import hashlib
+from website.discovery import metadata, sitemap
 from desktop import beta_delivery
 from job_studio import release_notes
 from pathlib import Path
@@ -64,6 +65,7 @@ def latest(key):
 
 SHOTS = {"skills.png", "pay.png", "trends.png", "roadmap.png"}
 PUBLIC = {
+    "social.png", "sitemap.xml",
     "index.html", "style.css", "compass.js", "site.js", "beta.html", "demo.html", "demo.js", "beta-update.json", "tour.mp4", "tour.jpg", "tour.en.vtt",
     "bricolage-grotesque.woff2", "bricolage-grotesque-OFL.txt",
     "manrope.woff2", "manrope-OFL.txt",
@@ -109,7 +111,7 @@ def changelog(feed):
     return "".join(entries)
 
 
-def build(out, release=None, *, beta_record="", beta_pin="", worker=""):
+def build(out, release=None, *, beta_record="", beta_pin="", worker="", google_verification=""):
 
     out.mkdir(exist_ok=True, parents=True)
     if set(p.name for p in out.iterdir()) - SHOTS - PUBLIC - {"invite.js"}:
@@ -147,6 +149,8 @@ def build(out, release=None, *, beta_record="", beta_pin="", worker=""):
     beta_link = "Download the beta by invitation" if feed else "Closed beta · Downloads not open yet"
     if worker and 'id="request-open"' in access:
         beta_link = "Apply for the closed beta or use your invitation"
+    (out / "sitemap.xml").write_text(sitemap(), "utf8")
+    html = metadata("index.html", html, google_verification)
     (out / "index.html").write_text(html.replace("@CHANGELOG@", changelog(feed)).replace("@ACTION@", action).replace("@VERSION@", status)
                                     .replace("@BETA_LINK@", beta_link).replace("@VERIFY@", verification), "utf8")
     (out / "beta-update.json").write_text(json.dumps(feed), "ascii")
@@ -159,11 +163,11 @@ def build(out, release=None, *, beta_record="", beta_pin="", worker=""):
                     "sign in to Google Drive with the address on your invitation",
                     "enter your invitation email and private code")
             source = source.replace("@BETA_ACCESS@", access)
-        (out / page).write_text(source.replace("@LOGO@", "data:image/png;base64," +
+        (out / page).write_text(metadata(page, source).replace("@LOGO@", "data:image/png;base64," +
                                             base64.b64encode(logo).decode("ascii")), "utf8")
     for name in SHOTS:
         shutil.copyfile(ROOT.parent / "docs/screenshots" / name, out / name)
-    for name in PUBLIC - {"index.html", "demo.html", "beta.html", "beta-update.json"}:
+    for name in PUBLIC - {"sitemap.xml", "index.html", "demo.html", "beta.html", "beta-update.json"}:
         shutil.copyfile(ROOT / "src" / name, out / name)
 
 
@@ -180,6 +184,7 @@ if __name__ == "__main__":
             except (InvalidSignature, ValueError, TypeError, KeyError, OSError, subprocess.SubprocessError):
                 print("Stable release unavailable or unverified. Download disabled.")
     build(ROOT / "dist", release,
+          google_verification=os.environ.get("GOOGLE_SITE_VERIFICATION", "") if args.latest else "",
           beta_record=os.environ.get("BETA_HANDOFF", "") if args.latest else "",
           worker=os.environ.get("BETA_WORKER_ORIGIN", "") if args.latest else "",
           beta_pin=os.environ.get("BETA_FOLDER_SHA256", ""))

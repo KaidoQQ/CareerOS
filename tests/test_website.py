@@ -26,6 +26,31 @@ def sample():
 
 
 class PublicRelease(unittest.TestCase):
+    def test_discovery(self):
+        import struct
+        from xml.etree import ElementTree
+        from website.discovery import SITE
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            build.build(out, google_verification="synthetic_owner")
+            root = ElementTree.parse(out / "sitemap.xml")
+            self.assertEqual([e.text for e in root.findall(".//{*}loc")],
+                             [SITE, SITE + "demo.html", SITE + "beta.html"])
+            for name in ("index.html", "demo.html", "beta.html"):
+                html = (out / name).read_text("utf8")
+                url = SITE if name == "index.html" else SITE + name
+                self.assertIn(f'rel="canonical" href="{url}"', html)
+                self.assertIn(f'property="og:url" content="{url}"', html)
+                self.assertIn(f'name="twitter:image" content="{SITE}social.png"', html)
+                self.assertEqual(html.count("<title>"), 1)
+                self.assertEqual("synthetic_owner" in html, name == "index.html")
+                self.assertEqual("SoftwareApplication" in html, name == "index.html")
+            image = (out / "social.png").read_bytes()
+            self.assertEqual(struct.unpack(">II", image[16:24]), (1280, 640))
+            self.assertLess(len(image), 1000000)
+            with self.assertRaises(ValueError):
+                build.build(out, google_verification='"><script>bad</script>')
+
     def test_notice_is_available_offline(self):
         with tempfile.TemporaryDirectory() as tmp:
             build.build(Path(tmp))
@@ -43,7 +68,7 @@ class PublicRelease(unittest.TestCase):
             build.build(out, build.stable(release, lambda item: data[item["name"]], key))
             self.assertIn(release["assets"][-1]["browser_download_url"], (out/"index.html").read_text("utf8"))
             self.assertEqual({p.name for p in out.iterdir()}, {
-                "skills.png", "pay.png", "trends.png", "roadmap.png",
+                "social.png", "sitemap.xml", "skills.png", "pay.png", "trends.png", "roadmap.png",
                 "index.html", "style.css", "compass.js", "site.js", "beta.html", "demo.html", "demo.js", "beta-update.json", "tour.mp4", "tour.jpg", "tour.en.vtt",
                 "bricolage-grotesque.woff2", "bricolage-grotesque-OFL.txt",
                 "manrope.woff2", "manrope-OFL.txt",
