@@ -16,6 +16,19 @@ class BetaReview(unittest.TestCase):
                         ("tester@example.org", "Taylor's '); DELETE FROM invites;--"))
         self.item = self.db.execute(pending(0)).fetchone()
 
+    def test_report_groups_by_source_and_excludes_expired_counts(self):
+        from private_download.review import report_query
+        self.db.executescript("""
+            INSERT INTO daily_counts VALUES(date('now'),'beta','linkedin',3);
+            INSERT INTO daily_counts VALUES(date('now','-29 days'),'application','linkedin',1);
+            INSERT INTO daily_counts VALUES(date('now','-30 days'),'home','linkedin',5);
+            INSERT INTO daily_counts VALUES(date('now'),'demo_click','other',2);
+        """)
+        rows = [tuple(row) for row in self.db.execute(report_query(30))]
+        self.assertEqual(rows, [('linkedin', 0, 0, 3, 1), ('other', 0, 2, 0, 0)])
+        with self.assertRaises(ValueError):
+            report_query(365)
+
     def test_issue_once(self):
         sql, ident, code = decision(self.item, True)
         self.assertNotIn(self.item["email"], sql)

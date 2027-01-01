@@ -98,3 +98,20 @@ If a connection drops during a decision, refresh before taking further action.
 Do not retry blindly. If an invitation was created and its code was lost,
 check the private D1 invite records and revoke the matching ID before replacing it.
 Never share the console output, a screenshot of the queue, or invitation codes.
+
+## Aggregate counts
+
+Apply schema.sql to D1 before deploying the Worker, then deploy Pages. Open
+the local review panel and choose Статистика for the last 30 UTC days.
+No public reporting endpoint exists. The daily cleanup retains 90 UTC dates.
+
+Use `?utm_source=linkedin`, reddit, devto, github, hn or producthunt.
+Unknown or absent tags become `other`. Only the bucket is carried on links
+between the homepage and beta. The offline demo sends nothing. Its column
+counts link clicks, not successful loads or completed sessions.
+
+The ratio divides newly inserted requests by beta page loads in the same
+source bucket. Reloads, automated requests, privacy controls, network errors
+and rate limits can skew it. Never interpret it as a fraction of unique users.
+No visitor IDs or tracking cookies are set. DNT, GPC and `?metrics=off`
+skip reporting. The request source is not stored with application records.

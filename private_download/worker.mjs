@@ -17,7 +17,16 @@ async function release(env) {
   return {feed: {manifest, signature}, info, open}
 }
 
-async function handle(req, env) {
+const sources = new Set(['linkedin','reddit','devto','github','hn','producthunt','other'])
+
+async function count(env,event,source) {
+  await env.DB.prepare(
+    "INSERT INTO daily_counts(day,event,source,total) VALUES(date('now'),?,?,1) " +
+    "ON CONFLICT(day,event,source) DO UPDATE SET total=total+1"
+  ).bind(event,source).run()
+}
+
+async function handle(req, env, ctx) {
   const path = new URL(req.url).pathname
   const headers = {'Cache-Control':'private, no-store', 'X-Content-Type-Options':'nosniff'}
   const fail = status => new Response('Download unavailable', {status, headers})
@@ -35,7 +44,7 @@ async function handle(req, env) {
     } catch { /* Leave applications disabled until D1 is ready. */ }
     return Response.json(feed, {headers})
   }
-  if (!['/exchange','/download','/applications'].includes(path) || req.headers.get('Origin') !== env.SITE_ORIGIN)
+  if (!['/exchange','/download','/applications','/counts'].includes(path) || req.headers.get('Origin') !== env.SITE_ORIGIN)
     return fail(403)
   headers['Access-Control-Allow-Origin'] = env.SITE_ORIGIN
   if (req.method === 'OPTIONS') return new Response(null, {status:204, headers:{
@@ -47,6 +56,15 @@ async function handle(req, env) {
   if (!(length > 0 && length <= 2048)) return fail(413)
   const now = Math.floor(Date.now()/1000)
   const type = req.headers.get('Content-Type')?.split(';')[0]
+  const optOut = req.headers.get('Sec-GPC') === '1' || req.headers.get('DNT') === '1'
+  if (path === '/counts') {
+    if (type !== 'text/plain' || length > 32 || new URL(req.url).search) return fail(400)
+    const [event,source,...extra] = (await req.text()).split(':')
+    if (extra.length || !['home','beta','demo_click'].includes(event) || !sources.has(source))
+      return fail(400)
+    if (!optOut) await count(env,event,source)
+    return new Response(null,{status:204,headers})
+  }
   if (path === '/applications') {
     if (type !== 'application/json') return fail(415)
     const data = await req.json().catch(() => null)
@@ -62,10 +80,14 @@ async function handle(req, env) {
         intro.length < 10 || intro.length > 300 || intro.includes('\0') ||
         (data.github?.trim() && !/^[a-z0-9](?:-?[a-z0-9]){0,38}$/i.test(github)) ||
         github.length > 39) return fail(400)
-    await env.DB.prepare(
+    const saved = await env.DB.prepare(
       'INSERT INTO applications(email,name,github,intro,consented,expires) VALUES(?,?,?,?,?,?) ' +
       'ON CONFLICT(email) DO NOTHING'
     ).bind(email,name,github,intro,now,now + 30*86400).run()
+    if (!optOut && saved.meta?.changes === 1 && sources.has(data.source)) {
+      // Never change the response or retry the application on a counter failure.
+      ctx.waitUntil(count(env,'application',data.source).catch(() => {}))
+    }
     return new Response(null, {status:202, headers})
   }
   if (path === '/exchange') {
@@ -99,12 +121,13 @@ async function handle(req, env) {
 }
 
 export default {
-  async fetch(req,env) {
-    try { return await handle(req,env) }
+  async fetch(req,env,ctx) {
+    try { return await handle(req,env,ctx) }
     catch { return new Response('Unavailable',{status:503,headers:{'Cache-Control':'no-store'}}) }
   },
   async scheduled(event,env) {
     await env.DB.batch(['tickets','invites','applications'].map(table =>
       env.DB.prepare('DELETE FROM '+table+' WHERE expires<=unixepoch()')))
+    await env.DB.prepare("DELETE FROM daily_counts WHERE day < date('now','-89 days')").run()
   }
 }

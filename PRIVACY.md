@@ -36,7 +36,7 @@ Local records can remain until you remove them. Uninstalling normally preserves 
 
 ## Download site and support
 
-The site uses fictional demo records and includes no analytics scripts or tracking cookies. Hosting providers receive ordinary request data such as IP addresses and browser details. Release and update requests can contact GitHub. The local demo does not submit applications.
+The demo uses fictional records and sends no analytics. The hosted home and beta pages count loads and clicks to open the demo. When a new beta request is accepted, a separate counter can record that event. Counts are grouped by UTC day and a predefined source such as LinkedIn. The counters contain no visitor IDs, URLs, IP addresses, contact details or form contents. We use no tracking cookies. Counts are cleared after 90 days on the next scheduled cleanup. Cloudflare processes network details for delivery and rate limiting. To skip counting, enable Global Privacy Control or Do Not Track, or open the page with ?metrics=off. Hosting providers receive ordinary request data such as IP addresses and browser details. Release and update requests can contact GitHub. The local demo does not submit applications.
 
 For general questions, open an issue in the KaidoQQ/CareerOS GitHub repository. Issues are public. Keep personal information, credentials, CVs and mailbox contents out of issues. For private data held by a workspace operator or external service, contact that operator or service directly.
 

@@ -111,12 +111,18 @@ def changelog(feed):
     return "".join(entries)
 
 
+def with_counts(html, worker, page):
+    tag = f'<script defer src="counts.js" data-page="{page}" data-endpoint="{worker}/counts"></script>'
+    return html.replace("</head>", tag + "\n</head>")
+
+
 def build(out, release=None, *, beta_record="", beta_pin="", worker="", google_verification=""):
 
     out.mkdir(exist_ok=True, parents=True)
-    if set(p.name for p in out.iterdir()) - SHOTS - PUBLIC - {"invite.js"}:
+    if set(p.name for p in out.iterdir()) - SHOTS - PUBLIC - {"invite.js", "counts.js"}:
         raise ValueError("Build directory must contain public assets only")
     if not worker:
+        (out / "counts.js").unlink(missing_ok=True)
         (out / "invite.js").unlink(missing_ok=True)
     if release:
         version, url, checksum = release
@@ -143,6 +149,9 @@ def build(out, release=None, *, beta_record="", beta_pin="", worker="", google_v
     if worker:
         from website.invite import prepare
         access = prepare(worker, key.read_text("ascii").strip(), feed)
+        shutil.copyfile(ROOT / "src/counts.js", out / "counts.js")
+        html = html.replace("form-action 'none'", f"connect-src {worker}; form-action 'none'")
+        html = with_counts(html, worker, "home")
         shutil.copyfile(ROOT / "src/invite.js", out / "invite.js")
     else:
         access = beta_access(beta_record, key.read_text("ascii").strip() if key.is_file() else "", beta_pin, feed=feed)
@@ -158,6 +167,7 @@ def build(out, release=None, *, beta_record="", beta_pin="", worker="", google_v
         source = (ROOT / "src" / page).read_text("utf8")
         if page == "beta.html":
             if worker:
+                source = with_counts(source, worker, "beta")
                 source = source.replace("form-action 'none'", f"connect-src {worker}; form-action {worker}")
                 source = source.replace("no-referrer", "strict-origin").replace(
                     "sign in to Google Drive with the address on your invitation",

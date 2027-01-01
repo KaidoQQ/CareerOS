@@ -46,6 +46,18 @@ def decision(row, approve):
     return sql, ident, code
 
 
+def report_query(days):
+    if days not in (7, 30, 90):
+        raise ValueError("Unsupported reporting period")
+    return ("SELECT source, "
+            "SUM(CASE WHEN event='home' THEN total ELSE 0 END) AS home, "
+            "SUM(CASE WHEN event='demo_click' THEN total ELSE 0 END) AS demo, "
+            "SUM(CASE WHEN event='beta' THEN total ELSE 0 END) AS beta, "
+            "SUM(CASE WHEN event='application' THEN total ELSE 0 END) AS requests "
+            f"FROM daily_counts WHERE day BETWEEN date('now','-{days-1} days') AND date('now') "
+            "GROUP BY source ORDER BY home DESC, source")
+
+
 def main():
     import tkinter as tk
     from tkinter import messagebox, ttk
@@ -147,12 +159,36 @@ def main():
             refresh(max(0, offset-LIMIT) if len(rows) == 1 else offset)
         run(sql, completed, ident)
 
+    def report():
+        if busy:
+            return
+
+        def display(entries):
+            status.set("Статистика загружена")
+            win = tk.Toplevel(root)
+            win.title("CareerOS · За последние 30 дней, UTC")
+            headings = ("Источник", "Главная", "Клики демо", "Страница беты", "Заявки", "Заявок / бета")
+            table = ttk.Treeview(win, columns=headings, show="headings", height=9)
+            for column in headings:
+                table.heading(column, text=column)
+                table.column(column, width=124, anchor="center")
+            for row in entries:
+                rate = f"{100 * row['requests'] / row['beta']:.1f}%" if row['beta'] else "—"
+                table.insert("", "end", values=(row["source"], row["home"], row["demo"],
+                                               row["beta"], row["requests"], rate))
+            table.pack(fill="both", expand=True, padx=14, pady=14)
+            info = ("Считаются события, а не уникальные люди. Доля заявок приблизительная."
+                    if entries else "За этот период событий пока нет.")
+            ttk.Label(win, text=info).pack(pady=10)
+        run(report_query(30), display)
+
     def button(text, fn):
         item = ttk.Button(bar, text=text, command=fn)
         item.pack(side="left", padx=4)
         return item
 
     queue.bind("<<ListboxSelect>>", show)
+    button("Статистика", report)
     button("Обновить", lambda: refresh(offset))
     prev = button("Назад", lambda: refresh(max(0, offset-LIMIT)))
     nxt = button("Далее", lambda: refresh(offset+LIMIT))

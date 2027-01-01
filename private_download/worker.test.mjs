@@ -104,3 +104,41 @@ test('applications are private, expire and never grant access', async () => {
   assert.equal((await submit()).status,429)
   db.close()
 })
+
+test('daily counts accept only fixed buckets, never block beta requests and expire', async () => {
+  const db = new DatabaseSync(':memory:')
+  db.exec(readFileSync(new URL('./schema.sql',import.meta.url),'utf8'))
+  const env = {
+    SITE_ORIGIN:'https://test.example', LIMIT:{limit:async()=>({success:true})},
+    DB:{prepare:sql=>({
+      bind:(...values)=>({run:()=>({meta:db.prepare(sql).run(...values)})}),
+      run:()=>db.prepare(sql).run()
+    }),batch:items=>items.forEach(stmt=>stmt.run())}
+  }
+  const tasks = []
+  const ctx = {waitUntil:task=>tasks.push(task)}
+  const send = (body,headers={},path='/counts') => worker.fetch(
+    new Request('https://worker.example'+path, {method:'POST',body,headers:{
+      Origin:env.SITE_ORIGIN,'Content-Length':String(Buffer.byteLength(body)),
+      'Content-Type':path==='/applications'?'application/json':'text/plain',
+      'CF-Connecting-IP':'192.0.2.1',...headers}}),env,ctx)
+  for (const invalid of ['application:linkedin','home:someone@example.org','demo_click:github:x'])
+    assert.equal((await send(invalid)).status,400)
+  assert.equal((await send('home:linkedin',{Origin:'https://bad.example'})).status,403)
+  for (const headers of [{},{},{DNT:'1'},{'Sec-GPC':'1'}])
+    assert.equal((await send('home:linkedin',headers)).status,204)
+  const apply = email => send(JSON.stringify({name:'Test',email,consent:true,
+      intro:'Testing job filters',source:'linkedin'}),{},'/applications')
+  for (let i=0;i<2;i++) assert.equal((await apply('qa@example.org')).status,202)
+  await Promise.all(tasks)
+  assert.deepEqual(db.prepare('SELECT event,source,total FROM daily_counts ORDER BY event')
+    .all().map(row=>Object.values(row)),[['application','linkedin',1],['home','linkedin',2]])
+  db.exec("UPDATE daily_counts SET day=date('now','-90 days')")
+  await worker.scheduled({},env)
+  assert.equal(db.prepare('SELECT * FROM daily_counts').all().length,0)
+  db.exec('DROP TABLE daily_counts')
+  assert.equal((await apply('second@example.org')).status,202)
+  await Promise.all(tasks)
+  assert.equal(db.prepare('SELECT * FROM applications').all().length,2)
+  db.close()
+})
