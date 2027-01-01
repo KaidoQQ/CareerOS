@@ -83,6 +83,7 @@ if (requestDialog) {
     const data = {
       name:fields.display.value.trim(), email:fields.contact.value.trim(),
       github:fields.github.value.trim(), intro:fields.intro.value.trim(),
+      source:requestDialog.dataset.source,
       consent:application.querySelector('[type=checkbox]').checked
     }
     send.disabled = true

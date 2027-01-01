@@ -275,12 +275,19 @@ def run():
             site = "https://test.example"
             page.route(site + "/**", lambda route: route.fulfill(path=out / route.request.url.split("/")[-1].split("?")[0]))
 
+            counts = []
+
             def serve(route):
                 req = route.request
                 assert req.headers["origin"] == site
                 assert "?" not in req.url
                 headers = {"Access-Control-Allow-Origin": site}
-                if req.url.endswith("/applications"):
+                if req.url.endswith("/counts"):
+                    assert "referer" not in req.headers and "cookie" not in req.headers
+                    counts.append(req.post_data)
+                    route.fulfill(status=204, headers=headers)
+                elif req.url.endswith("/applications"):
+                    assert req.post_data_json["source"] == "other"
                     assert req.post_data_json["name"] == "Taylor"
                     assert req.post_data_json["consent"] is True
                     route.fulfill(status=202, headers=headers)
@@ -291,6 +298,18 @@ def run():
                     route.fulfill(body=b"demo", headers={"Content-Disposition":"attachment; filename=demo.exe"})
 
             page.route(origin + "/**", serve)
+            assert "counts.js" not in (out / "demo.html").read_text("utf8")
+            page.goto(site + "/index.html?utm_source=linkedin&private=discard", wait_until="networkidle")
+            expect(page.locator('#download a[href*="beta.html"]')).to_have_attribute(
+                "href", re.compile(r".*beta.html[?]utm_source=linkedin$"))
+            page.locator("nav a[href='demo.html']").click()
+            page.wait_for_load_state("networkidle")
+            assert counts == ["home:linkedin", "demo_click:linkedin"], counts
+            page.goto(site + "/beta.html?metrics=off", wait_until="networkidle")
+            assert len(counts) == 2
+            assert page.locator("#request-beta").get_attribute("data-source") is None
+            page.goto(site + "/beta.html?utm_source=private-text", wait_until="networkidle")
+            assert counts[-1] == "beta:other"
             page.goto(site + "/beta.html")
             for width in (360, 1280):
                 page.set_viewport_size({"width":width,"height":800})

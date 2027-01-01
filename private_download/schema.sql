@@ -14,3 +14,9 @@ CREATE TABLE IF NOT EXISTS applications (
   intro TEXT NOT NULL, consented INTEGER NOT NULL, expires INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS application_expiry ON applications(expires);
+
+CREATE TABLE IF NOT EXISTS daily_counts (
+  day TEXT NOT NULL, event TEXT NOT NULL, source TEXT NOT NULL,
+  total INTEGER NOT NULL,
+  PRIMARY KEY(day,event,source)
+) WITHOUT ROWID;
