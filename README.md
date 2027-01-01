@@ -19,6 +19,8 @@ These are screenshots of the English application UI with fictional Canadian job 
 | [![Applications grouped by status](docs/screenshots/pipeline.png)](docs/screenshots/pipeline.png) | [![Technology, location and work-mode distributions](docs/screenshots/inbox.png)](docs/screenshots/inbox.png) |
 | Track new roles, drafts, reviewed letters and sent applications on the job board. | Filter your saved vacancies by role, location, source, seniority and time period. |
 
+[Public roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Discussions](https://github.com/KaidoQQ/CareerOS/discussions) · [Contributing](CONTRIBUTING.md)
+
 ## Career Intelligence
 
 Open **Jobs → Career Intelligence**. The report uses up to 500 matches from your local collection. Its results depend on which sources you searched and when.
